@@ -8,6 +8,7 @@ App web para el móvil para apuntar entrenos de gimnasio. El dueño (Franklin) n
 - Añadir ejercicios al entreno y, en cada uno, series con repeticiones y kilos. "+ Añadir serie" copia la serie anterior.
 - Ver la lista de entrenos anteriores (el más reciente arriba) y abrir el detalle.
 - Editar y borrar entrenos (borrar siempre pide confirmación).
+- "Repetir este entreno": copia un entreno con fecha de hoy, mismo nombre, ejercicios y series (sin las notas); el original no se toca.
 - **Catálogo de ejercicios**: cada ejercicio (p. ej. "Press banca") existe una sola vez, con su músculo y equipo. La lista empieza vacía y se llena al usarla.
 - Al añadir un ejercicio, sugerir los del catálogo.
 - Mostrar lo último que se hizo en ese ejercicio (kilos y repeticiones).
@@ -33,7 +34,7 @@ Peso siempre en **kilos**.
 6. ✅ Editar y borrar entrenos
 7. ✅ Catálogo de ejercicios + sugerencias + "la última vez" (migra los datos a la versión 2)
 8. ✅ Músculo y equipo en cada ejercicio del catálogo
-9. Copia de seguridad (exportar / importar)
+9. ✅ Copia de seguridad (exportar / importar)
 10. Instalable y sin internet (manifest + service worker)
 11. Publicar en GitHub Pages — **fin de la versión 1**
 12. Figura del cuerpo (versión 1.1)

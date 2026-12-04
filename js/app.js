@@ -43,6 +43,12 @@
         const added = await workouts.addExercise(id, name);
         await redraw(added.created ? added.exerciseId : null);
       },
+      // Copia el entreno con fecha de hoy y abre la copia
+      // (el botón "atrás" vuelve al original).
+      onRepeat: async () => {
+        const copy = await workouts.repeatWorkout(id);
+        goTo(workoutPath(copy.id));
+      },
       // Cambiar músculo o equipo no redibuja (la tarjeta se actualiza sola).
       onUpdateDetails: (catalogId, changes) => catalog.updateDetails(catalogId, changes),
       onRemoveExercise: async (exId) => { await workouts.removeExercise(id, exId); await redraw(); },

@@ -82,6 +82,23 @@
     return job;
   }
 
+  // Crea un entreno NUEVO con fecha de hoy, el mismo nombre y los mismos
+  // ejercicios y series. Las notas no se copian (son de aquel día).
+  // El original no se toca. Devuelve el entreno nuevo.
+  async function repeatWorkout(id) {
+    const original = await getWorkout(id);
+    return storage.saveWorkout({
+      date: todayISO(),
+      name: original.name,
+      notes: '',
+      exercises: original.exercises.map(ex => ({
+        exerciseId: ex.exerciseId,
+        name: ex.name,
+        sets: ex.sets.map(s => ({ reps: s.reps, kg: s.kg }))
+      }))
+    });
+  }
+
   // Cambia fecha, nombre y notas (los ejercicios no se tocan).
   function updateWorkoutInfo(id, { date, name, notes }) {
     if (!date) return Promise.reject(new Error('Pon una fecha para el entreno.'));
@@ -249,6 +266,7 @@
     getWorkout,
     getWorkoutView,
     createWorkout,
+    repeatWorkout,
     updateWorkoutInfo,
     deleteWorkout,
     addExercise,

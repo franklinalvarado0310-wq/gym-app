@@ -135,6 +135,7 @@ main {
   text-decoration: none;
   font-weight: 600;
 }
+.repeat-btn { margin-top: 14px; }
 .detail-nav { display: flex; justify-content: space-between; align-items: center; }
 .delete-workout { margin-top: 40px; }
 .notes { color: var(--text-dim); white-space: pre-wrap; margin: 10px 0 0; }

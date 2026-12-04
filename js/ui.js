@@ -129,7 +129,7 @@
   //   se abre ya desplegado (un ejercicio recién creado)
   // actions: onAddExercise(name), onRemoveExercise(exId), onAddSet(exId),
   //          onRemoveSet(exId, index), onUpdateSet(exId, index, field, raw),
-  //          onUpdateDetails(catalogId, { muscle | equipment })
+  //          onUpdateDetails(catalogId, { muscle | equipment }), onRepeat()
   function showWorkout(view, actions, options = {}) {
     const { workout, lastTimes, details, suggestions } = view;
     setFooterVisible(false);
@@ -157,7 +157,17 @@
       ),
       el('h2', { class: 'screen-title', text: W.workoutTitle(workout) }),
       el('div', { class: 'card-sub', text: W.formatDate(workout.date) }),
-      workout.notes ? el('p', { class: 'notes', text: workout.notes }) : null
+      workout.notes ? el('p', { class: 'notes', text: workout.notes }) : null,
+      workout.exercises.length
+        ? el('button', {
+            class: 'btn btn-secondary btn-block repeat-btn', type: 'button',
+            onclick: () => {
+              if (confirm('¿Crear un entreno nuevo con fecha de hoy copiando este?')) {
+                run(() => actions.onRepeat());
+              }
+            }
+          }, '↻ Repetir este entreno')
+        : null
     );
 
     const exercises = workout.exercises.length === 0
