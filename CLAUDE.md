@@ -35,7 +35,7 @@ Peso siempre en **kilos**.
 7. ✅ Catálogo de ejercicios + sugerencias + "la última vez" (migra los datos a la versión 2)
 8. ✅ Músculo y equipo en cada ejercicio del catálogo
 9. ✅ Copia de seguridad (exportar / importar)
-10. Instalable y sin internet (manifest + service worker)
+10. ✅ Instalable y sin internet (manifest + service worker)
 11. Publicar en GitHub Pages — **fin de la versión 1**
 12. Figura del cuerpo (versión 1.1)
 13. Foto de la máquina (versión 1.1)
@@ -53,7 +53,8 @@ index.html      esqueleto de la pantalla
 styles.css      estilos (modo oscuro, móvil primero)
 manifest.json   ficha de instalación de la PWA
 sw.js           service worker (funcionamiento sin internet)
-icons/          iconos
+icons/          iconos (generados con System.Drawing: mancuerna verde sobre #121417)
+servidor-local.ps1  servidor de pruebas en http://localhost:8080 (no hay Python ni Node en este PC)
 js/utils.js     pequeñas ayudas compartidas (comparar nombres, etc.)
 js/storage.js   ÚNICO módulo que lee/escribe datos
 js/catalog.js   listas de músculos y equipos (códigos fijos + nombre visible) y cambiar músculo/equipo

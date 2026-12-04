@@ -149,6 +149,16 @@
   document.getElementById('btn-export').addEventListener('click', exportBackup);
   document.getElementById('btn-import').addEventListener('click', importBackup);
 
+  // ---------- Funcionar sin internet ----------
+  // Solo cuando la app se abre desde una web (http/https), no con doble clic.
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => {
+        // Si falla, la app sigue funcionando igual (solo que necesitará internet).
+      });
+    });
+  }
+
   window.addEventListener('hashchange', () => {
     navigations++;
     render();
