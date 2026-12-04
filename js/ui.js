@@ -25,10 +25,14 @@
     return node;
   }
 
-  function screen(...children) {
+  // Cambia el contenido. Solo vuelve arriba del todo si es otra pantalla
+  // (al añadir una serie no queremos que la página salte).
+  let currentScreen = null;
+  function screen(key, ...children) {
     const root = document.getElementById('app');
     root.replaceChildren(...children);
-    window.scrollTo(0, 0);
+    if (key !== currentScreen) window.scrollTo(0, 0);
+    currentScreen = key;
   }
 
   function setFooterVisible(visible) {
@@ -43,14 +47,16 @@
       ? el('p', { class: 'empty-hint', text: 'Aún no tienes entrenos. Pulsa «Nuevo entreno» para empezar.' })
       : el('ul', { class: 'list' },
           workouts.map(w =>
-            el('li', { class: 'card' },
-              el('div', { class: 'card-title', text: W.workoutTitle(w) }),
-              el('div', { class: 'card-sub', text: W.formatDate(w.date) + ' · ' + W.exerciseCountText(w) })
+            el('li', {},
+              el('a', { class: 'card card-link', href: '#/entreno/' + encodeURIComponent(w.id) },
+                el('div', { class: 'card-title', text: W.workoutTitle(w) }),
+                el('div', { class: 'card-sub', text: W.formatDate(w.date) + ' · ' + W.exerciseCountText(w) })
+              )
             )
           )
         );
 
-    screen(
+    screen('list',
       el('button', { class: 'btn btn-primary btn-block', type: 'button', onclick: onNew }, '+ Nuevo entreno'),
       el('h2', { class: 'section-title', text: 'Entrenos anteriores' }),
       content
@@ -88,14 +94,123 @@
       )
     );
 
-    screen(el('h2', { class: 'screen-title', text: 'Nuevo entreno' }), form);
+    screen('new', el('h2', { class: 'screen-title', text: 'Nuevo entreno' }), form);
+  }
+
+  // ---------- Pantalla: detalle de un entreno ----------
+  // actions: onAddExercise(name), onRemoveExercise(exId), onAddSet(exId),
+  //          onRemoveSet(exId, index), onUpdateSet(exId, index, field, raw)
+  function showWorkout(workout, actions) {
+    setFooterVisible(false);
+
+    // Muestra los errores sin romper la pantalla.
+    const errorBox = el('p', { class: 'form-error', role: 'alert' });
+    async function run(task) {
+      errorBox.textContent = '';
+      try {
+        return await task();
+      } catch (err) {
+        errorBox.textContent = err.message;
+      }
+    }
+
+    const header = el('div', { class: 'detail-header' },
+      el('a', { class: 'back-link', href: '#/' }, '‹ Entrenos'),
+      el('h2', { class: 'screen-title', text: W.workoutTitle(workout) }),
+      el('div', { class: 'card-sub', text: W.formatDate(workout.date) }),
+      workout.notes ? el('p', { class: 'notes', text: workout.notes }) : null
+    );
+
+    const exercises = workout.exercises.length === 0
+      ? el('p', { class: 'empty-hint', text: 'Todavía no hay ejercicios. Añade el primero abajo.' })
+      : el('div', { class: 'list' }, workout.exercises.map(ex => exerciseCard(ex, actions, run)));
+
+    const nameInput = el('input', {
+      type: 'text', id: 'f-exercise', placeholder: 'Ej.: Sentadilla',
+      maxlength: '60', autocomplete: 'off', enterkeyhint: 'done'
+    });
+    const addForm = el('form', {
+      class: 'add-exercise',
+      onsubmit: (event) => {
+        event.preventDefault();
+        run(() => actions.onAddExercise(nameInput.value));
+      }
+    },
+      el('label', { class: 'field', for: 'f-exercise' },
+        el('span', { text: 'Añadir ejercicio' }),
+        el('div', { class: 'inline-row' },
+          nameInput,
+          el('button', { class: 'btn btn-primary', type: 'submit' }, 'Añadir')
+        )
+      )
+    );
+
+    screen('workout:' + workout.id, header, exercises, errorBox, addForm);
+  }
+
+  function exerciseCard(ex, actions, run) {
+    const rows = ex.sets.map((set, index) => {
+      const repsInput = numberInput(set.reps, 'numeric', 'Repeticiones de la serie ' + (index + 1));
+      const kgInput = numberInput(set.kg, 'decimal', 'Kilos de la serie ' + (index + 1));
+
+      // Al terminar de escribir, se guarda y se muestra el número "limpio".
+      [[repsInput, 'reps'], [kgInput, 'kg']].forEach(([input, field]) => {
+        input.addEventListener('change', async () => {
+          const saved = await run(() => actions.onUpdateSet(ex.id, index, field, input.value));
+          if (saved !== undefined) input.value = W.displayNumber(saved);
+        });
+      });
+
+      return el('div', { class: 'set-row' },
+        el('span', { class: 'set-num', text: String(index + 1) }),
+        repsInput,
+        kgInput,
+        el('button', {
+          class: 'icon-btn', type: 'button', 'aria-label': 'Quitar serie ' + (index + 1),
+          onclick: () => run(() => actions.onRemoveSet(ex.id, index))
+        }, '✕')
+      );
+    });
+
+    return el('section', { class: 'card exercise' },
+      el('div', { class: 'exercise-head' },
+        el('h3', { class: 'card-title', text: ex.name }),
+        el('button', {
+          class: 'text-btn danger', type: 'button',
+          onclick: () => {
+            if (confirm('¿Quitar «' + ex.name + '» y todas sus series?')) {
+              run(() => actions.onRemoveExercise(ex.id));
+            }
+          }
+        }, 'Quitar')
+      ),
+      ex.sets.length
+        ? el('div', { class: 'set-row set-head' },
+            el('span', { text: 'Serie' }), el('span', { text: 'Reps' }),
+            el('span', { text: 'Kg' }), el('span'))
+        : null,
+      rows,
+      el('button', {
+        class: 'btn btn-secondary btn-block', type: 'button',
+        onclick: () => run(() => actions.onAddSet(ex.id))
+      }, '+ Añadir serie')
+    );
+  }
+
+  function numberInput(value, mode, label) {
+    return el('input', {
+      type: 'text', inputmode: mode, class: 'num-input',
+      value: W.displayNumber(value), placeholder: '0', 'aria-label': label
+    });
   }
 
   // ---------- Pantalla: error ----------
   function showError(message) {
     setFooterVisible(false);
-    screen(el('p', { class: 'form-error', text: 'Ha ocurrido un problema: ' + message }));
+    screen('error',
+      el('p', { class: 'form-error', text: 'Ha ocurrido un problema: ' + message }),
+      el('a', { class: 'back-link', href: '#/' }, '‹ Volver a la lista'));
   }
 
-  window.GymApp.ui = { showList, showNewWorkout, showError };
+  window.GymApp.ui = { showList, showNewWorkout, showWorkout, showError };
 })();

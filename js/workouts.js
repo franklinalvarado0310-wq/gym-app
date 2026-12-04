@@ -53,12 +53,99 @@
     });
   }
 
+  async function getWorkout(id) {
+    const workout = await storage.getWorkout(id);
+    if (!workout) throw new Error('No se encuentra ese entreno.');
+    return workout;
+  }
+
+  // ---------- Ejercicios y series ----------
+
+  // Los cambios se hacen de uno en uno (en cola), para que dos cambios
+  // muy seguidos nunca se pisen entre sí.
+  let queue = Promise.resolve();
+
+  function changeWorkout(id, change) {
+    const job = queue.then(async () => {
+      const workout = await getWorkout(id);
+      const result = change(workout);
+      await storage.saveWorkout(workout);
+      return result;
+    });
+    queue = job.catch(() => {});
+    return job;
+  }
+
+  function findExercise(workout, exerciseId) {
+    const ex = workout.exercises.find(e => e.id === exerciseId);
+    if (!ex) throw new Error('No se encuentra ese ejercicio.');
+    return ex;
+  }
+
+  // Convierte lo escrito ("62,5", "8", "") en un número válido (0 si no lo es).
+  function parseNumber(raw, { integer = false } = {}) {
+    let n = Number(String(raw).trim().replace(',', '.'));
+    if (!Number.isFinite(n) || n < 0) n = 0;
+    return integer ? Math.round(n) : Math.round(n * 100) / 100;
+  }
+
+  // Número para mostrar: 62.5 -> "62,5"; 0 -> "" (casilla vacía)
+  function displayNumber(n) {
+    return n ? String(n).replace('.', ',') : '';
+  }
+
+  function addExercise(workoutId, name) {
+    const clean = (name || '').trim();
+    if (!clean) return Promise.reject(new Error('Escribe el nombre del ejercicio.'));
+    return changeWorkout(workoutId, w => {
+      w.exercises.push({ name: clean, sets: [{ reps: 0, kg: 0 }] });
+    });
+  }
+
+  function removeExercise(workoutId, exerciseId) {
+    return changeWorkout(workoutId, w => {
+      w.exercises = w.exercises.filter(e => e.id !== exerciseId);
+    });
+  }
+
+  // La serie nueva copia la anterior (lo normal es repetir peso).
+  function addSet(workoutId, exerciseId) {
+    return changeWorkout(workoutId, w => {
+      const ex = findExercise(w, exerciseId);
+      const last = ex.sets[ex.sets.length - 1];
+      ex.sets.push(last ? { reps: last.reps, kg: last.kg } : { reps: 0, kg: 0 });
+    });
+  }
+
+  function removeSet(workoutId, exerciseId, index) {
+    return changeWorkout(workoutId, w => {
+      findExercise(w, exerciseId).sets.splice(index, 1);
+    });
+  }
+
+  // field es "reps" o "kg". Devuelve el número que ha quedado guardado.
+  function updateSet(workoutId, exerciseId, index, field, raw) {
+    const value = parseNumber(raw, { integer: field === 'reps' });
+    return changeWorkout(workoutId, w => {
+      const set = findExercise(w, exerciseId).sets[index];
+      if (set) set[field] = value;
+      return value;
+    });
+  }
+
   window.GymApp.workouts = {
     todayISO,
     formatDate,
     workoutTitle,
     exerciseCountText,
+    displayNumber,
     listWorkouts,
-    createWorkout
+    getWorkout,
+    createWorkout,
+    addExercise,
+    removeExercise,
+    addSet,
+    removeSet,
+    updateSet
   };
 })();
