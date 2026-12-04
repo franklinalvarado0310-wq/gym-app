@@ -2,6 +2,10 @@
 
 App web para el móvil para apuntar entrenos de gimnasio. El dueño (Franklin) no sabe programar.
 
+- **App publicada:** https://franklinalvarado0310-wq.github.io/gym-app/
+- **Repositorio:** https://github.com/franklinalvarado0310-wq/gym-app (público, rama `main`, GitHub Pages desde `main` / raíz)
+- **Estado:** versión 1 terminada y publicada (diciembre 2026). Siguiente: versión 1.1 (pasos 12 y 13).
+
 ## Qué hace
 ### Versión 1
 - Crear un entreno: fecha (obligatoria), nombre y notas (opcionales).
@@ -36,7 +40,7 @@ Peso siempre en **kilos**.
 8. ✅ Músculo y equipo en cada ejercicio del catálogo
 9. ✅ Copia de seguridad (exportar / importar)
 10. ✅ Instalable y sin internet (manifest + service worker)
-11. Publicar en GitHub Pages — **fin de la versión 1**
+11. ✅ Publicar en GitHub Pages — **fin de la versión 1**
 12. Figura del cuerpo (versión 1.1)
 13. Foto de la máquina (versión 1.1)
 
@@ -68,6 +72,15 @@ Los JS son scripts clásicos (no `type="module"`), para que la app se pueda abri
 Músculos y equipos se guardan por su **código** (p. ej. `chest`, `barbell`), nunca por el nombre visible; la futura figura del cuerpo usará esos códigos.
 
 Las funciones de `storage.js` devuelven promesas (async) aunque localStorage sea síncrono, para poder cambiar a un servidor en el futuro sin tocar el resto.
+
+## Publicar una actualización
+1. Subir `CACHE_VERSION` en `sw.js` si ha cambiado algún archivo de la app (y añadir a `APP_FILES` los archivos nuevos).
+2. Commit y `git push`. GitHub Pages publica solo en 1–2 minutos.
+3. En el móvil, la app instalada se actualiza al abrirla con internet (a veces hace falta cerrarla y abrirla dos veces).
+
+**Conexión de este PC:** sale a internet por un móvil conectado por USB y ~50 % de las conexiones fallan ("Failed to connect to github.com:443 after 21 s"). No es proxy, ni Git, ni cortafuegos (comprobado). Para subir, reintentar en bucle:
+`for ($i=1; $i -le 10; $i++) { git push; if ($LASTEXITCODE -eq 0) { break } }`
+Las credenciales de GitHub las guarda Git Credential Manager (el primer inicio de sesión lo hizo Franklin en su terminal).
 
 ## Reglas
 1. Explicar todo en **español sencillo, sin tecnicismos**, y decir siempre qué tiene que hacer Franklin.
