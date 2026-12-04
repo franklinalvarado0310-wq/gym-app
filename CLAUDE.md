@@ -6,6 +6,11 @@ App web para el móvil para apuntar entrenos de gimnasio. El dueño (Franklin) n
 - **Repositorio:** https://github.com/franklinalvarado0310-wq/gym-app (público, rama `main`, GitHub Pages desde `main` / raíz)
 - **Estado:** versión 1 terminada y publicada (diciembre 2026). Siguiente: versión 1.1 (pasos 12 y 13).
 
+## Dónde lo dejamos (4 dic 2026)
+- Versión 1 (pasos 1–11) hecha, probada en el ordenador, con commit y subida a GitHub Pages.
+- Pendiente de confirmar por Franklin: instalarla en el móvil, pasar los datos con Exportar/Importar copia y probarla en modo avión.
+- **Siguiente paso: versión 1.1** → paso 12, figura del cuerpo (SVG frente/espalda que resalta el músculo, usando los códigos de `catalog.js`), y paso 13, foto de la máquina (cámara del móvil, imagen reducida, guardada en IndexedDB desde `storage.js`). Proponer plan y esperar aprobación antes de programar.
+
 ## Qué hace
 ### Versión 1
 - Crear un entreno: fecha (obligatoria), nombre y notas (opcionales).
