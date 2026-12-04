@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const { workouts, ui } = window.GymApp;
+  const { workouts, catalog, ui } = window.GymApp;
 
   // Cuántas veces hemos cambiado de pantalla dentro de la app
   // (para saber si "volver atrás" nos deja dentro de la app).
@@ -33,17 +33,24 @@
   }
 
   // Pantalla de un entreno: cada acción guarda y vuelve a dibujar.
-  async function showWorkout(id) {
-    const redraw = () => showWorkout(id);
+  // openDetailsFor: ejercicio recién creado, para abrirle ya el selector
+  // de músculo y equipo.
+  async function showWorkout(id, openDetailsFor = null) {
+    const redraw = (open = null) => showWorkout(id, open);
     const view = await workouts.getWorkoutView(id);
     ui.showWorkout(view, {
-      onAddExercise: async (name) => { await workouts.addExercise(id, name); await redraw(); },
+      onAddExercise: async (name) => {
+        const added = await workouts.addExercise(id, name);
+        await redraw(added.created ? added.exerciseId : null);
+      },
+      // Cambiar músculo o equipo no redibuja (la tarjeta se actualiza sola).
+      onUpdateDetails: (catalogId, changes) => catalog.updateDetails(catalogId, changes),
       onRemoveExercise: async (exId) => { await workouts.removeExercise(id, exId); await redraw(); },
       onAddSet: async (exId) => { await workouts.addSet(id, exId); await redraw(); },
       onRemoveSet: async (exId, index) => { await workouts.removeSet(id, exId, index); await redraw(); },
       // Al cambiar un número no hace falta redibujar (así no se pierde el cursor).
       onUpdateSet: (exId, index, field, raw) => workouts.updateSet(id, exId, index, field, raw)
-    });
+    }, { openDetailsFor });
   }
 
   async function showEditWorkout(id) {

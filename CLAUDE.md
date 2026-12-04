@@ -32,7 +32,7 @@ Peso siempre en **kilos**.
 5. ✅ Ejercicios y series
 6. ✅ Editar y borrar entrenos
 7. ✅ Catálogo de ejercicios + sugerencias + "la última vez" (migra los datos a la versión 2)
-8. Músculo y equipo en cada ejercicio del catálogo
+8. ✅ Músculo y equipo en cada ejercicio del catálogo
 9. Copia de seguridad (exportar / importar)
 10. Instalable y sin internet (manifest + service worker)
 11. Publicar en GitHub Pages — **fin de la versión 1**
@@ -55,12 +55,15 @@ sw.js           service worker (funcionamiento sin internet)
 icons/          iconos
 js/utils.js     pequeñas ayudas compartidas (comparar nombres, etc.)
 js/storage.js   ÚNICO módulo que lee/escribe datos
-js/workouts.js  lógica de entrenos, catálogo, ejercicios y series
+js/catalog.js   listas de músculos y equipos (códigos fijos + nombre visible) y cambiar músculo/equipo
+js/workouts.js  lógica de entrenos, ejercicios, series, sugerencias y "la última vez"
 js/ui.js        dibuja las pantallas
 js/backup.js    exportar / importar
 js/app.js       arranque y cambio de pantallas
 ```
-Los JS son scripts clásicos (no `type="module"`), para que la app se pueda abrir con doble clic (`file://`) al probar. Cada archivo se cuelga del objeto global `window.GymApp` (p. ej. `GymApp.storage`) y se cargan en orden en `index.html`: utils → storage → workouts → ui → backup → app.
+Los JS son scripts clásicos (no `type="module"`), para que la app se pueda abrir con doble clic (`file://`) al probar. Cada archivo se cuelga del objeto global `window.GymApp` (p. ej. `GymApp.storage`) y se cargan en orden en `index.html`: utils → storage → catalog → workouts → ui → backup → app.
+
+Músculos y equipos se guardan por su **código** (p. ej. `chest`, `barbell`), nunca por el nombre visible; la futura figura del cuerpo usará esos códigos.
 
 Las funciones de `storage.js` devuelven promesas (async) aunque localStorage sea síncrono, para poder cambiar a un servidor en el futuro sin tocar el resto.
 

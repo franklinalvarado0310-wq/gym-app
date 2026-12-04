@@ -192,6 +192,44 @@ main {
 
 .add-exercise { margin-top: 24px; }
 
+/* Músculo y equipo */
+.tags-btn {
+  justify-self: start;
+  min-height: 40px;
+  padding: 6px 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  border: none;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.tags-btn.tags-empty {
+  background: transparent;
+  color: var(--accent);
+  border: 1px dashed var(--accent);
+}
+.details-editor {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  background: var(--bg);
+  border-radius: var(--radius);
+}
+.select {
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0 12px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--surface-2);
+  border-radius: var(--radius);
+  font: inherit;
+  color-scheme: dark;
+}
+.select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
 /* "Última vez" dentro de cada ejercicio */
 .last-time {
   display: grid;

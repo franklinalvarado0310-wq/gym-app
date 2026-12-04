@@ -8,6 +8,7 @@
 
   const storage = window.GymApp.storage;
   const { nameKey } = window.GymApp.utils;
+  const catalogInfo = window.GymApp.catalog;
 
   const WEEKDAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
   const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -117,12 +118,14 @@
 
   // Añade un ejercicio al entreno. Si el nombre ya está en el catálogo
   // (aunque cambien mayúsculas o tildes), se usa ese; si no, se crea.
+  // Devuelve { exerciseId, created } (created = true si es un ejercicio nuevo).
   function addExercise(workoutId, name) {
     const clean = (name || '').replace(/\s+/g, ' ').trim();
     if (!clean) return Promise.reject(new Error('Escribe el nombre del ejercicio.'));
     return changeWorkout(workoutId, async w => {
-      const entry = await storage.findOrCreateCatalogExercise(clean);
+      const { entry, created } = await storage.findOrCreateCatalogExercise(clean);
       w.exercises.push({ exerciseId: entry.id, name: entry.name, sets: [{ reps: 0, kg: 0 }] });
+      return { exerciseId: entry.id, created };
     });
   }
 
@@ -161,6 +164,7 @@
   // Todo lo que necesita la pantalla de un entreno:
   // - workout: el entreno
   // - lastTimes: para cada ejercicio del entreno, lo que se hizo la vez anterior
+  // - details: músculo y equipo de cada ejercicio, según su id en el catálogo
   // - suggestions: ejercicios del catálogo para añadir (los más usados recientemente primero)
   async function getWorkoutView(id) {
     const workout = await getWorkout(id);
@@ -192,10 +196,16 @@
       .map(entry => ({
         name: entry.name,
         key: nameKey(entry.name),
+        detailsText: catalogInfo.detailsText(entry),
         lastTime: lastTimeView(findLastTime(earlier, entry.id))
       }));
 
-    return { workout, lastTimes, suggestions };
+    const details = {};
+    catalog.forEach(entry => {
+      details[entry.id] = { muscle: entry.muscle, equipment: entry.equipment };
+    });
+
+    return { workout, lastTimes, details, suggestions };
   }
 
   function removeExercise(workoutId, exerciseId) {

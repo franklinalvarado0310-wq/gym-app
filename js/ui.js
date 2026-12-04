@@ -124,11 +124,14 @@
   }
 
   // ---------- Pantalla: detalle de un entreno ----------
-  // view: { workout, lastTimes, suggestions } (ver workouts.getWorkoutView)
+  // view: { workout, lastTimes, details, suggestions } (ver workouts.getWorkoutView)
+  // options.openDetailsFor: id de catálogo cuyo selector de músculo/equipo
+  //   se abre ya desplegado (un ejercicio recién creado)
   // actions: onAddExercise(name), onRemoveExercise(exId), onAddSet(exId),
-  //          onRemoveSet(exId, index), onUpdateSet(exId, index, field, raw)
-  function showWorkout(view, actions) {
-    const { workout, lastTimes, suggestions } = view;
+  //          onRemoveSet(exId, index), onUpdateSet(exId, index, field, raw),
+  //          onUpdateDetails(catalogId, { muscle | equipment })
+  function showWorkout(view, actions, options = {}) {
+    const { workout, lastTimes, details, suggestions } = view;
     setFooterVisible(false);
 
     // Muestra los errores sin romper la pantalla.
@@ -159,7 +162,14 @@
 
     const exercises = workout.exercises.length === 0
       ? el('p', { class: 'empty-hint', text: 'Todavía no hay ejercicios. Añade el primero abajo.' })
-      : el('div', { class: 'list' }, workout.exercises.map(ex => exerciseCard(ex, lastTimes[ex.id], actions, run)));
+      : el('div', { class: 'list' }, workout.exercises.map(ex => exerciseCard({
+          ex,
+          lastTime: lastTimes[ex.id],
+          info: details[ex.exerciseId],
+          openDetails: ex.exerciseId === options.openDetailsFor,
+          actions,
+          run
+        })));
 
     const nameInput = el('input', {
       type: 'text', id: 'f-exercise', placeholder: 'Ej.: Sentadilla',
@@ -193,6 +203,7 @@
           onclick: () => run(() => actions.onAddExercise(s.name))
         },
           el('span', { class: 'suggestion-name', text: s.name }),
+          s.detailsText ? el('span', { class: 'suggestion-last', text: s.detailsText }) : null,
           s.lastTime
             ? el('span', { class: 'suggestion-last', text: 'Última vez: ' + s.lastTime.setsText })
             : null
@@ -205,7 +216,52 @@
     screen('workout:' + workout.id, header, exercises, errorBox, addForm, suggestionBox);
   }
 
-  function exerciseCard(ex, lastTime, actions, run) {
+  // Músculo y equipo de un ejercicio: una línea que se pulsa para
+  // abrir dos desplegables. Cada cambio se guarda al momento.
+  function detailsBlock({ ex, info, openDetails, actions, run }) {
+    const C = window.GymApp.catalog;
+    const current = { muscle: (info && info.muscle) || null, equipment: (info && info.equipment) || null };
+
+    const toggle = el('button', { class: 'tags-btn', type: 'button' });
+    function refresh() {
+      const text = C.detailsText(current);
+      toggle.textContent = text ? text + '  ✎' : '+ Elegir músculo y equipo';
+      toggle.classList.toggle('tags-empty', !text);
+    }
+
+    function selectField(field, label, list) {
+      const id = 'd-' + field + '-' + ex.id;
+      const select = el('select', { id, class: 'select' },
+        el('option', { value: '', text: '— Sin elegir —' }),
+        list.map(item => el('option', { value: item.code, text: item.label }))
+      );
+      select.value = current[field] || '';
+      select.addEventListener('change', async () => {
+        const saved = await run(() => actions.onUpdateDetails(ex.exerciseId, { [field]: select.value || null }));
+        if (saved) {
+          current[field] = saved[field];
+          refresh();
+        }
+      });
+      return el('label', { class: 'field', for: id }, el('span', { text: label }), select);
+    }
+
+    const editor = el('div', { class: 'details-editor' },
+      selectField('muscle', 'Músculo principal', C.MUSCLES),
+      selectField('equipment', 'Equipo', C.EQUIPMENT),
+      el('button', {
+        class: 'btn btn-secondary btn-block', type: 'button',
+        onclick: () => { editor.hidden = true; }
+      }, 'Listo')
+    );
+    editor.hidden = !openDetails;
+    toggle.addEventListener('click', () => { editor.hidden = !editor.hidden; });
+
+    refresh();
+    return [toggle, editor];
+  }
+
+  function exerciseCard({ ex, lastTime, info, openDetails, actions, run }) {
     const rows = ex.sets.map((set, index) => {
       const repsInput = numberInput(set.reps, 'numeric', 'Repeticiones de la serie ' + (index + 1));
       const kgInput = numberInput(set.kg, 'decimal', 'Kilos de la serie ' + (index + 1));
@@ -241,6 +297,7 @@
           }
         }, 'Quitar')
       ),
+      detailsBlock({ ex, info, openDetails, actions, run }),
       lastTime
         ? el('div', { class: 'last-time' },
             el('span', { class: 'last-time-label', text: 'Última vez · ' + lastTime.dateText }),

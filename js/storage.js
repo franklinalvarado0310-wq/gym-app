@@ -13,9 +13,9 @@
  *     {
  *       id: "x_...",
  *       name: "Sentadilla",
- *       muscle: null,                  // músculo principal (paso 8)
+ *       muscle: "chest",               // músculo principal (código de catalog.js) o null
  *       secondaryMuscles: [],          // preparado para el futuro
- *       equipment: null,               // tipo de equipo (paso 8)
+ *       equipment: "barbell",          // tipo de equipo (código de catalog.js) o null
  *       createdAt: "..."
  *     }
  *   ],
@@ -189,15 +189,31 @@
   }
 
   // Devuelve el ejercicio del catálogo con ese nombre; si no existe, lo crea.
+  // Respuesta: { entry, created } (created = true si es nuevo).
   async function findOrCreateCatalogExercise(name) {
     const data = readAll();
     const key = nameKey(name);
     let entry = data.exercises.find(x => nameKey(x.name) === key);
+    let created = false;
     if (!entry) {
       entry = newCatalogExercise(name.trim());
       data.exercises.push(entry);
       writeAll(data);
+      created = true;
     }
+    return { entry: clone(entry), created };
+  }
+
+  // Cambia datos de un ejercicio del catálogo (músculo, equipo...).
+  // El nombre y el id no se cambian aquí.
+  async function updateCatalogExercise(id, changes) {
+    const data = readAll();
+    const entry = data.exercises.find(x => x.id === id);
+    if (!entry) throw new Error('No se encuentra ese ejercicio en el catálogo.');
+    ['muscle', 'secondaryMuscles', 'equipment'].forEach(field => {
+      if (field in changes) entry[field] = changes[field];
+    });
+    writeAll(data);
     return clone(entry);
   }
 
@@ -222,6 +238,7 @@
     deleteWorkout,
     getCatalog,
     findOrCreateCatalogExercise,
+    updateCatalogExercise,
     exportData,
     importData
   };
