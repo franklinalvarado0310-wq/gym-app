@@ -132,6 +132,11 @@
     // Muestra los errores sin romper la pantalla.
     const errorBox = el('p', { class: 'form-error', role: 'alert' });
     async function run(task) {
+      // Si hay una casilla a medio escribir, se guarda primero lo escrito
+      // (en algunos móviles, pulsar un botón no lo hace solo).
+      if (document.activeElement && document.activeElement.classList.contains('num-input')) {
+        document.activeElement.blur();
+      }
       errorBox.textContent = '';
       try {
         return await task();
