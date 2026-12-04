@@ -124,9 +124,11 @@
   }
 
   // ---------- Pantalla: detalle de un entreno ----------
+  // view: { workout, lastTimes, suggestions } (ver workouts.getWorkoutView)
   // actions: onAddExercise(name), onRemoveExercise(exId), onAddSet(exId),
   //          onRemoveSet(exId, index), onUpdateSet(exId, index, field, raw)
-  function showWorkout(workout, actions) {
+  function showWorkout(view, actions) {
+    const { workout, lastTimes, suggestions } = view;
     setFooterVisible(false);
 
     // Muestra los errores sin romper la pantalla.
@@ -157,7 +159,7 @@
 
     const exercises = workout.exercises.length === 0
       ? el('p', { class: 'empty-hint', text: 'Todavía no hay ejercicios. Añade el primero abajo.' })
-      : el('div', { class: 'list' }, workout.exercises.map(ex => exerciseCard(ex, actions, run)));
+      : el('div', { class: 'list' }, workout.exercises.map(ex => exerciseCard(ex, lastTimes[ex.id], actions, run)));
 
     const nameInput = el('input', {
       type: 'text', id: 'f-exercise', placeholder: 'Ej.: Sentadilla',
@@ -179,10 +181,31 @@
       )
     );
 
-    screen('workout:' + workout.id, header, exercises, errorBox, addForm);
+    // Sugerencias: los ejercicios ya usados, filtrados según lo que escribes.
+    // Pulsar una la añade directamente.
+    const suggestionBox = el('div', { class: 'suggestions' });
+    function updateSuggestions() {
+      const typed = window.GymApp.utils.nameKey(nameInput.value);
+      const matches = suggestions.filter(s => s.key.includes(typed)).slice(0, 6);
+      suggestionBox.replaceChildren(...matches.map(s =>
+        el('button', {
+          class: 'suggestion', type: 'button',
+          onclick: () => run(() => actions.onAddExercise(s.name))
+        },
+          el('span', { class: 'suggestion-name', text: s.name }),
+          s.lastTime
+            ? el('span', { class: 'suggestion-last', text: 'Última vez: ' + s.lastTime.setsText })
+            : null
+        )
+      ));
+    }
+    nameInput.addEventListener('input', updateSuggestions);
+    updateSuggestions();
+
+    screen('workout:' + workout.id, header, exercises, errorBox, addForm, suggestionBox);
   }
 
-  function exerciseCard(ex, actions, run) {
+  function exerciseCard(ex, lastTime, actions, run) {
     const rows = ex.sets.map((set, index) => {
       const repsInput = numberInput(set.reps, 'numeric', 'Repeticiones de la serie ' + (index + 1));
       const kgInput = numberInput(set.kg, 'decimal', 'Kilos de la serie ' + (index + 1));
@@ -218,6 +241,11 @@
           }
         }, 'Quitar')
       ),
+      lastTime
+        ? el('div', { class: 'last-time' },
+            el('span', { class: 'last-time-label', text: 'Última vez · ' + lastTime.dateText }),
+            el('span', { text: lastTime.setsText }))
+        : el('div', { class: 'last-time last-time-none', text: 'Primera vez que lo apuntas' }),
       ex.sets.length
         ? el('div', { class: 'set-row set-head' },
             el('span', { text: 'Serie' }), el('span', { text: 'Reps' }),

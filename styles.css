@@ -191,6 +191,38 @@ main {
 .text-btn.danger { color: var(--danger); }
 
 .add-exercise { margin-top: 24px; }
+
+/* "Última vez" dentro de cada ejercicio */
+.last-time {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  background: var(--bg);
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  font-size: 0.95rem;
+}
+.last-time-label { color: var(--text-dim); font-size: 0.85rem; }
+.last-time-none { color: var(--text-dim); border-left-color: var(--surface-2); }
+
+/* Sugerencias de ejercicios */
+.suggestions { display: grid; gap: 8px; margin-top: 10px; }
+.suggestion {
+  display: grid;
+  gap: 2px;
+  min-height: var(--tap);
+  padding: 10px 14px;
+  text-align: left;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--surface-2);
+  border-radius: var(--radius);
+  font: inherit;
+  cursor: pointer;
+}
+.suggestion:active { background: var(--surface-2); }
+.suggestion-name { font-weight: 600; }
+.suggestion-last { color: var(--text-dim); font-size: 0.85rem; }
 .inline-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
 
 /* ===== Barra inferior ===== */

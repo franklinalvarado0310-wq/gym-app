@@ -35,8 +35,8 @@
   // Pantalla de un entreno: cada acción guarda y vuelve a dibujar.
   async function showWorkout(id) {
     const redraw = () => showWorkout(id);
-    const workout = await workouts.getWorkout(id);
-    ui.showWorkout(workout, {
+    const view = await workouts.getWorkoutView(id);
+    ui.showWorkout(view, {
       onAddExercise: async (name) => { await workouts.addExercise(id, name); await redraw(); },
       onRemoveExercise: async (exId) => { await workouts.removeExercise(id, exId); await redraw(); },
       onAddSet: async (exId) => { await workouts.addSet(id, exId); await redraw(); },

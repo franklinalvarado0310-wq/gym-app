@@ -6,33 +6,52 @@
  * Por eso todas las funciones son "async": el resto de la app ya espera
  * respuestas que pueden tardar.
  *
- * Forma de los datos guardados:
+ * Forma de los datos guardados (versión 2):
  * {
- *   schemaVersion: 1,
+ *   schemaVersion: 2,
+ *   exercises: [                       // catálogo: cada ejercicio una sola vez
+ *     {
+ *       id: "x_...",
+ *       name: "Sentadilla",
+ *       muscle: null,                  // músculo principal (paso 8)
+ *       secondaryMuscles: [],          // preparado para el futuro
+ *       equipment: null,               // tipo de equipo (paso 8)
+ *       createdAt: "..."
+ *     }
+ *   ],
  *   workouts: [
  *     {
  *       id: "w_...",
- *       date: "2026-12-04",          // fecha del entreno (AAAA-MM-DD)
- *       name: "Pierna",              // opcional ("" si no hay)
- *       notes: "",                   // opcional
+ *       date: "2026-12-04",            // fecha del entreno (AAAA-MM-DD)
+ *       name: "Pierna",                // opcional ("" si no hay)
+ *       notes: "",                     // opcional
  *       exercises: [
- *         { id: "e_...", name: "Sentadilla",
+ *         { id: "e_...",
+ *           exerciseId: "x_...",       // a qué ejercicio del catálogo corresponde
+ *           name: "Sentadilla",
  *           sets: [ { reps: 8, kg: 60 }, ... ] }
  *       ],
- *       createdAt: "2026-12-04T18:00:00.000Z",
- *       updatedAt: "2026-12-04T18:30:00.000Z"
+ *       createdAt: "...",
+ *       updatedAt: "..."
  *     }
  *   ]
  * }
+ *
+ * Historial de versiones:
+ *   1 → solo "workouts" (los ejercicios eran solo un nombre)
+ *   2 → se añade el catálogo "exercises" y cada ejercicio del entreno
+ *       apunta a él con "exerciseId"
  */
 (function () {
   'use strict';
 
+  const { nameKey } = window.GymApp.utils;
+
   const STORAGE_KEY = 'gymapp:data';
-  const SCHEMA_VERSION = 1;
+  const SCHEMA_VERSION = 2;
 
   function emptyData() {
-    return { schemaVersion: SCHEMA_VERSION, workouts: [] };
+    return { schemaVersion: SCHEMA_VERSION, exercises: [], workouts: [] };
   }
 
   // Crea un identificador único, p. ej. "w_lx3k9a_4f2b"
@@ -40,24 +59,65 @@
     return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
   }
 
-  // Si algún día cambia la forma de los datos, aquí se convertirán
-  // los datos antiguos a la forma nueva, sin perder nada.
+  function newCatalogExercise(name, createdAt) {
+    return {
+      id: newId('x'),
+      name,
+      muscle: null,
+      secondaryMuscles: [],
+      equipment: null,
+      createdAt: createdAt || new Date().toISOString()
+    };
+  }
+
+  // ---------- Conversión de datos antiguos ----------
+
+  // Versión 1 → 2: crea el catálogo a partir de los nombres ya usados.
+  function migrateV1toV2(data) {
+    const byKey = new Map();
+    data.exercises = [];
+    data.workouts.forEach(w => {
+      (w.exercises || []).forEach(ex => {
+        const key = nameKey(ex.name);
+        if (!byKey.has(key)) {
+          const entry = newCatalogExercise(ex.name.trim(), w.createdAt);
+          byKey.set(key, entry);
+          data.exercises.push(entry);
+        }
+        ex.exerciseId = byKey.get(key).id;
+      });
+    });
+    data.schemaVersion = 2;
+    return data;
+  }
+
+  // Lleva cualquier versión anterior a la actual, paso a paso.
   function migrate(data) {
     if (!data || typeof data !== 'object' || !Array.isArray(data.workouts)) {
       throw new Error('Los datos no tienen el formato esperado.');
     }
-    if (data.schemaVersion > SCHEMA_VERSION) {
+    const version = data.schemaVersion || 1;
+    if (version > SCHEMA_VERSION) {
       throw new Error('Estos datos son de una versión más nueva de la app.');
     }
-    // (Versión 1: nada que convertir todavía.)
-    data.schemaVersion = SCHEMA_VERSION;
+    if (version < 2) migrateV1toV2(data);
+    if (!Array.isArray(data.exercises)) {
+      throw new Error('Los datos no tienen el formato esperado.');
+    }
     return data;
   }
+
+  // ---------- Leer y escribir ----------
 
   function readAll() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return emptyData();
-    return migrate(JSON.parse(raw));
+    const parsed = JSON.parse(raw);
+    const wasOld = (parsed.schemaVersion || 1) < SCHEMA_VERSION;
+    const data = migrate(parsed);
+    // Si se han convertido datos antiguos, se guardan ya convertidos.
+    if (wasOld) writeAll(data);
+    return data;
   }
 
   function writeAll(data) {
@@ -75,7 +135,7 @@
     return a.createdAt < b.createdAt ? 1 : -1;
   }
 
-  // ---------- Funciones públicas ----------
+  // ---------- Entrenos ----------
 
   async function getAllWorkouts() {
     return clone(readAll().workouts).sort(byNewest);
@@ -96,6 +156,7 @@
     w.notes = w.notes || '';
     w.exercises = (w.exercises || []).map(ex => ({
       id: ex.id || newId('e'),
+      exerciseId: ex.exerciseId || null,
       name: ex.name,
       sets: (ex.sets || []).map(s => ({ reps: Number(s.reps) || 0, kg: Number(s.kg) || 0 }))
     }));
@@ -121,23 +182,46 @@
     writeAll(data);
   }
 
+  // ---------- Catálogo de ejercicios ----------
+
+  async function getCatalog() {
+    return clone(readAll().exercises);
+  }
+
+  // Devuelve el ejercicio del catálogo con ese nombre; si no existe, lo crea.
+  async function findOrCreateCatalogExercise(name) {
+    const data = readAll();
+    const key = nameKey(name);
+    let entry = data.exercises.find(x => nameKey(x.name) === key);
+    if (!entry) {
+      entry = newCatalogExercise(name.trim());
+      data.exercises.push(entry);
+      writeAll(data);
+    }
+    return clone(entry);
+  }
+
+  // ---------- Copia de seguridad ----------
+
   // Todo junto, para la copia de seguridad.
   async function exportData() {
     return clone(readAll());
   }
 
-  // Sustituye todos los datos por los de una copia de seguridad.
+  // Sustituye todos los datos por los de una copia de seguridad
+  // (si la copia es de una versión antigua, se convierte).
   async function importData(data) {
     const checked = migrate(clone(data));
     writeAll(checked);
   }
 
-  window.GymApp = window.GymApp || {};
   window.GymApp.storage = {
     getAllWorkouts,
     getWorkout,
     saveWorkout,
     deleteWorkout,
+    getCatalog,
+    findOrCreateCatalogExercise,
     exportData,
     importData
   };

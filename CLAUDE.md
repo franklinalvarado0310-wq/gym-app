@@ -2,20 +2,46 @@
 
 App web para el móvil para apuntar entrenos de gimnasio. El dueño (Franklin) no sabe programar.
 
-## Qué hace (versión 1)
+## Qué hace
+### Versión 1
 - Crear un entreno: fecha (obligatoria), nombre y notas (opcionales).
-- Añadir ejercicios al entreno y, en cada uno, series con repeticiones y kilos.
+- Añadir ejercicios al entreno y, en cada uno, series con repeticiones y kilos. "+ Añadir serie" copia la serie anterior.
 - Ver la lista de entrenos anteriores (el más reciente arriba) y abrir el detalle.
 - Editar y borrar entrenos (borrar siempre pide confirmación).
-- Al añadir un ejercicio, sugerir los ya usados antes (la lista empieza vacía).
+- **Catálogo de ejercicios**: cada ejercicio (p. ej. "Press banca") existe una sola vez, con su músculo y equipo. La lista empieza vacía y se llena al usarla.
+- Al añadir un ejercicio, sugerir los del catálogo.
 - Mostrar lo último que se hizo en ese ejercicio (kilos y repeticiones).
+- Cada ejercicio del catálogo tiene **un músculo principal** y un **tipo de equipo**. Los datos ya dejan sitio para músculos secundarios en el futuro (`secondaryMuscles`).
 - Exportar e importar una copia de seguridad (archivo JSON).
+
+### Versión 1.1
+- Figura sencilla del cuerpo (frente y espalda, dibujada en SVG dentro de la app) que resalta el músculo del ejercicio.
+- Foto de la máquina hecha con el móvil, guardada con el ejercicio del catálogo (reducida de tamaño; necesitará IndexedDB porque localStorage tiene poco espacio).
 
 Peso siempre en **kilos**.
 
+**Músculos:** Pecho, Espalda, Trapecio, Hombros, Bíceps, Tríceps, Antebrazos, Abdominales, Lumbares, Glúteos, Cuádriceps, Isquiotibiales, Gemelos, Aductores, Abductores.
+
+**Equipo:** Máquina, Barra, Mancuernas, Polea, Peso corporal.
+
+## Plan de pasos
+1. ✅ CLAUDE.md
+2. ✅ Esqueleto visual (modo oscuro)
+3. ✅ Almacén de datos (`storage.js`)
+4. ✅ Crear entrenos y ver la lista
+5. ✅ Ejercicios y series
+6. ✅ Editar y borrar entrenos
+7. ✅ Catálogo de ejercicios + sugerencias + "la última vez" (migra los datos a la versión 2)
+8. Músculo y equipo en cada ejercicio del catálogo
+9. Copia de seguridad (exportar / importar)
+10. Instalable y sin internet (manifest + service worker)
+11. Publicar en GitHub Pages — **fin de la versión 1**
+12. Figura del cuerpo (versión 1.1)
+13. Foto de la máquina (versión 1.1)
+
 ## Requisitos técnicos
 - Solo HTML, CSS y JavaScript puro. Sin frameworks, sin librerías, sin instalaciones ni paso de compilación.
-- Datos guardados en el móvil (localStorage), sin cuentas ni servidor. Los datos llevan un número de versión (`schemaVersion`) para poder migrarlos en el futuro.
+- Datos guardados en el móvil (localStorage), sin cuentas ni servidor. Los datos llevan un número de versión (`schemaVersion`) y `storage.js` convierte los datos antiguos (migración) al cargarlos o importarlos.
 - PWA instalable que funciona sin internet (manifest.json + service worker `sw.js`).
 - Pensada para móvil: botones grandes, letra legible, modo oscuro.
 - Publicable gratis en GitHub Pages (rutas relativas, nada que necesite servidor).
@@ -27,13 +53,14 @@ styles.css      estilos (modo oscuro, móvil primero)
 manifest.json   ficha de instalación de la PWA
 sw.js           service worker (funcionamiento sin internet)
 icons/          iconos
-js/app.js       arranque y cambio de pantallas
+js/utils.js     pequeñas ayudas compartidas (comparar nombres, etc.)
 js/storage.js   ÚNICO módulo que lee/escribe datos
-js/workouts.js  lógica de entrenos, ejercicios y series
+js/workouts.js  lógica de entrenos, catálogo, ejercicios y series
 js/ui.js        dibuja las pantallas
 js/backup.js    exportar / importar
+js/app.js       arranque y cambio de pantallas
 ```
-Los JS son scripts clásicos (no `type="module"`), para que la app se pueda abrir con doble clic (`file://`) al probar. Cada archivo se cuelga del objeto global `window.GymApp` (p. ej. `GymApp.storage`) y se cargan en orden en `index.html`: storage → workouts → ui → backup → app.
+Los JS son scripts clásicos (no `type="module"`), para que la app se pueda abrir con doble clic (`file://`) al probar. Cada archivo se cuelga del objeto global `window.GymApp` (p. ej. `GymApp.storage`) y se cargan en orden en `index.html`: utils → storage → workouts → ui → backup → app.
 
 Las funciones de `storage.js` devuelven promesas (async) aunque localStorage sea síncrono, para poder cambiar a un servidor en el futuro sin tocar el resto.
 
@@ -45,3 +72,4 @@ Las funciones de `storage.js` devuelven promesas (async) aunque localStorage sea
 5. Código ordenado: cada archivo con un único trabajo, nombres claros, comentarios breves en español.
 6. Nunca hacer cambios que puedan borrar los datos guardados del usuario sin una migración y sin avisar.
 7. Al cambiar archivos de la app, subir la versión de la caché en `sw.js` para que el móvil reciba la actualización.
+8. Al terminar cada paso confirmado, guardarlo con un commit de Git.

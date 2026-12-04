@@ -7,6 +7,7 @@
   'use strict';
 
   const storage = window.GymApp.storage;
+  const { nameKey } = window.GymApp.utils;
 
   const WEEKDAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
   const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -72,7 +73,7 @@
   function changeWorkout(id, change) {
     const job = queue.then(async () => {
       const workout = await getWorkout(id);
-      const result = change(workout);
+      const result = await change(workout);
       await storage.saveWorkout(workout);
       return result;
     });
@@ -114,12 +115,87 @@
     return n ? String(n).replace('.', ',') : '';
   }
 
+  // Añade un ejercicio al entreno. Si el nombre ya está en el catálogo
+  // (aunque cambien mayúsculas o tildes), se usa ese; si no, se crea.
   function addExercise(workoutId, name) {
-    const clean = (name || '').trim();
+    const clean = (name || '').replace(/\s+/g, ' ').trim();
     if (!clean) return Promise.reject(new Error('Escribe el nombre del ejercicio.'));
-    return changeWorkout(workoutId, w => {
-      w.exercises.push({ name: clean, sets: [{ reps: 0, kg: 0 }] });
+    return changeWorkout(workoutId, async w => {
+      const entry = await storage.findOrCreateCatalogExercise(clean);
+      w.exercises.push({ exerciseId: entry.id, name: entry.name, sets: [{ reps: 0, kg: 0 }] });
     });
+  }
+
+  // ---------- Historial: "la última vez" y sugerencias ----------
+
+  // ¿El entreno "a" es anterior al entreno "b"?
+  function isBefore(a, b) {
+    if (a.date !== b.date) return a.date < b.date;
+    return a.createdAt < b.createdAt;
+  }
+
+  // Busca la última vez que se hizo un ejercicio (con alguna serie apuntada)
+  // dentro de una lista de entrenos ordenada del más nuevo al más antiguo.
+  function findLastTime(workoutsNewestFirst, exerciseId) {
+    for (const w of workoutsNewestFirst) {
+      const ex = w.exercises.find(e => e.exerciseId === exerciseId && e.sets.some(s => s.reps > 0));
+      if (ex) return { date: w.date, sets: ex.sets };
+    }
+    return null;
+  }
+
+  // Series en texto: "3 series: 8 × 60 kg" o "8 × 60 kg, 6 × 62,5 kg"
+  function formatSets(sets) {
+    const valid = sets.filter(s => s.reps > 0);
+    if (valid.length === 0) return '';
+    const one = s => s.kg ? s.reps + ' × ' + displayNumber(s.kg) + ' kg' : s.reps + ' reps';
+    const allSame = valid.every(s => s.reps === valid[0].reps && s.kg === valid[0].kg);
+    if (allSame && valid.length > 1) return valid.length + ' series: ' + one(valid[0]);
+    return valid.map(one).join(', ');
+  }
+
+  function lastTimeView(found) {
+    return found ? { dateText: formatDate(found.date), setsText: formatSets(found.sets) } : null;
+  }
+
+  // Todo lo que necesita la pantalla de un entreno:
+  // - workout: el entreno
+  // - lastTimes: para cada ejercicio del entreno, lo que se hizo la vez anterior
+  // - suggestions: ejercicios del catálogo para añadir (los más usados recientemente primero)
+  async function getWorkoutView(id) {
+    const workout = await getWorkout(id);
+    const [all, catalog] = await Promise.all([storage.getAllWorkouts(), storage.getCatalog()]);
+
+    // Solo cuentan los entrenos anteriores a este (por si estás viendo uno antiguo).
+    const earlier = all.filter(w => w.id !== id && isBefore(w, workout));
+
+    const lastTimes = {};
+    workout.exercises.forEach(ex => {
+      const view = lastTimeView(findLastTime(earlier, ex.exerciseId));
+      if (view) lastTimes[ex.id] = view;
+    });
+
+    // Fecha del último uso de cada ejercicio del catálogo (en cualquier entreno).
+    const lastUsed = {};
+    all.forEach(w => w.exercises.forEach(ex => {
+      if (!lastUsed[ex.exerciseId] || w.date > lastUsed[ex.exerciseId]) lastUsed[ex.exerciseId] = w.date;
+    }));
+
+    const inThisWorkout = new Set(workout.exercises.map(ex => ex.exerciseId));
+    const suggestions = catalog
+      .filter(entry => !inThisWorkout.has(entry.id))
+      .sort((a, b) => {
+        const da = lastUsed[a.id] || '', db = lastUsed[b.id] || '';
+        if (da !== db) return da < db ? 1 : -1;
+        return a.name.localeCompare(b.name, 'es');
+      })
+      .map(entry => ({
+        name: entry.name,
+        key: nameKey(entry.name),
+        lastTime: lastTimeView(findLastTime(earlier, entry.id))
+      }));
+
+    return { workout, lastTimes, suggestions };
   }
 
   function removeExercise(workoutId, exerciseId) {
@@ -161,6 +237,7 @@
     displayNumber,
     listWorkouts,
     getWorkout,
+    getWorkoutView,
     createWorkout,
     updateWorkoutInfo,
     deleteWorkout,
