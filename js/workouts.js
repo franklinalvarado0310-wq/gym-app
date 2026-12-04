@@ -55,7 +55,11 @@
 
   async function getWorkout(id) {
     const workout = await storage.getWorkout(id);
-    if (!workout) throw new Error('No se encuentra ese entreno.');
+    if (!workout) {
+      const err = new Error('No se encuentra ese entreno.');
+      err.code = 'not-found';
+      throw err;
+    }
     return workout;
   }
 
@@ -72,6 +76,22 @@
       await storage.saveWorkout(workout);
       return result;
     });
+    queue = job.catch(() => {});
+    return job;
+  }
+
+  // Cambia fecha, nombre y notas (los ejercicios no se tocan).
+  function updateWorkoutInfo(id, { date, name, notes }) {
+    if (!date) return Promise.reject(new Error('Pon una fecha para el entreno.'));
+    return changeWorkout(id, w => {
+      w.date = date;
+      w.name = (name || '').trim();
+      w.notes = (notes || '').trim();
+    });
+  }
+
+  function deleteWorkout(id) {
+    const job = queue.then(() => storage.deleteWorkout(id));
     queue = job.catch(() => {});
     return job;
   }
@@ -142,6 +162,8 @@
     listWorkouts,
     getWorkout,
     createWorkout,
+    updateWorkoutInfo,
+    deleteWorkout,
     addExercise,
     removeExercise,
     addSet,

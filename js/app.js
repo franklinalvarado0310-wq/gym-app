@@ -1,7 +1,11 @@
 /*
  * app.js — arranca la app y decide qué pantalla mostrar.
  *
- * Cada pantalla tiene su "dirección" al final de la URL (#/ , #/nuevo ...).
+ * Cada pantalla tiene su "dirección" al final de la URL:
+ *   #/                     lista de entrenos
+ *   #/nuevo                nuevo entreno
+ *   #/entreno/<id>         detalle de un entreno
+ *   #/entreno/<id>/editar  editar fecha, nombre y notas
  * Así funciona el botón "atrás" del móvil.
  */
 (function () {
@@ -9,9 +13,23 @@
 
   const { workouts, ui } = window.GymApp;
 
+  // Cuántas veces hemos cambiado de pantalla dentro de la app
+  // (para saber si "volver atrás" nos deja dentro de la app).
+  let navigations = 0;
+
   function goTo(path, { replace = false } = {}) {
     if (replace) location.replace('#' + path);
     else location.hash = path;
+  }
+
+  function workoutPath(id) {
+    return '/entreno/' + encodeURIComponent(id);
+  }
+
+  // Vuelve a la pantalla anterior si es de la app; si no, va a "fallback".
+  function goBackOr(fallback) {
+    if (navigations > 0) history.back();
+    else goTo(fallback, { replace: true });
   }
 
   // Pantalla de un entreno: cada acción guarda y vuelve a dibujar.
@@ -28,29 +46,61 @@
     });
   }
 
+  async function showEditWorkout(id) {
+    const workout = await workouts.getWorkout(id);
+    ui.showWorkoutForm({
+      workout,
+      onSave: async (fields) => {
+        await workouts.updateWorkoutInfo(id, fields);
+        goBackOr(workoutPath(id));
+      },
+      onCancel: () => goBackOr(workoutPath(id)),
+      onDelete: async () => {
+        await workouts.deleteWorkout(id);
+        goTo('/', { replace: true });
+      }
+    });
+  }
+
+  function showNewWorkout() {
+    ui.showWorkoutForm({
+      onSave: async (fields) => {
+        const created = await workouts.createWorkout(fields);
+        // Tras crearlo, directo a añadir ejercicios.
+        goTo(workoutPath(created.id), { replace: true });
+      },
+      onCancel: () => goBackOr('/')
+    });
+  }
+
+  async function showList() {
+    const list = await workouts.listWorkouts();
+    ui.showList(list, { onNew: () => goTo('/nuevo') });
+  }
+
   async function render() {
     const path = location.hash.slice(1) || '/';
+    const match = path.match(/^\/entreno\/([^/]+)(\/editar)?$/);
     try {
       if (path === '/nuevo') {
-        ui.showNewWorkout({
-          onSave: async (fields) => {
-            const created = await workouts.createWorkout(fields);
-            // Tras crearlo, directo a añadir ejercicios.
-            goTo('/entreno/' + encodeURIComponent(created.id), { replace: true });
-          },
-          onCancel: () => goTo('/', { replace: true })
-        });
-      } else if (path.startsWith('/entreno/')) {
-        await showWorkout(decodeURIComponent(path.slice('/entreno/'.length)));
+        showNewWorkout();
+      } else if (match) {
+        const id = decodeURIComponent(match[1]);
+        if (match[2]) await showEditWorkout(id);
+        else await showWorkout(id);
       } else {
-        const list = await workouts.listWorkouts();
-        ui.showList(list, { onNew: () => goTo('/nuevo') });
+        await showList();
       }
     } catch (err) {
-      ui.showError(err.message);
+      // Si el entreno ya no existe (p. ej. se acaba de borrar), a la lista.
+      if (err.code === 'not-found') goTo('/', { replace: true });
+      else ui.showError(err.message);
     }
   }
 
-  window.addEventListener('hashchange', render);
+  window.addEventListener('hashchange', () => {
+    navigations++;
+    render();
+  });
   render();
 })();

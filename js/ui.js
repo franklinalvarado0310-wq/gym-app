@@ -30,7 +30,7 @@
   let currentScreen = null;
   function screen(key, ...children) {
     const root = document.getElementById('app');
-    root.replaceChildren(...children);
+    root.replaceChildren(...children.filter(child => child != null));
     if (key !== currentScreen) window.scrollTo(0, 0);
     currentScreen = key;
   }
@@ -63,13 +63,20 @@
     );
   }
 
-  // ---------- Pantalla: nuevo entreno ----------
-  function showNewWorkout({ onSave, onCancel }) {
+  // ---------- Pantalla: formulario de entreno (nuevo o editar) ----------
+  // Si se pasa "workout", es para editarlo; si no, es uno nuevo.
+  // onDelete solo se pasa al editar (muestra el botón "Borrar entreno").
+  function showWorkoutForm({ workout, onSave, onCancel, onDelete }) {
     setFooterVisible(false);
+    const editing = Boolean(workout);
 
-    const dateInput = el('input', { type: 'date', id: 'f-date', required: '', value: W.todayISO() });
+    const dateInput = el('input', { type: 'date', id: 'f-date', required: '', value: editing ? workout.date : W.todayISO() });
     const nameInput = el('input', { type: 'text', id: 'f-name', placeholder: 'Ej.: Pierna', maxlength: '60', autocomplete: 'off' });
     const notesInput = el('textarea', { id: 'f-notes', rows: '3', placeholder: 'Cómo te has sentido, etc.' });
+    if (editing) {
+      nameInput.value = workout.name;
+      notesInput.value = workout.notes;
+    }
     const errorBox = el('p', { class: 'form-error', role: 'alert' });
 
     const form = el('form', {
@@ -94,7 +101,26 @@
       )
     );
 
-    screen('new', el('h2', { class: 'screen-title', text: 'Nuevo entreno' }), form);
+    const deleteButton = onDelete
+      ? el('button', {
+          class: 'btn btn-danger btn-block delete-workout', type: 'button',
+          onclick: async () => {
+            if (!confirm('¿Borrar este entreno entero, con todos sus ejercicios? No se puede deshacer.')) return;
+            errorBox.textContent = '';
+            try {
+              await onDelete();
+            } catch (err) {
+              errorBox.textContent = err.message;
+            }
+          }
+        }, 'Borrar entreno')
+      : null;
+
+    screen(editing ? 'edit:' + workout.id : 'new',
+      el('h2', { class: 'screen-title', text: editing ? 'Editar entreno' : 'Nuevo entreno' }),
+      form,
+      deleteButton
+    );
   }
 
   // ---------- Pantalla: detalle de un entreno ----------
@@ -115,7 +141,10 @@
     }
 
     const header = el('div', { class: 'detail-header' },
-      el('a', { class: 'back-link', href: '#/' }, '‹ Entrenos'),
+      el('div', { class: 'detail-nav' },
+        el('a', { class: 'back-link', href: '#/' }, '‹ Entrenos'),
+        el('a', { class: 'back-link', href: '#/entreno/' + encodeURIComponent(workout.id) + '/editar' }, 'Editar')
+      ),
       el('h2', { class: 'screen-title', text: W.workoutTitle(workout) }),
       el('div', { class: 'card-sub', text: W.formatDate(workout.date) }),
       workout.notes ? el('p', { class: 'notes', text: workout.notes }) : null
@@ -212,5 +241,5 @@
       el('a', { class: 'back-link', href: '#/' }, '‹ Volver a la lista'));
   }
 
-  window.GymApp.ui = { showList, showNewWorkout, showWorkout, showError };
+  window.GymApp.ui = { showList, showWorkoutForm, showWorkout, showError };
 })();
