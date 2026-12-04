@@ -33,7 +33,9 @@ js/workouts.js  lógica de entrenos, ejercicios y series
 js/ui.js        dibuja las pantallas
 js/backup.js    exportar / importar
 ```
-Los módulos JS son módulos ES (`<script type="module">`).
+Los JS son scripts clásicos (no `type="module"`), para que la app se pueda abrir con doble clic (`file://`) al probar. Cada archivo se cuelga del objeto global `window.GymApp` (p. ej. `GymApp.storage`) y se cargan en orden en `index.html`: storage → workouts → ui → backup → app.
+
+Las funciones de `storage.js` devuelven promesas (async) aunque localStorage sea síncrono, para poder cambiar a un servidor en el futuro sin tocar el resto.
 
 ## Reglas
 1. Explicar todo en **español sencillo, sin tecnicismos**, y decir siempre qué tiene que hacer Franklin.
