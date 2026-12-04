@@ -13,6 +13,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 html, body {
   margin: 0;
@@ -89,6 +90,35 @@ main {
 .card-sub { color: var(--text-dim); font-size: 0.95rem; margin-top: 4px; }
 
 .empty-hint { color: var(--text-dim); text-align: center; font-size: 0.95rem; }
+
+/* ===== Formularios ===== */
+.screen-title { margin: 0 0 20px; font-size: 1.3rem; }
+
+.form { display: grid; gap: 18px; }
+
+.field { display: grid; gap: 6px; }
+.field span { color: var(--text-dim); font-size: 0.95rem; }
+
+.field input,
+.field textarea {
+  width: 100%;
+  min-height: var(--tap);
+  padding: 12px 14px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--surface-2);
+  border-radius: var(--radius);
+  font: inherit;
+  color-scheme: dark;
+}
+.field textarea { resize: vertical; }
+.field input:focus,
+.field textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.form-error { color: var(--danger); margin: 0; }
+.form-error:empty { display: none; }
+
+.form-actions { display: grid; grid-template-columns: 1fr 2fr; gap: 12px; }
 
 /* ===== Barra inferior ===== */
 .bottombar {

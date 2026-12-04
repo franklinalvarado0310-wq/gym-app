@@ -13,32 +13,18 @@
     <h1>Mis Entrenos</h1>
   </header>
 
-  <main id="app">
-    <!-- Pantalla principal (de momento, solo de muestra) -->
-    <button class="btn btn-primary btn-block" type="button">+ Nuevo entreno</button>
+  <!-- Aquí app.js dibuja la pantalla que toque -->
+  <main id="app"></main>
 
-    <h2 class="section-title">Entrenos anteriores</h2>
-
-    <ul class="list">
-      <li class="card">
-        <div class="card-title">Pierna</div>
-        <div class="card-sub">Lunes 1 dic · 4 ejercicios</div>
-      </li>
-      <li class="card">
-        <div class="card-title">Empuje</div>
-        <div class="card-sub">Sábado 29 nov · 5 ejercicios</div>
-      </li>
-    </ul>
-
-    <p class="empty-hint">(Estos dos entrenos son de ejemplo, para ver el aspecto.)</p>
-  </main>
-
-  <footer class="bottombar">
+  <footer class="bottombar" id="bottombar">
     <button class="btn btn-secondary" type="button">Exportar copia</button>
     <button class="btn btn-secondary" type="button">Importar copia</button>
   </footer>
 
   <!-- Código de la app (el orden importa) -->
   <script src="js/storage.js"></script>
+  <script src="js/workouts.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/app.js"></script>
 </body>
 </html>
