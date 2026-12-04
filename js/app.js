@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const { workouts, catalog, ui } = window.GymApp;
+  const { workouts, catalog, ui, backup } = window.GymApp;
 
   // Cuántas veces hemos cambiado de pantalla dentro de la app
   // (para saber si "volver atrás" nos deja dentro de la app).
@@ -104,6 +104,44 @@
       else ui.showError(err.message);
     }
   }
+
+  // ---------- Copia de seguridad (botones de abajo) ----------
+
+  async function exportBackup() {
+    try {
+      const result = await backup.exportToFile();
+      alert('Copia descargada: «' + result.fileName + '» (' + result.workoutCount + ' entrenos).\n\n'
+        + 'Guárdala en un sitio seguro fuera del móvil: Google Drive, correo, ordenador...');
+    } catch (err) {
+      alert('No se ha podido exportar la copia: ' + err.message);
+    }
+  }
+
+  async function importBackup() {
+    const file = await backup.pickFile();
+    if (!file) return;
+    try {
+      const info = await backup.readBackup(file);
+      const current = await workouts.listWorkouts();
+      const copyDate = info.exportedAt ? ' (hecha el ' + workouts.formatDate(workouts.todayISO(new Date(info.exportedAt))) + ')' : '';
+      const ok = confirm(
+        'La copia' + copyDate + ' tiene ' + info.workoutCount + ' entrenos y '
+        + info.exerciseCount + ' ejercicios.\n\n'
+        + '⚠️ Sustituirá TODOS tus datos actuales (' + current.length + ' entrenos). '
+        + 'Lo que no esté en la copia se perderá.\n\n¿Importar?'
+      );
+      if (!ok) return;
+      await backup.restore(info.data);
+      alert('Copia importada: ' + info.workoutCount + ' entrenos.');
+      if (location.hash.slice(1) === '/' || !location.hash) render();
+      else goTo('/', { replace: true });
+    } catch (err) {
+      alert('No se ha podido importar: ' + err.message);
+    }
+  }
+
+  document.getElementById('btn-export').addEventListener('click', exportBackup);
+  document.getElementById('btn-import').addEventListener('click', importBackup);
 
   window.addEventListener('hashchange', () => {
     navigations++;

@@ -17,9 +17,9 @@
     return String(n).padStart(2, '0');
   }
 
-  // Fecha de hoy en formato AAAA-MM-DD (hora del móvil, no la de Londres).
-  function todayISO() {
-    const d = new Date();
+  // Fecha en formato AAAA-MM-DD (hora del móvil, no la de Londres).
+  // Sin nada, la de hoy.
+  function todayISO(d = new Date()) {
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   }
 
