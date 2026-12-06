@@ -228,15 +228,24 @@
 
   // Músculo y equipo de un ejercicio: una línea que se pulsa para
   // abrir dos desplegables. Cada cambio se guarda al momento.
+  // Devuelve { toggle, editor, figure }: figure es la figura pequeña
+  // con el músculo en verde (vacía si no hay músculo elegido).
   function detailsBlock({ ex, info, openDetails, actions, run }) {
     const C = window.GymApp.catalog;
+    const B = window.GymApp.body;
     const current = { muscle: (info && info.muscle) || null, equipment: (info && info.equipment) || null };
 
     const toggle = el('button', { class: 'tags-btn', type: 'button' });
+    const figure = el('div', { class: 'exercise-figure' });
     function refresh() {
       const text = C.detailsText(current);
       toggle.textContent = text ? text + '  ✎' : '+ Elegir músculo y equipo';
       toggle.classList.toggle('tags-empty', !text);
+
+      figure.hidden = !current.muscle;
+      figure.replaceChildren(current.muscle
+        ? B.bodyFigure([current.muscle], { side: B.sideFor(current.muscle) })
+        : '');
     }
 
     function selectField(field, label, list) {
@@ -268,10 +277,11 @@
     toggle.addEventListener('click', () => { editor.hidden = !editor.hidden; });
 
     refresh();
-    return [toggle, editor];
+    return { toggle, editor, figure };
   }
 
   function exerciseCard({ ex, lastTime, info, openDetails, actions, run }) {
+    const details = detailsBlock({ ex, info, openDetails, actions, run });
     const rows = ex.sets.map((set, index) => {
       const repsInput = numberInput(set.reps, 'numeric', 'Repeticiones de la serie ' + (index + 1));
       const kgInput = numberInput(set.kg, 'decimal', 'Kilos de la serie ' + (index + 1));
@@ -307,12 +317,19 @@
           }
         }, 'Quitar')
       ),
-      detailsBlock({ ex, info, openDetails, actions, run }),
-      lastTime
-        ? el('div', { class: 'last-time' },
-            el('span', { class: 'last-time-label', text: 'Última vez · ' + lastTime.dateText }),
-            el('span', { text: lastTime.setsText }))
-        : el('div', { class: 'last-time last-time-none', text: 'Primera vez que lo apuntas' }),
+      // Figura a la izquierda; músculo/equipo y "última vez" a la derecha.
+      el('div', { class: 'exercise-info' },
+        details.figure,
+        el('div', { class: 'exercise-info-main' },
+          details.toggle,
+          lastTime
+            ? el('div', { class: 'last-time' },
+                el('span', { class: 'last-time-label', text: 'Última vez · ' + lastTime.dateText }),
+                el('span', { text: lastTime.setsText }))
+            : el('div', { class: 'last-time last-time-none', text: 'Primera vez que lo apuntas' })
+        )
+      ),
+      details.editor,
       ex.sets.length
         ? el('div', { class: 'set-row set-head' },
             el('span', { text: 'Serie' }), el('span', { text: 'Reps' }),

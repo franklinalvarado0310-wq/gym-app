@@ -231,6 +231,10 @@ main {
 }
 .select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 
+/* Figura + músculo/equipo + "última vez" (en cada ejercicio) */
+.exercise-info { display: flex; align-items: center; gap: 14px; }
+.exercise-info-main { flex: 1; min-width: 0; display: grid; gap: 10px; }
+
 /* "Última vez" dentro de cada ejercicio */
 .last-time {
   display: grid;
