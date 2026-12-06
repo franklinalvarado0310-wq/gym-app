@@ -252,10 +252,14 @@
             { side: B.sideFor(current.muscle, current.musclePart) })
         : '');
 
-      // "Parte" solo se ve si el músculo tiene partes.
+      // "Parte" solo se ve si el músculo tiene partes; debajo, su dibujo
+      // de detalle con la parte elegida en color.
       const parts = C.partsOf(current.muscle);
       partField.fill(parts);
       partField.wrap.hidden = parts.length === 0;
+      const diagram = B.partDiagram(current.muscle, current.musclePart);
+      partDiagramSlot.replaceChildren(diagram || '');
+      partDiagramSlot.hidden = !diagram;
     }
 
     // Un desplegable. emptyText es la opción "vacía" (se guarda como null).
@@ -284,9 +288,11 @@
     }
 
     const partField = selectField('musclePart', 'Parte', [], 'Todo');
+    const partDiagramSlot = el('div', { class: 'part-diagram-slot' });
     const editor = el('div', { class: 'details-editor' },
       selectField('muscle', 'Músculo principal', C.MUSCLES).wrap,
       partField.wrap,
+      partDiagramSlot,
       selectField('equipment', 'Equipo', C.EQUIPMENT).wrap,
       el('button', {
         class: 'btn btn-secondary btn-block', type: 'button',

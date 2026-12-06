@@ -90,6 +90,7 @@
     if (type === 'rect') return svgEl('rect', { x: v[0], y: v[1], width: v[2], height: v[3], rx: v[4] });
     if (type === 'circle') return svgEl('circle', { cx: v[0], cy: v[1], r: v[2] });
     if (type === 'ellipse') return svgEl('ellipse', { cx: v[0], cy: v[1], rx: v[2], ry: v[3] });
+    if (type === 'path') return svgEl('path', { d: v[0] });
     if (type === 'half') {
       // De arriba abajo por el lado pedido, y se cierra en línea recta.
       const [cx, cy, rx, ry, dir] = v;
@@ -167,5 +168,114 @@
     return box;
   }
 
-  window.GymApp.body = { bodyFigure, sideFor };
+  // ---------- Dibujos de detalle de las partes de un músculo ----------
+  // Un dibujo de cerca para ver qué es cada parte (p. ej. las tres cabezas
+  // del hombro). Mismo estilo que la figura.
+  // symmetric: true = como en la figura, solo se dibuja la mitad izquierda
+  //   (ancho 100) y la derecha sale en espejo (center: true no se duplica).
+  // outline: true = silueta con borde oscuro, para separarla de lo de detrás.
+  // ref: true = músculo de referencia en gris (no se elige; ayuda a situarse).
+  const PART_DIAGRAMS = {
+    // Hombro visto de lado, mirando a la derecha (el pecho está a la derecha).
+    // El deltoides es una "hombrera" dividida en tres gajos que se juntan
+    // abajo, en el brazo.
+    shoulders: {
+      viewBox: '0 0 120 150',
+      base: [
+        { shape: ['circle', 60, 16, 12] },                         // cabeza
+        { shape: ['rect', 54, 25, 12, 14, 3] },                    // cuello
+        { shape: ['rect', 34, 34, 52, 120, 16] },                  // tronco de lado
+        { shape: ['ellipse', 85, 62, 6, 13] },                     // pecho (marca el frente)
+        { shape: ['rect', 51, 50, 18, 62, 9], outline: true },     // brazo
+        { shape: ['rect', 52.5, 106, 15, 44, 7.5], outline: true } // antebrazo
+      ],
+      zones: [
+        { part: 'rear', shape: ['path', 'M 60 82 Q 46 74 43 58 A 18 18 0 0 1 50 37 Z'] },
+        { part: 'side', shape: ['path', 'M 60 82 L 50 37 A 18 18 0 0 1 70 37 Z'] },
+        { part: 'front', shape: ['path', 'M 60 82 L 70 37 A 18 18 0 0 1 77 58 Q 74 74 60 82 Z'] }
+      ]
+    },
+
+    // Pecho de frente, de cerca. Cada pectoral es un abanico de tres franjas
+    // que salen de la axila hacia el esternón.
+    chest: {
+      viewBox: '0 -4 100 104',
+      symmetric: true,
+      base: [
+        { shape: ['circle', 50, 6, 9], center: true },             // cabeza
+        { shape: ['rect', 44, 10, 12, 14, 3], center: true },      // cuello
+        { shape: ['rect', 20, 20, 60, 90, 14], center: true },     // tronco
+        { shape: ['circle', 16, 30, 9] },                          // hombro
+        { shape: ['rect', 6, 30, 13, 70, 6.5], outline: true }     // brazo
+      ],
+      zones: [
+        { part: 'upper', shape: ['poly', [25, 30, 28, 26.5, 48.5, 26, 48.5, 36, 25, 37]] },
+        { part: 'middle', shape: ['poly', [25, 37, 48.5, 36, 48.5, 46, 25, 47]] },
+        { part: 'lower', shape: ['poly', [25, 47, 48.5, 46, 48.5, 56, 40, 60, 30, 57, 25, 52]] },
+        { ref: true, shape: ['rect', 38, 66, 24, 34, 4], center: true }   // abdominales
+      ]
+    },
+
+    // Espalda, de cerca. Dorsales a los lados (las "alas") y espalda media
+    // en el centro, bajo el trapecio.
+    back: {
+      viewBox: '0 -4 100 104',
+      symmetric: true,
+      base: [
+        { shape: ['circle', 50, 6, 9], center: true },             // cabeza
+        { shape: ['rect', 44, 10, 12, 14, 3], center: true },      // cuello
+        { shape: ['rect', 20, 20, 60, 90, 14], center: true },     // tronco
+        { shape: ['circle', 16, 30, 9] },                          // hombro
+        { shape: ['rect', 6, 30, 13, 70, 6.5], outline: true }     // brazo
+      ],
+      zones: [
+        { ref: true, shape: ['poly', [50, 14, 70, 26, 50, 44, 30, 26]], center: true }, // trapecio
+        { part: 'lats', shape: ['poly', [22, 34, 30, 30, 37, 50, 41, 80, 30, 74, 22, 52]] },
+        { part: 'mid', center: true,
+          shape: ['poly', [33, 31, 50, 46, 67, 31, 60, 50, 55, 72, 45, 72, 40, 50]] },
+        { ref: true, shape: ['rect', 43, 78, 14, 14, 3], center: true }   // lumbares
+      ]
+    }
+  };
+
+  // Dibujo de detalle de un músculo. Cada parte tiene su color, según su
+  // orden en catalog.js: 1.ª verde, 2.ª amarillo, 3.ª azul (ver styles.css).
+  // La parte elegida va en color fuerte y las demás en su color apagado
+  // (sin parte = "Todo": todas fuertes). Devuelve null si no hay dibujo.
+  function partDiagram(muscleCode, partCode) {
+    const diagram = PART_DIAGRAMS[muscleCode];
+    if (!diagram) return null;
+    const order = window.GymApp.catalog.partsOf(muscleCode).map(p => p.code);
+
+    const svg = svgEl('svg', { viewBox: diagram.viewBox, class: 'part-svg', 'aria-hidden': 'true' });
+    // Las formas de un elemento (con su espejo, si el dibujo es simétrico).
+    const shapesOf = item => (diagram.symmetric ? both(item) : [item.shape]);
+
+    diagram.base.forEach(item => shapesOf(item).forEach(shape => {
+      const node = shapeEl(shape);
+      node.setAttribute('class', item.outline ? 'body-base body-outline' : 'body-base');
+      svg.append(node);
+    }));
+    diagram.zones.forEach(zone => shapesOf(zone).forEach(shape => {
+      const node = shapeEl(shape);
+      if (zone.ref) {
+        node.setAttribute('class', 'body-zone');
+      } else {
+        const on = !partCode || partCode === zone.part;
+        const color = 'part-color-' + (order.indexOf(zone.part) + 1);
+        node.setAttribute('class', 'part-zone ' + color + (on ? ' is-on' : ''));
+        node.setAttribute('data-part', zone.part);
+      }
+      svg.append(node);
+    }));
+
+    const box = document.createElement('div');
+    box.className = 'part-diagram';
+    box.setAttribute('role', 'img');
+    box.setAttribute('aria-label', 'Detalle: ' + window.GymApp.catalog.muscleText({ muscle: muscleCode, musclePart: partCode }));
+    box.append(svg);
+    return box;
+  }
+
+  window.GymApp.body = { bodyFigure, sideFor, partDiagram };
 })();

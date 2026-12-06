@@ -291,3 +291,17 @@ main {
 .body-figure-both .body-svg { height: 130px; }   /* resumen del entreno */
 .body-figure-front .body-svg,
 .body-figure-back .body-svg { height: 128px; }   /* figura de cada ejercicio */
+/* Dibujo de detalle de una parte (p. ej. el hombro de lado) */
+.body-outline { stroke: var(--bg); stroke-width: 1.2; }
+.part-diagram { display: flex; justify-content: center; }
+.part-svg { display: block; height: 140px; width: auto; }
+/* Colores de las partes: fuerte = elegida, apagado = las demás.
+   Los apagados son el mismo tono mezclado con el gris (opacos, para que
+   no se vea lo de debajo). */
+.part-zone { stroke: var(--bg); stroke-width: 0.8; }
+.part-color-1 { fill: #30634d; }                   /* verde: anterior / superior / dorsales */
+.part-color-2 { fill: #675c3a; }                   /* amarillo: lateral / medio / espalda media */
+.part-color-3 { fill: #355272; }                   /* azul: posterior / inferior */
+.part-color-1.is-on { fill: var(--accent); }
+.part-color-2.is-on { fill: #f5c542; }
+.part-color-3.is-on { fill: #4da3ff; }
