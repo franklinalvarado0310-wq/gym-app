@@ -150,6 +150,26 @@
       }
     }
 
+    // Figura resumen: todos los músculos trabajados en este entreno, en verde.
+    // "worked" guarda músculo y parte de cada ejercicio (por su id de catálogo)
+    // y se actualiza al cambiarlos, sin redibujar la pantalla.
+    const worked = {};
+    workout.exercises.forEach(ex => {
+      const info = details[ex.exerciseId] || {};
+      worked[ex.exerciseId] = { muscle: info.muscle || null, part: info.musclePart || null };
+    });
+    const summary = el('div', { class: 'workout-summary' });
+    function refreshSummary() {
+      const muscles = Object.values(worked).filter(m => m.muscle);
+      summary.hidden = muscles.length === 0;
+      summary.replaceChildren(muscles.length ? window.GymApp.body.bodyFigure(muscles) : '');
+    }
+    function onDetailsChanged(catalogId, current) {
+      worked[catalogId] = { muscle: current.muscle, part: current.musclePart };
+      refreshSummary();
+    }
+    refreshSummary();
+
     const header = el('div', { class: 'detail-header' },
       el('div', { class: 'detail-nav' },
         el('a', { class: 'back-link', href: '#/' }, '‹ Entrenos'),
@@ -158,6 +178,7 @@
       el('h2', { class: 'screen-title', text: W.workoutTitle(workout) }),
       el('div', { class: 'card-sub', text: W.formatDate(workout.date) }),
       workout.notes ? el('p', { class: 'notes', text: workout.notes }) : null,
+      summary,
       workout.exercises.length
         ? el('button', {
             class: 'btn btn-secondary btn-block repeat-btn', type: 'button',
@@ -178,7 +199,8 @@
           info: details[ex.exerciseId],
           openDetails: ex.exerciseId === options.openDetailsFor,
           actions,
-          run
+          run,
+          onDetailsChanged
         })));
 
     const nameInput = el('input', {
@@ -230,7 +252,9 @@
   // abrir dos desplegables. Cada cambio se guarda al momento.
   // Devuelve { toggle, editor, figure }: figure es la figura pequeña
   // con el músculo en verde (vacía si no hay músculo elegido).
-  function detailsBlock({ ex, info, openDetails, actions, run }) {
+  // onDetailsChanged(catalogId, current) avisa de cada cambio guardado
+  // (para la figura resumen del entreno).
+  function detailsBlock({ ex, info, openDetails, actions, run, onDetailsChanged }) {
     const C = window.GymApp.catalog;
     const B = window.GymApp.body;
     const current = {
@@ -281,6 +305,7 @@
           current.musclePart = saved.musclePart || null;
           current.equipment = saved.equipment || null;
           refresh();
+          if (onDetailsChanged) onDetailsChanged(ex.exerciseId, current);
         }
       });
       const wrap = el('label', { class: 'field', for: id }, el('span', { text: label }), select);
@@ -306,8 +331,8 @@
     return { toggle, editor, figure };
   }
 
-  function exerciseCard({ ex, lastTime, info, openDetails, actions, run }) {
-    const details = detailsBlock({ ex, info, openDetails, actions, run });
+  function exerciseCard({ ex, lastTime, info, openDetails, actions, run, onDetailsChanged }) {
+    const details = detailsBlock({ ex, info, openDetails, actions, run, onDetailsChanged });
     const rows = ex.sets.map((set, index) => {
       const repsInput = numberInput(set.reps, 'numeric', 'Repeticiones de la serie ' + (index + 1));
       const kgInput = numberInput(set.kg, 'decimal', 'Kilos de la serie ' + (index + 1));

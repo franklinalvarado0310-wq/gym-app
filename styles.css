@@ -305,3 +305,10 @@ main {
 .part-color-1.is-on { fill: var(--accent); }
 .part-color-2.is-on { fill: #f5c542; }
 .part-color-3.is-on { fill: #4da3ff; }
+/* Figura resumen arriba de un entreno */
+.workout-summary {
+  margin-top: 14px;
+  padding: 12px 0 10px;
+  background: var(--surface);
+  border-radius: var(--radius);
+}

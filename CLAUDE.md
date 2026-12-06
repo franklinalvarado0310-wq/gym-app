@@ -4,12 +4,18 @@ App web para el móvil para apuntar entrenos de gimnasio. El dueño (Franklin) n
 
 - **App publicada:** https://franklinalvarado0310-wq.github.io/gym-app/
 - **Repositorio:** https://github.com/franklinalvarado0310-wq/gym-app (público, rama `main`, GitHub Pages desde `main` / raíz)
-- **Estado:** versión 1 terminada y publicada (diciembre 2026). Siguiente: versión 1.1 (pasos 12 y 13).
+- **Estado:** versión 1 publicada (diciembre 2026). Paso 12 (figura del cuerpo) a medias: con commits en local, **sin subir a GitHub**.
 
-## Dónde lo dejamos (4 dic 2026)
-- Versión 1 (pasos 1–11) hecha, probada en el ordenador, con commit y subida a GitHub Pages.
-- Pendiente de confirmar por Franklin: instalarla en el móvil, pasar los datos con Exportar/Importar copia y probarla en modo avión.
-- **Siguiente paso: versión 1.1** → paso 12, figura del cuerpo (SVG frente/espalda que resalta el músculo, usando los códigos de `catalog.js`), y paso 13, foto de la máquina (cámara del móvil, imagen reducida, guardada en IndexedDB desde `storage.js`). Proponer plan y esperar aprobación antes de programar.
+## Dónde lo dejamos (6 dic 2026)
+- Versión 1 (pasos 1–11) publicada en GitHub Pages; Franklin ya la usa en el gimnasio.
+- Paso 12 hecho en local, con commit, **SIN `git push`** (Franklin no quiere que llegue al móvil sin probar):
+  - ✅ 12a figura del cuerpo (`js/body.js`) · ✅ 12b figura pequeña en cada ejercicio · ✅ 12c "Parte" del músculo (hombros, pecho, espalda; datos a la versión 3) · ✅ 12d la figura colorea solo la parte.
+  - **12d-2 dibujos de detalle** (hombro de lado, pecho y espalda de cerca; un color por parte: 1.ª verde, 2.ª amarillo, 3.ª azul; elegida fuerte, demás apagadas) → **falta que Franklin lo pruebe en la app** (debajo del desplegable "Parte").
+  - **12e figura grande arriba del entreno** (frente + espalda, todos los músculos del día en verde, respeta las partes) → **ya programado y con commit, pendiente de probar**. Va después del 12d-2.
+  - **12f publicar** (pendiente): subir `CACHE_VERSION` en `sw.js` a `v2` y añadir `./js/body.js` a `APP_FILES`; borrar `prueba-figura.html` (página de prueba temporal); marcar paso 12 ✅; commit y `git push`.
+- Para probar en el ordenador: doble clic en `index.html` (no el servidor local: el service worker serviría la versión antigua hasta el 12f).
+- Aviso: una copia exportada con la versión nueva (datos v3) no se puede importar en la app antigua del móvil hasta publicar.
+- Después: paso 13, foto de la máquina (cámara del móvil, imagen reducida, guardada en IndexedDB desde `storage.js`). Proponer plan y esperar aprobación antes de programar.
 
 ## Qué hace
 ### Versión 1
@@ -25,7 +31,8 @@ App web para el móvil para apuntar entrenos de gimnasio. El dueño (Franklin) n
 - Exportar e importar una copia de seguridad (archivo JSON).
 
 ### Versión 1.1
-- Figura sencilla del cuerpo (frente y espalda, dibujada en SVG dentro de la app) que resalta el músculo del ejercicio.
+- Figura sencilla del cuerpo (frente y espalda, dibujada en SVG dentro de la app) que resalta el músculo del ejercicio: pequeña (un lado) en cada ejercicio y grande (frente + espalda) arriba del entreno con todos los músculos del día. Siempre en verde.
+- "Parte" opcional del músculo (`musclePart`; null = "Todo"): Hombros anterior/lateral/posterior, Pecho superior/medio/inferior, Espalda dorsales/espalda media. Con su dibujo de detalle de colores debajo del desplegable.
 - Foto de la máquina hecha con el móvil, guardada con el ejercicio del catálogo (reducida de tamaño; necesitará IndexedDB porque localStorage tiene poco espacio).
 
 Peso siempre en **kilos**.
@@ -46,7 +53,7 @@ Peso siempre en **kilos**.
 9. ✅ Copia de seguridad (exportar / importar)
 10. ✅ Instalable y sin internet (manifest + service worker)
 11. ✅ Publicar en GitHub Pages — **fin de la versión 1**
-12. Figura del cuerpo (versión 1.1)
+12. Figura del cuerpo (versión 1.1) — a medias: 12a–12d ✅, 12d-2 y 12e pendientes de probar, 12f publicar (ver "Dónde lo dejamos")
 13. Foto de la máquina (versión 1.1)
 
 ## Requisitos técnicos
@@ -66,15 +73,17 @@ icons/          iconos (generados con System.Drawing: mancuerna verde sobre #121
 servidor-local.ps1  servidor de pruebas en http://localhost:8080 (no hay Python ni Node en este PC)
 js/utils.js     pequeñas ayudas compartidas (comparar nombres, etc.)
 js/storage.js   ÚNICO módulo que lee/escribe datos
-js/catalog.js   listas de músculos y equipos (códigos fijos + nombre visible) y cambiar músculo/equipo
+js/catalog.js   listas de músculos, partes y equipos (códigos fijos + nombre visible) y cambiarlos
+js/body.js      dibujos SVG: figura del cuerpo (frente/espalda) y dibujos de detalle de las partes
+prueba-figura.html  página de prueba TEMPORAL de los dibujos (se borra en el 12f; no va en sw.js)
 js/workouts.js  lógica de entrenos, ejercicios, series, sugerencias y "la última vez"
 js/ui.js        dibuja las pantallas
 js/backup.js    exportar / importar
 js/app.js       arranque y cambio de pantallas
 ```
-Los JS son scripts clásicos (no `type="module"`), para que la app se pueda abrir con doble clic (`file://`) al probar. Cada archivo se cuelga del objeto global `window.GymApp` (p. ej. `GymApp.storage`) y se cargan en orden en `index.html`: utils → storage → catalog → workouts → ui → backup → app.
+Los JS son scripts clásicos (no `type="module"`), para que la app se pueda abrir con doble clic (`file://`) al probar. Cada archivo se cuelga del objeto global `window.GymApp` (p. ej. `GymApp.storage`) y se cargan en orden en `index.html`: utils → storage → catalog → body → workouts → ui → backup → app.
 
-Músculos y equipos se guardan por su **código** (p. ej. `chest`, `barbell`), nunca por el nombre visible; la futura figura del cuerpo usará esos códigos.
+Músculos, partes y equipos se guardan por su **código** (p. ej. `chest`, `upper`, `barbell`), nunca por el nombre visible; la figura del cuerpo usa esos códigos. Datos en la versión 3 (`schemaVersion: 3`, añade `musclePart`).
 
 Las funciones de `storage.js` devuelven promesas (async) aunque localStorage sea síncrono, para poder cambiar a un servidor en el futuro sin tocar el resto.
 
