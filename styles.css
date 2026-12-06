@@ -275,3 +275,15 @@ main {
   background: var(--bg);
   border-top: 1px solid var(--surface-2);
 }
+
+/* ===== Figura del cuerpo (body.js) ===== */
+.body-figure { display: flex; justify-content: center; gap: 20px; }
+.body-svg { display: block; width: auto; }
+.body-base { fill: var(--surface-2); }
+.body-zone { fill: #3d444d; stroke: var(--bg); stroke-width: 0.8; }
+.body-zone.is-on { fill: var(--accent); }
+.body-side { display: grid; justify-items: center; gap: 4px; }
+.body-caption { color: var(--text-dim); font-size: 0.75rem; line-height: 1; }
+.body-figure-both .body-svg { height: 130px; }   /* resumen del entreno */
+.body-figure-front .body-svg,
+.body-figure-back .body-svg { height: 128px; }   /* figura de cada ejercicio */

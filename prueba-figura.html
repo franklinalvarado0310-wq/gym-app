@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<!-- PÁGINA DE PRUEBA TEMPORAL (paso 12a). No forma parte de la app; se borra al terminar el paso 12. -->
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prueba: figura del cuerpo</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .grid .card { display: grid; justify-items: center; gap: 8px; text-align: center; }
+  </style>
+</head>
+<body>
+  <main id="app">
+    <h2 class="screen-title">Todos los músculos a la vez</h2>
+    <div class="card" id="all"></div>
+    <h2 class="section-title">Figura pequeña de cada músculo</h2>
+    <div class="grid" id="small"></div>
+    <h2 class="section-title">Cada músculo en frente y espalda</h2>
+    <div class="grid" id="big"></div>
+  </main>
+  <script src="js/utils.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/catalog.js"></script>
+  <script src="js/body.js"></script>
+  <script>
+    const { MUSCLES } = GymApp.catalog;
+    const { bodyFigure, sideFor } = GymApp.body;
+    document.getElementById('all').append(bodyFigure(MUSCLES.map(m => m.code)));
+    MUSCLES.forEach(m => {
+      const small = document.createElement('div');
+      small.className = 'card';
+      small.append(bodyFigure([m.code], { side: sideFor(m.code) }), m.label);
+      document.getElementById('small').append(small);
+
+      const big = document.createElement('div');
+      big.className = 'card';
+      big.append(bodyFigure([m.code]), m.label);
+      document.getElementById('big').append(big);
+    });
+  </script>
+</body>
+</html>
