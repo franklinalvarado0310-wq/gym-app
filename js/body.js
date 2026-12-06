@@ -16,7 +16,11 @@
   // ---------- Formas (solo la mitad izquierda; la derecha se hace en espejo) ----------
   // ['rect', x, y, ancho, alto, redondeo] · ['circle', x, y, radio]
   // ['ellipse', x, y, radioX, radioY] · ['poly', [x, y, x, y, ...]]
+  // ['half', x, y, radioX, radioY, lado]: media elipse (lado -1 = mitad
+  //   izquierda, 1 = mitad derecha)
   // Una forma con center: true está en el centro y no se duplica.
+  // "part" (opcional) es la parte del músculo (códigos de catalog.js);
+  // una zona con parte solo se colorea si se pide esa parte o el músculo entero.
 
   // La silueta gris de fondo (no son músculos).
   const SILHOUETTE = [
@@ -36,8 +40,11 @@
   // Zonas de músculo, de frente.
   const FRONT = [
     { muscle: 'traps', shape: ['poly', [38, 34, 45, 28, 45, 34]] },
-    { muscle: 'shoulders', shape: ['ellipse', 26.5, 41, 9, 8.5] },
-    { muscle: 'chest', shape: ['rect', 35, 36, 14, 18, 5] },
+    { muscle: 'shoulders', part: 'side', shape: ['half', 26.5, 41, 9, 8.5, -1] },  // por fuera
+    { muscle: 'shoulders', part: 'front', shape: ['half', 26.5, 41, 9, 8.5, 1] },  // por dentro
+    { muscle: 'chest', part: 'upper', shape: ['rect', 35, 36, 14, 6.5, 3] },
+    { muscle: 'chest', part: 'middle', shape: ['rect', 35, 42.5, 14, 5.5, 1] },
+    { muscle: 'chest', part: 'lower', shape: ['rect', 35, 48, 14, 6, 3] },
     { muscle: 'abs', shape: ['rect', 41, 57, 18, 36, 4], center: true },
     { muscle: 'biceps', shape: ['rect', 21, 50, 9, 24, 4.5] },
     { muscle: 'forearms', shape: ['rect', 17.5, 79, 9, 28, 4.5] },
@@ -48,9 +55,12 @@
 
   // Zonas de músculo, de espaldas.
   const BACK = [
-    { muscle: 'traps', shape: ['poly', [50, 27, 62, 34, 50, 54, 38, 34]], center: true },
-    { muscle: 'shoulders', shape: ['ellipse', 26.5, 41, 9, 8.5] },
-    { muscle: 'back', shape: ['poly', [35, 39, 40, 37, 48, 57, 47, 79, 38, 72]] },
+    { muscle: 'traps', shape: ['poly', [50, 27, 62, 34, 50, 46, 38, 34]], center: true },
+    { muscle: 'shoulders', part: 'side', shape: ['half', 26.5, 41, 9, 8.5, -1] },  // por fuera
+    { muscle: 'shoulders', part: 'rear', shape: ['half', 26.5, 41, 9, 8.5, 1] },   // por dentro
+    { muscle: 'back', part: 'lats', shape: ['poly', [34, 40, 39, 38, 44, 52, 46, 78, 38, 72]] },
+    { muscle: 'back', part: 'mid', center: true,
+      shape: ['poly', [41, 41, 50, 47.5, 59, 41, 55, 52, 53, 76, 47, 76, 45, 52]] },
     { muscle: 'lower_back', shape: ['rect', 42, 81, 16, 13, 3], center: true },
     { muscle: 'triceps', shape: ['rect', 21, 48, 9, 26, 4.5] },
     { muscle: 'forearms', shape: ['rect', 17.5, 79, 9, 28, 4.5] },
@@ -61,8 +71,10 @@
   ];
 
   // Lado que se enseña en la figura pequeña de un ejercicio.
+  // (El hombro posterior se ve de espaldas.)
   const FRONT_MUSCLES = ['chest', 'shoulders', 'biceps', 'forearms', 'abs', 'quads', 'adductors'];
-  function sideFor(muscleCode) {
+  function sideFor(muscleCode, partCode) {
+    if (muscleCode === 'shoulders' && partCode === 'rear') return 'back';
     return FRONT_MUSCLES.includes(muscleCode) ? 'front' : 'back';
   }
 
@@ -78,11 +90,18 @@
     if (type === 'rect') return svgEl('rect', { x: v[0], y: v[1], width: v[2], height: v[3], rx: v[4] });
     if (type === 'circle') return svgEl('circle', { cx: v[0], cy: v[1], r: v[2] });
     if (type === 'ellipse') return svgEl('ellipse', { cx: v[0], cy: v[1], rx: v[2], ry: v[3] });
+    if (type === 'half') {
+      // De arriba abajo por el lado pedido, y se cierra en línea recta.
+      const [cx, cy, rx, ry, dir] = v;
+      const sweep = dir < 0 ? 0 : 1;
+      return svgEl('path', { d: `M ${cx} ${cy - ry} A ${rx} ${ry} 0 0 ${sweep} ${cx} ${cy + ry} Z` });
+    }
     return svgEl('polygon', { points: v[0].join(' ') });
   }
 
   // La misma forma, reflejada al otro lado del cuerpo.
   function mirror([type, ...v]) {
+    if (type === 'half') return [type, WIDTH - v[0], v[1], v[2], v[3], -v[4]];
     if (type === 'rect') return [type, WIDTH - v[0] - v[2], ...v.slice(1)];
     if (type === 'circle' || type === 'ellipse') return [type, WIDTH - v[0], ...v.slice(1)];
     return [type, v[0].map((n, i) => (i % 2 === 0 ? WIDTH - n : n))];
@@ -90,6 +109,12 @@
 
   function both(item) {
     return item.center ? [item.shape] : [item.shape, mirror(item.shape)];
+  }
+
+  // ¿Hay que colorear esta zona? Sí, si se pide su músculo entero
+  // (parte null = "Todo") o justo su parte.
+  function isOn(zone, active) {
+    return active.some(a => a.muscle === zone.muscle && (!a.part || a.part === zone.part));
   }
 
   // Un lado ('front' o 'back') con los músculos de "active" en verde.
@@ -102,20 +127,26 @@
     }));
     (side === 'front' ? FRONT : BACK).forEach(item => both(item).forEach(shape => {
       const node = shapeEl(shape);
-      node.setAttribute('class', active.has(item.muscle) ? 'body-zone is-on' : 'body-zone');
+      node.setAttribute('class', isOn(item, active) ? 'body-zone is-on' : 'body-zone');
       node.setAttribute('data-muscle', item.muscle);
+      if (item.part) node.setAttribute('data-part', item.part);
       svg.append(node);
     }));
     return svg;
   }
 
   // Figura completa, lista para poner en pantalla.
-  // muscleCodes: lista de códigos a colorear (se ignoran los vacíos).
+  // muscles: lista de lo que hay que colorear. Cada elemento es un código
+  //   ("chest" = el músculo entero) o { muscle, part } (part null = "Todo").
+  //   Se ignoran los vacíos.
   // side: 'front', 'back' o 'both' (frente y espalda, con su rótulo).
-  function bodyFigure(muscleCodes, { side = 'both' } = {}) {
-    const active = new Set((muscleCodes || []).filter(Boolean));
+  function bodyFigure(muscles, { side = 'both' } = {}) {
+    const active = (muscles || [])
+      .map(m => (typeof m === 'string' ? { muscle: m, part: null } : m))
+      .filter(m => m && m.muscle);
     const C = window.GymApp.catalog;
-    const names = [...active].map(C.muscleLabel).filter(Boolean);
+    const names = [...new Set(active.map(a => C.muscleText({ muscle: a.muscle, musclePart: a.part })))]
+      .filter(Boolean);
 
     const box = document.createElement('div');
     box.className = 'body-figure body-figure-' + side;

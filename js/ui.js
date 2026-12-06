@@ -248,7 +248,8 @@
 
       figure.hidden = !current.muscle;
       figure.replaceChildren(current.muscle
-        ? B.bodyFigure([current.muscle], { side: B.sideFor(current.muscle) })
+        ? B.bodyFigure([{ muscle: current.muscle, part: current.musclePart }],
+            { side: B.sideFor(current.muscle, current.musclePart) })
         : '');
 
       // "Parte" solo se ve si el músculo tiene partes.

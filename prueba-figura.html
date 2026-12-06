@@ -17,6 +17,10 @@
     <div class="card" id="all"></div>
     <h2 class="section-title">Figura pequeña de cada músculo</h2>
     <div class="grid" id="small"></div>
+    <h2 class="section-title">Partes: figura pequeña</h2>
+    <div class="grid" id="parts-small"></div>
+    <h2 class="section-title">Partes: frente y espalda</h2>
+    <div class="grid" id="parts-big"></div>
     <h2 class="section-title">Cada músculo en frente y espalda</h2>
     <div class="grid" id="big"></div>
   </main>
@@ -39,6 +43,20 @@
       big.append(bodyFigure([m.code]), m.label);
       document.getElementById('big').append(big);
     });
+    // Cada parte de Hombros, Pecho y Espalda por separado.
+    Object.entries(GymApp.catalog.MUSCLE_PARTS).forEach(([muscle, parts]) => parts.forEach(p => {
+      const name = GymApp.catalog.muscleText({ muscle, musclePart: p.code });
+      const what = [{ muscle, part: p.code }];
+      const small = document.createElement('div');
+      small.className = 'card';
+      small.append(bodyFigure(what, { side: sideFor(muscle, p.code) }), name);
+      document.getElementById('parts-small').append(small);
+
+      const big = document.createElement('div');
+      big.className = 'card';
+      big.append(bodyFigure(what), name);
+      document.getElementById('parts-big').append(big);
+    }));
   </script>
 </body>
 </html>
