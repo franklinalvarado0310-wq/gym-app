@@ -30,6 +30,25 @@
     { code: 'abductors', label: 'Abductores' }
   ];
 
+  // Partes de algunos músculos (opcional). Sin parte (null) = "Todo".
+  // "short" es lo que se ve entre paréntesis: "Espalda (media)".
+  const MUSCLE_PARTS = {
+    shoulders: [
+      { code: 'front', label: 'Anterior', short: 'anterior' },
+      { code: 'side', label: 'Lateral', short: 'lateral' },
+      { code: 'rear', label: 'Posterior', short: 'posterior' }
+    ],
+    chest: [
+      { code: 'upper', label: 'Superior', short: 'superior' },
+      { code: 'middle', label: 'Medio', short: 'medio' },
+      { code: 'lower', label: 'Inferior', short: 'inferior' }
+    ],
+    back: [
+      { code: 'lats', label: 'Dorsales', short: 'dorsales' },
+      { code: 'mid', label: 'Espalda media', short: 'media' }
+    ]
+  };
+
   const EQUIPMENT = [
     { code: 'machine', label: 'Máquina' },
     { code: 'barbell', label: 'Barra' },
@@ -46,18 +65,45 @@
   function muscleLabel(code) { return labelOf(MUSCLES, code); }
   function equipmentLabel(code) { return labelOf(EQUIPMENT, code); }
 
-  // "Pecho · Barra", "Pecho", "" ...
-  function detailsText(entry) {
-    return [muscleLabel(entry.muscle), equipmentLabel(entry.equipment)].filter(Boolean).join(' · ');
+  // Partes de un músculo ([] si no tiene).
+  function partsOf(muscleCode) { return MUSCLE_PARTS[muscleCode] || []; }
+
+  function findPart(muscleCode, partCode) {
+    return partsOf(muscleCode).find(p => p.code === partCode) || null;
   }
 
-  // Cambia el músculo principal y/o el equipo de un ejercicio del catálogo.
-  // changes: { muscle?: código o null, equipment?: código o null }
+  // "Hombros (lateral)", "Hombros", "" ...
+  function muscleText(entry) {
+    const name = muscleLabel(entry.muscle);
+    const part = findPart(entry.muscle, entry.musclePart);
+    return name && part ? name + ' (' + part.short + ')' : name;
+  }
+
+  // "Hombros (lateral) · Mancuernas", "Pecho", "" ...
+  function detailsText(entry) {
+    return [muscleText(entry), equipmentLabel(entry.equipment)].filter(Boolean).join(' · ');
+  }
+
+  // Cambia el músculo principal, su parte y/o el equipo de un ejercicio del catálogo.
+  // changes: { muscle?: código o null, musclePart?: código o null, equipment?: código o null }
+  // Al cambiar el músculo, la parte vuelve a "Todo" (salvo que venga también).
   async function updateDetails(exerciseId, changes) {
     const clean = {};
     if ('muscle' in changes) {
       if (changes.muscle && !muscleLabel(changes.muscle)) throw new Error('Músculo no válido.');
       clean.muscle = changes.muscle || null;
+      clean.musclePart = null;
+    }
+    if (changes.musclePart) {
+      let muscle = clean.muscle;
+      if (!('muscle' in changes)) {
+        const entry = (await storage.getCatalog()).find(x => x.id === exerciseId);
+        muscle = entry ? entry.muscle : null;
+      }
+      if (!findPart(muscle, changes.musclePart)) throw new Error('Parte del músculo no válida.');
+      clean.musclePart = changes.musclePart;
+    } else if ('musclePart' in changes) {
+      clean.musclePart = null;
     }
     if ('equipment' in changes) {
       if (changes.equipment && !equipmentLabel(changes.equipment)) throw new Error('Equipo no válido.');
@@ -69,6 +115,9 @@
   window.GymApp.catalog = {
     MUSCLES,
     EQUIPMENT,
+    MUSCLE_PARTS,
+    partsOf,
+    muscleText,
     muscleLabel,
     equipmentLabel,
     detailsText,

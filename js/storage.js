@@ -6,14 +6,15 @@
  * Por eso todas las funciones son "async": el resto de la app ya espera
  * respuestas que pueden tardar.
  *
- * Forma de los datos guardados (versión 2):
+ * Forma de los datos guardados (versión 3):
  * {
- *   schemaVersion: 2,
+ *   schemaVersion: 3,
  *   exercises: [                       // catálogo: cada ejercicio una sola vez
  *     {
  *       id: "x_...",
  *       name: "Sentadilla",
  *       muscle: "chest",               // músculo principal (código de catalog.js) o null
+ *       musclePart: "upper",           // parte del músculo (código de catalog.js) o null = "Todo"
  *       secondaryMuscles: [],          // preparado para el futuro
  *       equipment: "barbell",          // tipo de equipo (código de catalog.js) o null
  *       createdAt: "..."
@@ -41,6 +42,8 @@
  *   1 → solo "workouts" (los ejercicios eran solo un nombre)
  *   2 → se añade el catálogo "exercises" y cada ejercicio del entreno
  *       apunta a él con "exerciseId"
+ *   3 → cada ejercicio del catálogo tiene "musclePart" (parte del músculo;
+ *       null = el músculo entero, "Todo")
  */
 (function () {
   'use strict';
@@ -48,7 +51,7 @@
   const { nameKey } = window.GymApp.utils;
 
   const STORAGE_KEY = 'gymapp:data';
-  const SCHEMA_VERSION = 2;
+  const SCHEMA_VERSION = 3;
 
   function emptyData() {
     return { schemaVersion: SCHEMA_VERSION, exercises: [], workouts: [] };
@@ -64,6 +67,7 @@
       id: newId('x'),
       name,
       muscle: null,
+      musclePart: null,
       secondaryMuscles: [],
       equipment: null,
       createdAt: createdAt || new Date().toISOString()
@@ -91,6 +95,16 @@
     return data;
   }
 
+  // Versión 2 → 3: todos los ejercicios empiezan con la parte "Todo" (null),
+  // así se ven igual que antes.
+  function migrateV2toV3(data) {
+    data.exercises.forEach(entry => {
+      if (!('musclePart' in entry)) entry.musclePart = null;
+    });
+    data.schemaVersion = 3;
+    return data;
+  }
+
   // Lleva cualquier versión anterior a la actual, paso a paso.
   function migrate(data) {
     if (!data || typeof data !== 'object' || !Array.isArray(data.workouts)) {
@@ -104,6 +118,7 @@
     if (!Array.isArray(data.exercises)) {
       throw new Error('Los datos no tienen el formato esperado.');
     }
+    if (version < 3) migrateV2toV3(data);
     return data;
   }
 
@@ -210,7 +225,7 @@
     const data = readAll();
     const entry = data.exercises.find(x => x.id === id);
     if (!entry) throw new Error('No se encuentra ese ejercicio en el catálogo.');
-    ['muscle', 'secondaryMuscles', 'equipment'].forEach(field => {
+    ['muscle', 'musclePart', 'secondaryMuscles', 'equipment'].forEach(field => {
       if (field in changes) entry[field] = changes[field];
     });
     writeAll(data);

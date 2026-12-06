@@ -219,7 +219,7 @@
 
     const details = {};
     catalog.forEach(entry => {
-      details[entry.id] = { muscle: entry.muscle, equipment: entry.equipment };
+      details[entry.id] = { muscle: entry.muscle, musclePart: entry.musclePart || null, equipment: entry.equipment };
     });
 
     return { workout, lastTimes, details, suggestions };

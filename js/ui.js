@@ -233,7 +233,11 @@
   function detailsBlock({ ex, info, openDetails, actions, run }) {
     const C = window.GymApp.catalog;
     const B = window.GymApp.body;
-    const current = { muscle: (info && info.muscle) || null, equipment: (info && info.equipment) || null };
+    const current = {
+      muscle: (info && info.muscle) || null,
+      musclePart: (info && info.musclePart) || null,
+      equipment: (info && info.equipment) || null
+    };
 
     const toggle = el('button', { class: 'tags-btn', type: 'button' });
     const figure = el('div', { class: 'exercise-figure' });
@@ -246,28 +250,43 @@
       figure.replaceChildren(current.muscle
         ? B.bodyFigure([current.muscle], { side: B.sideFor(current.muscle) })
         : '');
+
+      // "Parte" solo se ve si el músculo tiene partes.
+      const parts = C.partsOf(current.muscle);
+      partField.fill(parts);
+      partField.wrap.hidden = parts.length === 0;
     }
 
-    function selectField(field, label, list) {
+    // Un desplegable. emptyText es la opción "vacía" (se guarda como null).
+    function selectField(field, label, list, emptyText = '— Sin elegir —') {
       const id = 'd-' + field + '-' + ex.id;
-      const select = el('select', { id, class: 'select' },
-        el('option', { value: '', text: '— Sin elegir —' }),
-        list.map(item => el('option', { value: item.code, text: item.label }))
-      );
-      select.value = current[field] || '';
+      const select = el('select', { id, class: 'select' });
+      function fill(items) {
+        select.replaceChildren(
+          el('option', { value: '', text: emptyText }),
+          ...items.map(item => el('option', { value: item.code, text: item.label }))
+        );
+        select.value = current[field] || '';
+      }
+      fill(list);
       select.addEventListener('change', async () => {
         const saved = await run(() => actions.onUpdateDetails(ex.exerciseId, { [field]: select.value || null }));
         if (saved) {
-          current[field] = saved[field];
+          current.muscle = saved.muscle || null;
+          current.musclePart = saved.musclePart || null;
+          current.equipment = saved.equipment || null;
           refresh();
         }
       });
-      return el('label', { class: 'field', for: id }, el('span', { text: label }), select);
+      const wrap = el('label', { class: 'field', for: id }, el('span', { text: label }), select);
+      return { wrap, fill };
     }
 
+    const partField = selectField('musclePart', 'Parte', [], 'Todo');
     const editor = el('div', { class: 'details-editor' },
-      selectField('muscle', 'Músculo principal', C.MUSCLES),
-      selectField('equipment', 'Equipo', C.EQUIPMENT),
+      selectField('muscle', 'Músculo principal', C.MUSCLES).wrap,
+      partField.wrap,
+      selectField('equipment', 'Equipo', C.EQUIPMENT).wrap,
       el('button', {
         class: 'btn btn-secondary btn-block', type: 'button',
         onclick: () => { editor.hidden = true; }
