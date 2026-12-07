@@ -17,14 +17,16 @@
   // Clave: id del trozo sin "-left"/"-right". Valor: lista de músculos
   // (con su parte, o null) a los que pertenece. Un trozo puede ser de dos
   // músculos: el trapecio medio es también la "Espalda media".
-  // Los trozos que no están aquí (cabeza, manos, rodillas...) van en gris.
+  // Los trozos divididos a mano están en CUTS, más abajo.
+  // Los trozos que no están en ninguno (cabeza, manos, rodillas...) van en gris.
   const ZONES = {
     'shoulder-front': [['shoulders', 'front']],
     'shoulder-side': [['shoulders', 'side']],
-    'deltoid-rear': [['shoulders', 'rear']],
-    'chest-upper': [['chest', 'upper']],
+    'deltoid-rear': [['shoulders', 'rear']],    // muy fino; el resto, en CUTS
+    'chest-upper': [['chest', 'upper']],     // pectorales redibujados en body-paths.js
+    'chest-middle': [['chest', 'middle']],
     'chest-lower': [['chest', 'lower']],
-    'biceps': [['biceps', null]],
+    'biceps-elbow': [['biceps', 'brachialis']],   // junto al codo
     'forearm': [['forearms', null]],
     'forearm-flexors': [['forearms', null]],
     'forearm-extensors': [['forearms', null]],
@@ -36,11 +38,8 @@
     'traps-upper': [['traps', null]],
     'traps-mid': [['traps', null], ['back', 'mid']],
     'traps-lower': [['traps', null]],
-    'lats-upper': [['back', 'lats']],
     'lats-mid': [['back', 'lats']],
     'lats-lower': [['back', 'lats']],
-    'triceps-long': [['triceps', 'long']],
-    'triceps-lateral': [['triceps', 'lat_med']],
     'lower-back-erectors': [['lower_back', null]],
     'lower-back-ql': [['lower_back', null]],
     'gluteus-maximus': [['glutes', null]],
@@ -52,30 +51,75 @@
     'calves-soleus': [['calves', null]]
   };
 
-  const VIEWBOX = { front: '0 0 35 93', back: '37 0 35 93' };
+  // ---------- Trozos divididos a mano (MODIFICADO) ----------
+  // Algunas partes no tienen trozo propio en el dibujo original; aquí se
+  // corta un trozo en dos con una línea recta. Coordenadas del lado
+  // izquierdo del cuerpo (el derecho se hace en espejo).
+  // line: [x1, y1, x2, y2]. "a" es lo que queda a la derecha de quien
+  // camina del punto 1 al 2 visto en pantalla: si la línea va de izquierda
+  // a derecha, "a" es lo de abajo; si va de arriba abajo, lo de la izquierda.
+  // "b" es el otro lado. (En el brazo izquierdo, "por fuera" = x más grande.)
+  const CUTS = {
+    // Bíceps: el vientre, a lo largo; por dentro la cabeza corta, por fuera la larga.
+    'biceps': { line: [23.59, 20, 27.34, 32], a: [['biceps', 'short']], b: [['biceps', 'long']] },
+    // La tira de fuera: arriba cabeza larga; abajo, cerca del codo, asoma el braquial.
+    'biceps-outer': { line: [25, 25.8, 30, 25.8], a: [['biceps', 'brachialis']], b: [['biceps', 'long']] },
+    // Espalda: el trozo grande de arriba del original llega hasta el hombro;
+    // su parte de fuera (del hombro al brazo) es el deltoides posterior.
+    'lats-upper': { line: [44.6, 17, 41.6, 21.3], a: [['shoulders', 'rear']], b: [['back', 'lats']] },
+    // Tríceps: la cabeza medial asoma abajo, encima del codo, a los dos lados.
+    'triceps-lateral': { line: [37, 27.6, 46, 27.6], a: [['triceps', 'lat_med']], b: [['triceps', 'lat_med']] },
+    'triceps-long': { line: [37, 27.6, 46, 27.6], a: [['triceps', 'lat_med']], b: [['triceps', 'long']] }
+  };
+  // Eje del cuerpo de cada lado, para el espejo.
+  const CENTER = { front: 15.845, back: 52.49 };
 
-  // Músculos de cada trozo (lista vacía = gris, no es un músculo elegible).
-  function targetsOf(id) {
-    return (ZONES[id.replace(/-(left|right)$/, '')] || []).map(([muscle, part]) => ({ muscle, part }));
+  // Las piezas de un trozo: [{ targets, clip }] (clip = polígono o null).
+  function piecesOf(id, side) {
+    const base = id.replace(/-(left|right)$/, '');
+    const toTargets = list => list.map(([muscle, part]) => ({ muscle, part }));
+    const cut = CUTS[base];
+    if (!cut) return [{ targets: toTargets(ZONES[base] || []), clip: null }];
+    const flip = id.endsWith('-right') ? pts => pts.map((n, i) => (i % 2 === 0 ? 2 * CENTER[side] - n : n)) : pts => pts;
+    return [
+      { targets: toTargets(cut.a), clip: flip(halfPlane(cut.line, 1)) },
+      { targets: toTargets(cut.b), clip: flip(halfPlane(cut.line, -1)) }
+    ].concat([{ seam: flip(cut.line) }]);
   }
+
+  // Polígono grande con todo lo que queda a un lado de la línea.
+  function halfPlane([x1, y1, x2, y2], sign) {
+    const len = Math.hypot(x2 - x1, y2 - y1);
+    const dx = (x2 - x1) / len * 50, dy = (y2 - y1) / len * 50;
+    const nx = -dy * sign, ny = dx * sign;
+    return [x1 - dx, y1 - dy, x2 + dx, y2 + dy, x2 + dx + nx, y2 + dy + ny, x1 - dx + nx, y1 - dy + ny];
+  }
+
+  const VIEWBOX = { front: '0 0 35 93', back: '37 0 35 93' };
 
   // Partes que se ven en la figura (frente o espalda), p. ej. "chest/upper".
   const PARTS_IN_FIGURE = new Set();
   function partsInFigure() {
     if (!PARTS_IN_FIGURE.size) {
       const { FRONT, BACK } = window.GymApp.bodyPaths;
-      [...FRONT, ...BACK].forEach(([id]) => targetsOf(id).forEach(t => {
-        if (t.part) PARTS_IN_FIGURE.add(t.muscle + '/' + t.part);
-      }));
+      [...FRONT.map(p => [p[0], 'front']), ...BACK.map(p => [p[0], 'back'])].forEach(([id, side]) =>
+        piecesOf(id, side).forEach(piece => (piece.targets || []).forEach(t => {
+          if (t.part) PARTS_IN_FIGURE.add(t.muscle + '/' + t.part);
+        })));
     }
     return PARTS_IN_FIGURE;
   }
 
-  // Lado que se enseña en la figura pequeña de un ejercicio.
-  // (El hombro posterior se ve de espaldas; el tríceps, de espaldas.)
+  // Lado que se enseña en la figura pequeña de un ejercicio: el lado donde
+  // se ve lo pedido (p. ej. el hombro posterior solo se ve de espaldas). Si
+  // se ve por los dos lados, frente para estos músculos y espalda para el resto.
   const FRONT_MUSCLES = ['chest', 'shoulders', 'biceps', 'forearms', 'abs', 'quads', 'adductors'];
   function sideFor(muscleCode, partCode) {
-    if (muscleCode === 'shoulders' && partCode === 'rear') return 'back';
+    const active = [{ muscle: muscleCode, part: partCode || null }];
+    const seen = ['front', 'back'].filter(side =>
+      window.GymApp.bodyPaths[side === 'front' ? 'FRONT' : 'BACK'].some(([id]) =>
+        piecesOf(id, side).some(piece => piece.targets && isOn(piece.targets, active))));
+    if (seen.length === 1) return seen[0];
     return FRONT_MUSCLES.includes(muscleCode) ? 'front' : 'back';
   }
 
@@ -96,21 +140,42 @@
   }
 
   // Un lado ('front' o 'back') con los músculos de "active" en verde.
+  // Cada svg necesita nombres únicos para sus recortes (clipPath).
+  let clipCount = 0;
   function sideSvg(side, active) {
     const svg = svgEl('svg', { viewBox: VIEWBOX[side], class: 'body-svg', 'aria-hidden': 'true' });
+    const defs = svgEl('defs', {});
+    svg.append(defs);
+    const addClip = child => {
+      const clipId = 'body-clip-' + (++clipCount);
+      const clip = svgEl('clipPath', { id: clipId });
+      clip.append(child);
+      defs.append(clip);
+      return 'url(#' + clipId + ')';
+    };
     const paths = window.GymApp.bodyPaths[side === 'front' ? 'FRONT' : 'BACK'];
     paths.forEach(([id, d]) => {
-      const targets = targetsOf(id);
-      const node = svgEl('path', { d });
-      if (!targets.length) {
-        node.setAttribute('class', 'body-base');
-      } else {
-        node.setAttribute('class', isOn(targets, active) ? 'body-zone is-on' : 'body-zone');
-        node.setAttribute('data-muscle', targets.map(t => t.muscle).join(' '));
-        const parts = targets.map(t => t.part).filter(Boolean);
-        if (parts.length) node.setAttribute('data-part', parts.join(' '));
-      }
-      svg.append(node);
+      piecesOf(id, side).forEach(piece => {
+        if (piece.seam) {
+          // Línea fina del color del fondo donde se ha cortado el trozo.
+          const [x1, y1, x2, y2] = piece.seam;
+          const line = svgEl('line', { x1, y1, x2, y2, class: 'body-seam' });
+          line.setAttribute('clip-path', addClip(svgEl('path', { d })));
+          return svg.append(line);
+        }
+        const targets = piece.targets;
+        const node = svgEl('path', { d });
+        if (piece.clip) node.setAttribute('clip-path', addClip(svgEl('polygon', { points: piece.clip.join(' ') })));
+        if (!targets.length) {
+          node.setAttribute('class', 'body-base');
+        } else {
+          node.setAttribute('class', isOn(targets, active) ? 'body-zone is-on' : 'body-zone');
+          node.setAttribute('data-muscle', targets.map(t => t.muscle).join(' '));
+          const parts = targets.map(t => t.part).filter(Boolean);
+          if (parts.length) node.setAttribute('data-part', parts.join(' '));
+        }
+        svg.append(node);
+      });
     });
     return svg;
   }

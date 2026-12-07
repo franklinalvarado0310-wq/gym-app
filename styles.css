@@ -421,6 +421,7 @@ main {
 .body-caption { color: var(--text-dim); font-size: 0.75rem; line-height: 1; }
 .body-svg .body-base { stroke: var(--bg); stroke-width: 0.12; }
 .body-svg .body-zone { stroke-width: 0.12; }
+.body-seam { stroke: var(--bg); stroke-width: 0.16; }   /* corte hecho a mano en un trozo */
 .body-figure-both .body-svg { height: 190px; }   /* resumen del entreno */
 .body-figure-front .body-svg,
 .body-figure-back .body-svg { height: 140px; }   /* figura de cada ejercicio */
