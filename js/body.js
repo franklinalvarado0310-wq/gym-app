@@ -2,83 +2,74 @@
  * body.js — dibuja la figura del cuerpo (frente y espalda) y colorea
  * los músculos que se le pidan.
  *
- * Todo se dibuja aquí mismo con SVG (sin imágenes ni internet).
- * Cada zona lleva el código del músculo de catalog.js (p. ej. "chest").
- * Las zonas de la mitad derecha se calculan solas "en espejo".
+ * Los trazos de la figura están en body-paths.js (de body-muscles, de
+ * Ivan Vulović, licencia Apache 2.0; ver allí). Aquí se decide qué
+ * músculo y parte de la app es cada trozo y se colorea.
+ * Los códigos de músculo y parte son los de catalog.js (p. ej. "chest").
  */
 (function () {
   'use strict';
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
-  const WIDTH = 100;   // ancho del dibujo (unidades internas)
-  const HEIGHT = 210;  // alto del dibujo
+  const WIDTH = 100;   // ancho de los dibujos de detalle (unidades internas)
 
-  // ---------- Formas (solo la mitad izquierda; la derecha se hace en espejo) ----------
-  // ['rect', x, y, ancho, alto, redondeo] · ['circle', x, y, radio]
-  // ['ellipse', x, y, radioX, radioY] · ['poly', [x, y, x, y, ...]]
-  // ['half', x, y, radioX, radioY, lado]: media elipse (lado -1 = mitad
-  //   izquierda, 1 = mitad derecha)
-  // Una forma con center: true está en el centro y no se duplica.
-  // "part" (opcional) es la parte del músculo (códigos de catalog.js);
-  // una zona con parte solo se colorea si se pide esa parte o el músculo entero.
+  // ---------- Qué es cada trozo de la figura ----------
+  // Clave: id del trozo sin "-left"/"-right". Valor: lista de músculos
+  // (con su parte, o null) a los que pertenece. Un trozo puede ser de dos
+  // músculos: el trapecio medio es también la "Espalda media".
+  // Los trozos que no están aquí (cabeza, manos, rodillas...) van en gris.
+  const ZONES = {
+    'shoulder-front': [['shoulders', 'front']],
+    'shoulder-side': [['shoulders', 'side']],
+    'deltoid-rear': [['shoulders', 'rear']],
+    'chest-upper': [['chest', 'upper']],
+    'chest-lower': [['chest', 'lower']],
+    'biceps': [['biceps', null]],
+    'forearm': [['forearms', null]],
+    'forearm-flexors': [['forearms', null]],
+    'forearm-extensors': [['forearms', null]],
+    'abs-upper': [['abs', null]],
+    'abs-lower': [['abs', null]],
+    'obliques': [['abs', null]],
+    'quads': [['quads', null]],
+    'adductors': [['adductors', null]],
+    'traps-upper': [['traps', null]],
+    'traps-mid': [['traps', null], ['back', 'mid']],
+    'traps-lower': [['traps', null]],
+    'lats-upper': [['back', 'lats']],
+    'lats-mid': [['back', 'lats']],
+    'lats-lower': [['back', 'lats']],
+    'triceps-long': [['triceps', 'long']],
+    'triceps-lateral': [['triceps', 'lat_med']],
+    'lower-back-erectors': [['lower_back', null]],
+    'lower-back-ql': [['lower_back', null]],
+    'gluteus-maximus': [['glutes', null]],
+    'gluteus-medius': [['abductors', null]],
+    'hamstrings-medial': [['hamstrings', null]],
+    'hamstrings-lateral': [['hamstrings', null]],
+    'calves-gastroc-medial': [['calves', null]],
+    'calves-gastroc-lateral': [['calves', null]],
+    'calves-soleus': [['calves', null]]
+  };
 
-  // La silueta gris de fondo (no son músculos).
-  const SILHOUETTE = [
-    { shape: ['circle', 50, 14, 10], center: true },          // cabeza
-    { shape: ['rect', 45, 22, 10, 10, 2], center: true },     // cuello
-    { shape: ['rect', 33, 31, 34, 70, 10], center: true },    // tronco
-    { shape: ['poly', [34, 94, 66, 94, 65, 114, 35, 114]], center: true }, // cadera
-    { shape: ['circle', 27, 41, 8] },                         // hombro
-    { shape: ['rect', 19, 40, 12, 38, 6] },                   // brazo
-    { shape: ['rect', 16, 76, 12, 34, 6] },                   // antebrazo
-    { shape: ['circle', 22, 114, 5] },                        // mano
-    { shape: ['rect', 35, 106, 14, 54, 7] },                  // muslo
-    { shape: ['rect', 37, 158, 11, 38, 5] },                  // pierna
-    { shape: ['ellipse', 42, 200, 6, 3.5] }                   // pie
-  ];
+  const VIEWBOX = { front: '0 0 35 93', back: '37 0 35 93' };
 
-  // Zonas de músculo, de frente.
-  const FRONT = [
-    { muscle: 'traps', shape: ['poly', [38, 34, 45, 28, 45, 34]] },
-    { muscle: 'shoulders', part: 'side', shape: ['half', 26.5, 41, 9, 8.5, -1] },  // por fuera
-    { muscle: 'shoulders', part: 'front', shape: ['half', 26.5, 41, 9, 8.5, 1] },  // por dentro
-    { muscle: 'chest', part: 'upper', shape: ['rect', 35, 36, 14, 6.5, 3] },
-    { muscle: 'chest', part: 'middle', shape: ['rect', 35, 42.5, 14, 5.5, 1] },
-    { muscle: 'chest', part: 'lower', shape: ['rect', 35, 48, 14, 6, 3] },
-    { muscle: 'abs', shape: ['rect', 41, 57, 18, 36, 4], center: true },
-    // Bíceps (brazo de frente: por fuera = x pequeña, por dentro = hacia el pecho).
-    // Cabeza larga por fuera, cabeza corta por dentro; el braquial asoma
-    // abajo y por fuera, cerca del codo.
-    { muscle: 'biceps', part: 'long', shape: ['poly', [21.3, 51, 25.5, 49.5, 25.5, 74, 24.3, 74, 23, 64, 21.3, 60]] },
-    { muscle: 'biceps', part: 'short', shape: ['poly', [25.5, 49.5, 29.8, 51.5, 29.8, 69, 27.6, 74, 25.5, 74]] },
-    { muscle: 'biceps', part: 'brachialis', shape: ['poly', [20, 61.5, 21.4, 61, 23, 65.5, 24, 76, 20, 76.5]] },
-    { muscle: 'forearms', shape: ['rect', 17.5, 79, 9, 28, 4.5] },
-    { muscle: 'abductors', shape: ['poly', [31.5, 93, 38.5, 93, 38.5, 104, 35.5, 117, 32, 110]] },
-    { muscle: 'quads', shape: ['poly', [38.5, 110, 42.2, 110, 46.6, 143, 46.6, 157, 36, 157, 36, 119]] },
-    { muscle: 'adductors', shape: ['poly', [43.6, 110, 49.8, 110, 49.8, 143, 47.6, 143]] }
-  ];
+  // Músculos de cada trozo (lista vacía = gris, no es un músculo elegible).
+  function targetsOf(id) {
+    return (ZONES[id.replace(/-(left|right)$/, '')] || []).map(([muscle, part]) => ({ muscle, part }));
+  }
 
-  // Zonas de músculo, de espaldas.
-  const BACK = [
-    { muscle: 'traps', shape: ['poly', [50, 27, 62, 34, 50, 46, 38, 34]], center: true },
-    { muscle: 'shoulders', part: 'side', shape: ['half', 26.5, 41, 9, 8.5, -1] },  // por fuera
-    { muscle: 'shoulders', part: 'rear', shape: ['half', 26.5, 41, 9, 8.5, 1] },   // por dentro
-    { muscle: 'back', part: 'lats', shape: ['poly', [34, 40, 39, 38, 44, 52, 46, 78, 38, 72]] },
-    { muscle: 'back', part: 'mid', center: true,
-      shape: ['poly', [41, 41, 50, 47.5, 59, 41, 55, 52, 53, 76, 47, 76, 45, 52]] },
-    { muscle: 'lower_back', shape: ['rect', 42, 81, 16, 13, 3], center: true },
-    // Tríceps (brazo de espaldas: por fuera = x pequeña). Herradura:
-    // cabeza larga por dentro (hacia el cuerpo); lateral por fuera; medial
-    // abajo, encima del codo. Lateral y medial son una sola parte.
-    { muscle: 'triceps', part: 'long', shape: ['poly', [25.5, 47, 29.8, 49, 29.8, 66, 26.8, 69.5]] },
-    { muscle: 'triceps', part: 'lat_med', shape: ['poly', [21.2, 49.5, 25.5, 47, 26.8, 69.5, 25, 74.5, 21.2, 73]] },
-    { muscle: 'triceps', part: 'lat_med', shape: ['poly', [26.8, 69.5, 29.8, 66, 29.8, 72, 27.6, 74.5]] },
-    { muscle: 'forearms', shape: ['rect', 17.5, 79, 9, 28, 4.5] },
-    { muscle: 'abductors', shape: ['rect', 31.5, 93, 6.5, 22, 3] },
-    { muscle: 'glutes', shape: ['rect', 38, 97, 11, 17, 5.5] },
-    { muscle: 'hamstrings', shape: ['rect', 37, 118, 11, 36, 5] },
-    { muscle: 'calves', shape: ['rect', 38, 163, 9, 25, 4.5] }
-  ];
+  // Partes que se ven en la figura (frente o espalda), p. ej. "chest/upper".
+  const PARTS_IN_FIGURE = new Set();
+  function partsInFigure() {
+    if (!PARTS_IN_FIGURE.size) {
+      const { FRONT, BACK } = window.GymApp.bodyPaths;
+      [...FRONT, ...BACK].forEach(([id]) => targetsOf(id).forEach(t => {
+        if (t.part) PARTS_IN_FIGURE.add(t.muscle + '/' + t.part);
+      }));
+    }
+    return PARTS_IN_FIGURE;
+  }
 
   // Lado que se enseña en la figura pequeña de un ejercicio.
   // (El hombro posterior se ve de espaldas; el tríceps, de espaldas.)
@@ -95,6 +86,36 @@
     return node;
   }
 
+  // ¿Hay que colorear este trozo? Sí, si es de un músculo pedido y:
+  // se pide el músculo entero (parte null = "Todo"), o justo su parte, o
+  // una parte que la figura no tiene dibujada (entonces, todo el músculo).
+  function isOn(targets, active) {
+    const drawn = partsInFigure();
+    return targets.some(t => active.some(a => a.muscle === t.muscle &&
+      (!a.part || a.part === t.part || !drawn.has(a.muscle + '/' + a.part))));
+  }
+
+  // Un lado ('front' o 'back') con los músculos de "active" en verde.
+  function sideSvg(side, active) {
+    const svg = svgEl('svg', { viewBox: VIEWBOX[side], class: 'body-svg', 'aria-hidden': 'true' });
+    const paths = window.GymApp.bodyPaths[side === 'front' ? 'FRONT' : 'BACK'];
+    paths.forEach(([id, d]) => {
+      const targets = targetsOf(id);
+      const node = svgEl('path', { d });
+      if (!targets.length) {
+        node.setAttribute('class', 'body-base');
+      } else {
+        node.setAttribute('class', isOn(targets, active) ? 'body-zone is-on' : 'body-zone');
+        node.setAttribute('data-muscle', targets.map(t => t.muscle).join(' '));
+        const parts = targets.map(t => t.part).filter(Boolean);
+        if (parts.length) node.setAttribute('data-part', parts.join(' '));
+      }
+      svg.append(node);
+    });
+    return svg;
+  }
+
+  // ---------- Ayudas de los dibujos de detalle (se sustituyen en el paso 17c) ----------
   // Convierte una forma de la lista en un elemento SVG.
   function shapeEl([type, ...v]) {
     if (type === 'rect') return svgEl('rect', { x: v[0], y: v[1], width: v[2], height: v[3], rx: v[4] });
@@ -120,30 +141,6 @@
 
   function both(item) {
     return item.center ? [item.shape] : [item.shape, mirror(item.shape)];
-  }
-
-  // ¿Hay que colorear esta zona? Sí, si se pide su músculo entero
-  // (parte null = "Todo") o justo su parte.
-  function isOn(zone, active) {
-    return active.some(a => a.muscle === zone.muscle && (!a.part || a.part === zone.part));
-  }
-
-  // Un lado ('front' o 'back') con los músculos de "active" en verde.
-  function sideSvg(side, active) {
-    const svg = svgEl('svg', { viewBox: `0 0 ${WIDTH} ${HEIGHT}`, class: 'body-svg', 'aria-hidden': 'true' });
-    SILHOUETTE.forEach(item => both(item).forEach(shape => {
-      const node = shapeEl(shape);
-      node.setAttribute('class', 'body-base');
-      svg.append(node);
-    }));
-    (side === 'front' ? FRONT : BACK).forEach(item => both(item).forEach(shape => {
-      const node = shapeEl(shape);
-      node.setAttribute('class', isOn(item, active) ? 'body-zone is-on' : 'body-zone');
-      node.setAttribute('data-muscle', item.muscle);
-      if (item.part) node.setAttribute('data-part', item.part);
-      svg.append(node);
-    }));
-    return svg;
   }
 
   // Figura completa, lista para poner en pantalla.

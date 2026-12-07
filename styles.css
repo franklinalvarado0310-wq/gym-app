@@ -419,9 +419,11 @@ main {
 .body-zone.is-on { fill: var(--accent); }
 .body-side { display: grid; justify-items: center; gap: 4px; }
 .body-caption { color: var(--text-dim); font-size: 0.75rem; line-height: 1; }
-.body-figure-both .body-svg { height: 130px; }   /* resumen del entreno */
+.body-svg .body-base { stroke: var(--bg); stroke-width: 0.12; }
+.body-svg .body-zone { stroke-width: 0.12; }
+.body-figure-both .body-svg { height: 190px; }   /* resumen del entreno */
 .body-figure-front .body-svg,
-.body-figure-back .body-svg { height: 128px; }   /* figura de cada ejercicio */
+.body-figure-back .body-svg { height: 140px; }   /* figura de cada ejercicio */
 /* Dibujo de detalle de una parte (p. ej. el hombro de lado) */
 .body-outline { stroke: var(--bg); stroke-width: 1.2; }
 .part-diagram { display: flex; justify-content: center; }
