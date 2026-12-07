@@ -75,6 +75,19 @@
     calves: [
       { code: 'gastroc', label: 'Gemelo', short: 'gemelo' },
       { code: 'soleus', label: 'Sóleo', short: 'sóleo' }
+    ],
+    // Superior: subir los hombros (encogimientos). Medio: juntar los omóplatos
+    // con los codos abiertos. Inferior: bajar los omóplatos, brazos en "Y".
+    traps: [
+      { code: 'upper', label: 'Superior', short: 'superior' },
+      { code: 'middle', label: 'Medio', short: 'medio' },
+      { code: 'lower', label: 'Inferior', short: 'inferior' }
+    ],
+    // Recto: encoger el tronco o subir las piernas. Oblicuos: girar, doblarse
+    // de lado o aguantar sin girar.
+    abs: [
+      { code: 'rectus', label: 'Recto abdominal', short: 'recto' },
+      { code: 'obliques', label: 'Oblicuos', short: 'oblicuos' }
     ]
   };
 

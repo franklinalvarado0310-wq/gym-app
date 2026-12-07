@@ -65,16 +65,23 @@
       ['Cruce de poleas invertido', 'cable', 'rear']
     ]),
     traps: list([
-      ['Encogimientos con barra', 'barbell'],
-      ['Encogimientos con mancuernas', 'dumbbell'],
-      ['Encogimientos en máquina', 'machine'],
-      ['Encogimientos en multipower', 'machine'],
-      ['Encogimientos en polea', 'cable'],
-      ['Encogimientos con barra por detrás', 'barbell'],
-      ['Paseo del granjero', 'dumbbell'],
-      ['Remo al mentón con agarre estrecho', 'barbell'],
-      ['Remo alto en polea', 'cable'],
-      ['Elevaciones en Y en banco inclinado', 'dumbbell']
+      // Superior: subir los hombros.
+      ['Encogimientos con barra', 'barbell', 'upper'],
+      ['Encogimientos con mancuernas', 'dumbbell', 'upper'],
+      ['Encogimientos en máquina', 'machine', 'upper'],
+      ['Encogimientos en multipower', 'machine', 'upper'],
+      ['Encogimientos en polea', 'cable', 'upper'],
+      ['Encogimientos con barra por detrás', 'barbell', 'upper'],
+      ['Paseo del granjero', 'dumbbell', 'upper'],
+      ['Remo al mentón con agarre estrecho', 'barbell', 'upper'],
+      // Medio: juntar los omóplatos con los codos abiertos.
+      ['Remo alto en polea', 'cable', 'middle'],
+      ['Elevaciones en T en banco inclinado', 'dumbbell', 'middle'],
+      ['Retracción escapular en polea', 'cable', 'middle'],
+      // Inferior: bajar los omóplatos, brazos en "Y".
+      ['Elevaciones en Y en banco inclinado', 'dumbbell', 'lower'],
+      ['Elevaciones en Y en polea', 'cable', 'lower'],
+      ['Depresión escapular en paralelas', 'bodyweight', 'lower']
     ]),
     // Bíceps: brazo detrás del cuerpo = cabeza larga; delante = cabeza corta;
     // agarre neutro = braquial; brazo junto al cuerpo = las dos ("Todo", sin parte).
@@ -136,19 +143,24 @@
       ['Enrollador de muñeca', 'barbell']
     ]),
     abs: list([
-      ['Crunch', 'bodyweight'],
-      ['Crunch inverso', 'bodyweight'],
-      ['Crunch en polea', 'cable'],
-      ['Crunch en máquina', 'machine'],
-      ['Elevación de piernas colgado', 'bodyweight'],
-      ['Elevación de rodillas en paralelas', 'bodyweight'],
-      ['Plancha', 'bodyweight'],
-      ['Plancha lateral', 'bodyweight'],
-      ['Rueda abdominal', 'bodyweight'],
-      ['Bicicleta', 'bodyweight'],
-      ['Giro ruso', 'dumbbell'],
-      ['Leñador en polea', 'cable'],
-      ['Press Pallof', 'cable']
+      // Recto abdominal: encoger el tronco o subir las piernas.
+      ['Crunch', 'bodyweight', 'rectus'],
+      ['Crunch inverso', 'bodyweight', 'rectus'],
+      ['Crunch en polea', 'cable', 'rectus'],
+      ['Crunch en máquina', 'machine', 'rectus'],
+      ['Elevación de piernas colgado', 'bodyweight', 'rectus'],
+      ['Elevación de rodillas en paralelas', 'bodyweight', 'rectus'],
+      ['Rueda abdominal', 'bodyweight', 'rectus'],
+      // Oblicuos: girar, doblarse de lado o aguantar sin girar.
+      ['Plancha lateral', 'bodyweight', 'obliques'],
+      ['Bicicleta', 'bodyweight', 'obliques'],
+      ['Giro ruso', 'dumbbell', 'obliques'],
+      ['Leñador en polea', 'cable', 'obliques'],
+      ['Press Pallof', 'cable', 'obliques'],
+      ['Flexión lateral con mancuerna', 'dumbbell', 'obliques'],
+      ['Crunch oblicuo', 'bodyweight', 'obliques'],
+      // Todo: trabaja todo el abdomen por igual.
+      ['Plancha', 'bodyweight']
     ]),
     lower_back: list([
       ['Hiperextensiones en banco romano', 'bodyweight'],

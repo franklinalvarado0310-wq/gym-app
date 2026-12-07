@@ -20,7 +20,7 @@
   // Los trozos que no están en ninguno (cabeza, manos, rodillas...) van en gris.
   const ZONES = {
     'shoulder-front': [['shoulders', 'front']],
-    'traps-front': [['traps', null]],             // trapecio visto de frente
+    'traps-front': [['traps', 'upper']],          // trapecio visto de frente
     'shoulder-side': [['shoulders', 'side']],
     'deltoid-rear': [['shoulders', 'rear']],    // muy fino; el resto, en CUTS
     'chest-upper': [['chest', 'upper']],     // pectorales redibujados en body-paths.js
@@ -31,16 +31,19 @@
     'forearm-outer': [['forearms', 'brachioradialis']],  // de frente, lado del pulgar
     'forearm-flexors': [['forearms', 'flexors']],
     'forearm-extensors': [['forearms', 'extensors']],
-    'abs-upper': [['abs', null]],
-    'abs-lower': [['abs', null]],
-    'obliques': [['abs', null]],
+    // Abdomen (los nombres del original están cruzados; ver body-paths.js):
+    'abs-top': [['abs', 'rectus']],               // tableta: los cuadros de arriba
+    'abs-mid': [['abs', 'rectus']],
+    'abs-lower': [['abs', 'rectus']],             // tableta: las franjas de abajo
+    'abs-upper': [['abs', 'obliques']],           // la pieza grande del costado
+    'obliques': [['abs', 'obliques']],            // la pieza pequeña del costado
     'quads': [['quads', 'vasti']],                // vasto externo (por fuera)
     'quads-center': [['quads', 'rectus']],        // recto femoral (el del centro)
     'vastus-medialis': [['quads', 'vasti']],      // vasto interno (la "gota")
     'adductors': [['adductors', null]],
-    'traps-upper': [['traps', null]],
-    'traps-mid': [['traps', null], ['back', 'mid']],
-    'traps-lower': [['traps', null]],
+    'traps-upper': [['traps', 'upper']],
+    'traps-mid': [['traps', 'middle'], ['back', 'mid']],   // compartida con "Espalda media"
+    'traps-lower': [['traps', 'lower']],
     'lats-mid': [['back', 'lats']],
     'lats-lower': [['back', 'lats']],
     'lower-back-erectors': [['lower_back', null]],
@@ -243,7 +246,8 @@
     shoulders: ['neck', 'traps-front', 'nape', 'traps-upper'],   // que se vea el cuello
     forearms: ['elbow', 'hand', 'hand-back'],   // del codo a la mano
     quads: ['hip-flexor', 'knee'],                  // de la ingle a la rodilla
-    calves: ['knee-back', 'foot-back']              // de la rodilla al pie
+    calves: ['knee-back', 'foot-back'],              // de la rodilla al pie
+    traps: ['neck', 'nape']                         // que se vea el cuello
   };
 
   // Trozos con alguna parte del músculo, en un lado.
@@ -302,8 +306,17 @@
     box.className = 'part-diagram';
     box.setAttribute('role', 'img');
     box.setAttribute('aria-label', 'Detalle: ' + C.muscleText({ muscle: muscleCode, musclePart: partCode }));
-    sides.forEach(side => {
-      const svg = sideSvg(side, classFor, detailBox(muscleCode, side), 'part-svg');
+    // Con frente y espalda juntos, los dos recuadros tienen la misma forma:
+    // el más bajo crece por arriba y por abajo (centrado), para que no quede
+    // un dibujo pequeño con hueco debajo.
+    const boxes = sides.map(side => detailBox(muscleCode, side).split(' ').map(Number));
+    const tallest = Math.max(...boxes.map(([, , w, h]) => h / w));
+    const sameShape = ([x, y, w, h]) => {
+      const newH = w * tallest;
+      return [x, y - (newH - h) / 2, w, newH].map(n => n.toFixed(2)).join(' ');
+    };
+    sides.forEach((side, i) => {
+      const svg = sideSvg(side, classFor, sameShape(boxes[i]), 'part-svg');
       if (sides.length === 1) return box.append(svg);
       const wrap = document.createElement('div');
       wrap.className = 'body-side';
