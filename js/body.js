@@ -46,7 +46,12 @@
     { muscle: 'chest', part: 'middle', shape: ['rect', 35, 42.5, 14, 5.5, 1] },
     { muscle: 'chest', part: 'lower', shape: ['rect', 35, 48, 14, 6, 3] },
     { muscle: 'abs', shape: ['rect', 41, 57, 18, 36, 4], center: true },
-    { muscle: 'biceps', shape: ['rect', 21, 50, 9, 24, 4.5] },
+    // Bíceps (brazo de frente: por fuera = x pequeña, por dentro = hacia el pecho).
+    // Cabeza larga por fuera, cabeza corta por dentro; el braquial asoma
+    // abajo y por fuera, cerca del codo.
+    { muscle: 'biceps', part: 'long', shape: ['poly', [21.3, 51, 25.5, 49.5, 25.5, 74, 24.3, 74, 23, 64, 21.3, 60]] },
+    { muscle: 'biceps', part: 'short', shape: ['poly', [25.5, 49.5, 29.8, 51.5, 29.8, 69, 27.6, 74, 25.5, 74]] },
+    { muscle: 'biceps', part: 'brachialis', shape: ['poly', [20, 61.5, 21.4, 61, 23, 65.5, 24, 76, 20, 76.5]] },
     { muscle: 'forearms', shape: ['rect', 17.5, 79, 9, 28, 4.5] },
     { muscle: 'abductors', shape: ['poly', [31.5, 93, 38.5, 93, 38.5, 104, 35.5, 117, 32, 110]] },
     { muscle: 'quads', shape: ['poly', [38.5, 110, 42.2, 110, 46.6, 143, 46.6, 157, 36, 157, 36, 119]] },
@@ -62,7 +67,12 @@
     { muscle: 'back', part: 'mid', center: true,
       shape: ['poly', [41, 41, 50, 47.5, 59, 41, 55, 52, 53, 76, 47, 76, 45, 52]] },
     { muscle: 'lower_back', shape: ['rect', 42, 81, 16, 13, 3], center: true },
-    { muscle: 'triceps', shape: ['rect', 21, 48, 9, 26, 4.5] },
+    // Tríceps (brazo de espaldas: por fuera = x pequeña). Herradura:
+    // cabeza larga por dentro (hacia el cuerpo); lateral por fuera; medial
+    // abajo, encima del codo. Lateral y medial son una sola parte.
+    { muscle: 'triceps', part: 'long', shape: ['poly', [25.5, 47, 29.8, 49, 29.8, 66, 26.8, 69.5]] },
+    { muscle: 'triceps', part: 'lat_med', shape: ['poly', [21.2, 49.5, 25.5, 47, 26.8, 69.5, 25, 74.5, 21.2, 73]] },
+    { muscle: 'triceps', part: 'lat_med', shape: ['poly', [26.8, 69.5, 29.8, 66, 29.8, 72, 27.6, 74.5]] },
     { muscle: 'forearms', shape: ['rect', 17.5, 79, 9, 28, 4.5] },
     { muscle: 'abductors', shape: ['rect', 31.5, 93, 6.5, 22, 3] },
     { muscle: 'glutes', shape: ['rect', 38, 97, 11, 17, 5.5] },
@@ -71,7 +81,7 @@
   ];
 
   // Lado que se enseña en la figura pequeña de un ejercicio.
-  // (El hombro posterior se ve de espaldas.)
+  // (El hombro posterior se ve de espaldas; el tríceps, de espaldas.)
   const FRONT_MUSCLES = ['chest', 'shoulders', 'biceps', 'forearms', 'abs', 'quads', 'adductors'];
   function sideFor(muscleCode, partCode) {
     if (muscleCode === 'shoulders' && partCode === 'rear') return 'back';
@@ -234,6 +244,52 @@
         { part: 'mid', center: true,
           shape: ['poly', [33, 31, 50, 46, 67, 31, 60, 50, 55, 72, 45, 72, 40, 50]] },
         { ref: true, shape: ['rect', 43, 78, 14, 14, 3], center: true }   // lumbares
+      ]
+    },
+
+    // Brazo derecho de frente, de cerca (el pecho queda a la derecha).
+    // Las dos cabezas del bíceps salen separadas del hombro (la larga por
+    // fuera, la corta por dentro) y se juntan en un tendón en el codo.
+    // El braquial está debajo y asoma a los lados, cerca del codo.
+    biceps: {
+      viewBox: '0 0 120 170',
+      base: [
+        { shape: ['rect', 98, 0, 24, 30, 4] },                      // cuello (la cabeza, arriba a la derecha)
+        { shape: ['rect', 62, 22, 70, 160, 20] },                   // tronco
+        { shape: ['rect', 28, 30, 38, 92, 18], outline: true },     // brazo
+        { shape: ['rect', 31, 114, 32, 56, 14], outline: true }     // antebrazo
+      ],
+      zones: [
+        { ref: true, shape: ['path', 'M 66 42 Q 90 34 122 38 L 122 72 Q 92 80 68 64 Z'] },    // pectoral
+        { ref: true, shape: ['path', 'M 25 50 Q 24 24 48 21 Q 68 19 76 31 L 64 45 Q 47 39 34 58 Z'] }, // deltoides
+        { part: 'brachialis', shape: ['path', 'M 31 84 Q 30 100 36 112 L 45 120 L 39 104 Q 33 94 33 82 Z'] },
+        { part: 'brachialis', shape: ['path', 'M 63 88 Q 64 104 58 114 L 50 120 L 56 104 Q 61 96 61 86 Z'] },
+        { part: 'long', shape: ['path', 'M 44 38 C 35 52 33 78 38 100 Q 42 109 47 115 L 47 52 Q 46 44 44 38 Z'] },
+        { part: 'short', shape: ['path', 'M 58 40 C 64 56 63 82 58 101 Q 53 110 47 115 L 47 52 Q 52 44 58 40 Z'] },
+        { ref: true, shape: ['poly', [44.5, 113, 49.5, 113, 50.5, 125, 43.5, 125]] }          // tendón
+      ]
+    },
+
+    // Brazo izquierdo de espaldas, de cerca (el cuerpo queda a la derecha).
+    // Herradura del tríceps: cabeza lateral por fuera, cabeza larga por
+    // dentro (sale del omóplato) y cabeza medial abajo, a los dos lados,
+    // encima del codo. Lateral y medial son la misma parte (mismo color).
+    triceps: {
+      viewBox: '0 0 120 170',
+      base: [
+        { shape: ['rect', 98, 0, 24, 30, 4] },                      // cuello (la cabeza, arriba a la derecha)
+        { shape: ['rect', 62, 22, 70, 160, 20] },                   // tronco
+        { shape: ['rect', 28, 30, 38, 92, 18], outline: true },     // brazo
+        { shape: ['rect', 31, 114, 32, 56, 14], outline: true }     // antebrazo
+      ],
+      zones: [
+        { ref: true, shape: ['path', 'M 72 40 L 108 36 L 100 84 Z'] },                         // omóplato
+        { ref: true, shape: ['path', 'M 25 50 Q 24 24 48 21 Q 68 19 76 31 L 64 45 Q 47 39 34 58 Z'] }, // deltoides
+        { part: 'lat_med', shape: ['path', 'M 42 40 C 33 52 31 72 35 92 L 45 104 L 47 56 Q 46 47 42 40 Z'] },  // lateral
+        { part: 'long', shape: ['path', 'M 57 38 C 65 54 65 78 60 96 L 50 106 L 48 55 Q 51 45 57 38 Z'] },
+        { part: 'lat_med', shape: ['path', 'M 35 92 Q 36 106 44 116 L 45 104 Z'] },             // medial, por fuera
+        { part: 'lat_med', shape: ['path', 'M 60 96 Q 59 108 51 116 L 50 106 Z'] },             // medial, por dentro
+        { ref: true, shape: ['poly', [45, 104, 50, 106, 51, 117, 44, 117]] }                    // tendón
       ]
     }
   };

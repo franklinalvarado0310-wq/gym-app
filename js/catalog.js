@@ -46,6 +46,17 @@
     back: [
       { code: 'lats', label: 'Dorsales', short: 'dorsales' },
       { code: 'mid', label: 'Espalda media', short: 'media' }
+    ],
+    biceps: [
+      { code: 'long', label: 'Cabeza larga', short: 'cabeza larga' },
+      { code: 'short', label: 'Cabeza corta', short: 'cabeza corta' },
+      { code: 'brachialis', label: 'Braquial', short: 'braquial' }
+    ],
+    // Lateral y medial van juntas (la diferencia entre ellas es pequeña);
+    // en el dibujo de detalle sí se ven las tres cabezas.
+    triceps: [
+      { code: 'long', label: 'Cabeza larga', short: 'cabeza larga' },
+      { code: 'lat_med', label: 'Lateral y medial', short: 'lateral y medial' }
     ]
   };
 
