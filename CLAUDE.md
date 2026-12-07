@@ -4,12 +4,13 @@ App web para el móvil para apuntar entrenos de gimnasio. Se llama **"Fibra a Fi
 
 - **App publicada:** https://franklinalvarado0310-wq.github.io/gym-app/
 - **Repositorio:** https://github.com/franklinalvarado0310-wq/gym-app (público, rama `main`, GitHub Pages desde `main` / raíz)
-- **Estado:** versión 1.1 parcial publicada (7 dic 2026): pasos 1–12 en GitHub Pages, `CACHE_VERSION` = `v2`.
+- **Estado:** versión 1.2 publicada (7 dic 2026): pasos 1–12, 14, 15, 16 y 17 en GitHub Pages, `CACHE_VERSION` = `v3`. Falta el paso 13 (foto de la máquina).
 
 ## Dónde lo dejamos (7 dic 2026)
-- Paso 12 completo y publicado: figura del cuerpo (12a–12e), nuevo nombre "Fibra a Fibra" e icono de fibras (12e-2), publicación (12f).
-- Falta que Franklin compruebe en el móvil que le llega la actualización (nombre, icono, figura). Si el icono o el nombre de la pantalla de inicio no cambian, quitar la app de la pantalla de inicio y volver a añadirla (los datos no se pierden: son de la web, no del icono).
-- **Paso 14 (divisiones de entrenamiento), en curso, sin publicar.** Plan aprobado por Franklin el 7 dic 2026:
+- Pasos 14, 15, 16 y 17 terminados y publicados juntos (14e, `CACHE_VERSION` v3).
+- Falta que Franklin compruebe en el móvil que le llega la actualización (portada nueva, divisiones, figura nueva). En la app instalada, a veces hace falta cerrarla y abrirla dos veces con internet. Los datos no se pierden (la app los convierte sola a la versión 4).
+- Siguiente: paso 13 (foto de la máquina). Proponer plan y esperar aprobación antes de programar. Opcional pendiente: pasar las demás confirmaciones del navegador (`confirm`) a `ui.ask`.
+- **Paso 14 (divisiones de entrenamiento), terminado y publicado.** Plan aprobado por Franklin el 7 dic 2026:
   - 14a datos v4 + lista de divisiones (`SPLITS` en `catalog.js`); en la lista sale la división bajo cada entreno → ✅ probado y con commit.
   - 14b elegir división al crear/editar (músculos como botones que se encienden/apagan; la división es obligatoria al crear; elegir otra división sustituye los músculos marcados salvo los que tienen ejercicios; no se puede desmarcar un músculo con ejercicios: avisa "Quita antes sus ejercicios"). Solo se ven los músculos de la división (y los ya marcados); el resto, tras "+ Añadir otro músculo". Además: "Seleccionar" en la lista para borrar varios entrenos de una vez (confirma cuántos) → ✅ con commit; Franklin probó la primera versión, los dos añadidos (solo músculos de la división + borrar varios) **pendientes de que los pruebe**.
   - 14c entreno organizado por músculo (secciones que se abren/cierran: abiertas si tienen ejercicios, cerradas si están vacías; "Sin músculo" va la PRIMERA: al final pasaba desapercibida debajo de las secciones vacías y Franklin creyó que un ejercicio había desaparecido). "+ Añadir ejercicio" dentro de cada músculo sugiere primero los de ese músculo. Ejercicio nuevo o sin músculo → toma el músculo de la sección. Ejercicio que en el catálogo es de otro músculo → va a su músculo (que se añade al entreno si no estaba) y aviso corto: "Fondos se ha guardado en Tríceps". Cambiar el músculo de un ejercicio lo pasa a su sección. Abajo, "+ Añadir otro músculo" lleva a Editar. → ✅ probado y con commit (si una prueba falla sin motivo, recargar con Ctrl + F5: Chrome puede tener la versión anterior).
@@ -30,7 +31,7 @@ App web para el móvil para apuntar entrenos de gimnasio. Se llama **"Fibra a Fi
   - 15 portada (plan aprobado): 15a pantalla de inicio con 6 botones grandes de división (2 columnas, figura frente+espalda pequeña), "Personalizado" más pequeño (abre el formulario con Personalizado elegido y músculos abiertos), 3 últimos entrenos y "Ver todos" → lista completa en su propia pantalla (con "+ Nuevo entreno" para otras fechas, Seleccionar, Exportar e Importar; Exportar/Importar solo ahí). 15b tocar una división crea el entreno de hoy (o abre el vacío de hoy de esa división si ya existe) y lo abre; título "Fibra a Fibra" lleva a la portada; "‹ Volver" vuelve a la pantalla anterior. Sin cambio de datos.
     - 15a hecho (rutas `#/` portada, `#/entrenos` lista, `#/nuevo/personalizado`; `showHome` en `ui.js`; `startToday` y `lastTrainedBySplit` en `workouts.js`). Añadidos de Franklin: "Inicio" del entreno lleva a la portada y "Descartar" en un entreno creado desde la portada vuelve a ella (por eso tocar una división, que era del 15b, ya va en el 15a); en cada botón de división, en pequeño, cuándo se entrenó por última vez ("Hoy", "Ayer", "Hace 3 días", "Hace 2 semanas", "Hace 3 meses"; solo entrenos con ejercicios; si nunca, nada). Arreglo pedido por Franklin ("en Piernas no aparecen los Gemelos"): las listas de músculos de las divisiones estaban bien, pero de frente los gemelos no se veían nunca: el "tibialis-anterior" del original son dos piezas y la tira de dentro de la espinilla es el gemelo y el sóleo vistos de frente (va aparte como `calves-front`, cortada en `CUTS`: arriba gemelo, abajo sóleo). El dibujo de detalle de los gemelos sigue solo de espaldas (`DETAIL_SIDES`). Figuras de los botones a 132 px de alto (Franklin las quiso más grandes). → ✅ aprobado y con commit.
     - 15b título "Fibra a Fibra" = enlace a la portada (sin preguntar nada: los datos ya están guardados); "‹ Volver" (en el entreno, sustituye a "‹ Entrenos", y en "Ver todos") vuelve a la pantalla anterior; si no hay anterior en la app, a la portada. Si el entreno se acaba de crear con el formulario, "‹ Volver" se salta el formulario (`createdWithForm` en `app.js`); "Descartar" sigue volviendo a él. Además, Gemelos añadido a "Cuerpo completo" (pedido por Franklin). → ✅ aprobado y con commit.
-  - 14e publicar todo junto (14 + portada): `CACHE_VERSION` v3 (`js/library.js` ya está en `APP_FILES`), CLAUDE.md, push.
+  - 14e publicar todo junto (14 + 15 + 16 + 17): `CACHE_VERSION` v3, CLAUDE.md, push → ✅ publicado el 7 dic 2026.
   - Los músculos del entreno que se muestran son siempre `muscles` + los músculos de sus ejercicios (por si se cambió el músculo de un ejercicio en el catálogo).
 - Después: paso 13, foto de la máquina (cámara del móvil, imagen reducida, guardada en IndexedDB desde `storage.js`). Proponer plan y esperar aprobación antes de programar.
 
@@ -70,6 +71,7 @@ Paso 13, foto de la máquina (cámara del móvil, imagen reducida, guardada en I
 - El entreno se organiza por músculo; cada músculo despliega sus ejercicios y series.
 - "Repetir este entreno" copia también la división y los músculos.
 - En la lista, "Seleccionar" permite marcar varios entrenos y borrarlos de una vez (pide confirmación diciendo cuántos).
+- Portada: un botón grande por división (con su figura y cuándo se entrenó por última vez) que abre el entreno de hoy; "Personalizado"; los 3 últimos entrenos y "Ver todos" (lista completa, con Exportar e Importar). El título lleva a la portada y "‹ Volver" a la pantalla anterior.
 
 | División | Músculos ya marcados |
 |---|---|
@@ -100,8 +102,11 @@ Peso siempre en **kilos**.
 10. ✅ Instalable y sin internet (manifest + service worker)
 11. ✅ Publicar en GitHub Pages — **fin de la versión 1**
 12. ✅ Figura del cuerpo (versión 1.1) + nombre "Fibra a Fibra" e icono nuevo — publicado
-13. Foto de la máquina (versión 1.1) — aplazado hasta terminar el 14
-14. Divisiones de entrenamiento (versión 1.2) — en curso (ver "Dónde lo dejamos")
+13. Foto de la máquina (versión 1.1) — siguiente paso
+14. ✅ Divisiones de entrenamiento (versión 1.2) — publicado
+15. ✅ Portada (divisiones como botones, últimos entrenos, "Ver todos") — publicado
+16. ✅ "Parte" para más músculos — publicado
+17. ✅ Figuras de body-muscles y pantalla "Créditos" — publicado
 
 ## Requisitos técnicos
 - Solo HTML, CSS y JavaScript puro. Sin frameworks, sin librerías, sin instalaciones ni paso de compilación.
@@ -133,7 +138,7 @@ js/app.js       arranque y cambio de pantallas
 ```
 Los JS son scripts clásicos (no `type="module"`), para que la app se pueda abrir con doble clic (`file://`) al probar. Cada archivo se cuelga del objeto global `window.GymApp` (p. ej. `GymApp.storage`) y se cargan en orden en `index.html`: utils → storage → catalog → library → body-paths → body → workouts → ui → backup → app.
 
-Músculos, partes y equipos se guardan por su **código** (p. ej. `chest`, `upper`, `barbell`), nunca por el nombre visible; la figura del cuerpo usa esos códigos. Las divisiones igual (`upper`, `push`, `custom`...). Datos en la versión 4 (`schemaVersion: 4`: la 3 añadió `musclePart`; la 4 añade `split` y `muscles` a cada entreno, y los entrenos antiguos pasan a `custom` con los músculos de sus ejercicios). Aviso: una copia exportada con datos v4 no se puede importar en la app publicada hasta publicar el paso 14.
+Músculos, partes y equipos se guardan por su **código** (p. ej. `chest`, `upper`, `barbell`), nunca por el nombre visible; la figura del cuerpo usa esos códigos. Las divisiones igual (`upper`, `push`, `custom`...). Datos en la versión 4 (`schemaVersion: 4`: la 3 añadió `musclePart`; la 4 añade `split` y `muscles` a cada entreno, y los entrenos antiguos pasan a `custom` con los músculos de sus ejercicios).
 
 Las funciones de `storage.js` devuelven promesas (async) aunque localStorage sea síncrono, para poder cambiar a un servidor en el futuro sin tocar el resto.
 
