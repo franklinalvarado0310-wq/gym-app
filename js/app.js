@@ -19,6 +19,10 @@
   // (para saber si "volver atrás" nos deja dentro de la app).
   let navigations = 0;
 
+  // Último entreno creado con el formulario "Nuevo entreno" (el formulario
+  // queda justo antes en el historial).
+  let createdWithForm = null;
+
   function goTo(path, { replace = false } = {}) {
     if (replace) location.replace('#' + path);
     else location.hash = path;
@@ -56,6 +60,13 @@
       onDiscard: async () => {
         await workouts.deleteWorkout(id);
         goBackOr('/');
+      },
+      // "‹ Volver": a la pantalla anterior. Si el entreno se acaba de crear
+      // con el formulario, se salta el formulario (volver a él podría crear
+      // otro entreno igual).
+      onBack: () => {
+        if (id === createdWithForm && navigations >= 2) history.go(-2);
+        else goBackOr('/');
       },
       // Ir a la portada; discard = true borra antes el entreno
       // ("No guardar"). Un entreno vacío se borra solo al salir.
@@ -109,6 +120,7 @@
       presetSplit,
       onSave: async (fields) => {
         const created = await workouts.createWorkout(fields);
+        createdWithForm = created.id;
         // Tras crearlo, directo a añadir ejercicios. El formulario se queda
         // en el historial: "Descartar" (o "atrás") vuelve a él.
         goTo(workoutPath(created.id));
@@ -138,6 +150,7 @@
     const list = await workouts.listWorkouts();
     ui.showList(list, {
       onNew: () => goTo('/nuevo'),
+      onBack: () => goBackOr('/'),
       onDeleteMany: async (ids) => {
         await workouts.deleteWorkouts(ids);
         await showList();

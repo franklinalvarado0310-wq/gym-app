@@ -42,7 +42,8 @@
 
   // ---------- Pantalla: lista de entrenos ----------
   // onDeleteMany(ids): borra varios entrenos (modo "Seleccionar").
-  function showList(workouts, { onNew, onDeleteMany }) {
+  // onBack(): vuelve a la pantalla anterior (normalmente la portada).
+  function showList(workouts, { onNew, onDeleteMany, onBack }) {
     let selecting = false;
     const chosen = new Set();
 
@@ -102,6 +103,7 @@
       );
 
       screen('list',
+        selecting ? null : el('a', { class: 'back-link', href: '#/', onclick: event => { event.preventDefault(); onBack(); } }, '‹ Volver'),
         selecting ? null : el('button', { class: 'btn btn-primary btn-block', type: 'button', onclick: onNew }, '+ Nuevo entreno'),
         el('div', { class: 'list-header' },
           el('h2', { class: 'section-title', text: selecting ? 'Selecciona entrenos' : 'Entrenos anteriores' }),
@@ -344,7 +346,7 @@
   // actions: onAddExercise(name, muscle), onRemoveExercise(exId), onAddSet(exId),
   //          onRemoveSet(exId, index), onUpdateSet(exId, index, field, raw),
   //          onUpdateDetails(catalogId, { muscle | equipment }), onRepeat(),
-  //          onDiscard(), onHome({ discard })
+  //          onDiscard(), onHome({ discard }), onBack()
   function showWorkout(view, actions, options = {}) {
     const { workout, lastTimes, details, suggestions, recommended, sections } = view;
     setFooterVisible(false);
@@ -402,7 +404,8 @@
 
     const header = el('div', { class: 'detail-header' },
       el('div', { class: 'detail-nav' },
-        el('a', { class: 'back-link', href: '#/' }, '‹ Entrenos'),
+        // Vuelve a la pantalla anterior (sin pasar por el formulario de crearlo).
+        el('a', { class: 'back-link', href: '#/', onclick: event => { event.preventDefault(); run(() => actions.onBack()); } }, '‹ Volver'),
         el('div', { class: 'detail-actions' },
           // Inicio: si tiene ejercicios, pregunta si guardarlo; si está vacío,
           // va directo (al salir se borra solo).

@@ -113,7 +113,7 @@
     { code: 'pull', label: 'Jalón',
       muscles: ['back', 'traps', 'biceps', 'forearms'] },
     { code: 'full', label: 'Cuerpo completo',
-      muscles: ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'quads', 'hamstrings', 'glutes', 'abs'] },
+      muscles: ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'quads', 'hamstrings', 'glutes', 'calves', 'abs'] },
     { code: 'custom', label: 'Personalizado', muscles: [] }
   ];
 
