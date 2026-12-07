@@ -108,7 +108,9 @@
           selectButton
         ),
         content,
-        deleteBar
+        deleteBar,
+        // Al pie: de dónde salen los dibujos y su licencia.
+        selecting ? null : el('p', { class: 'credits-link' }, el('a', { href: 'creditos.html' }, 'Créditos'))
       );
     }
     render();

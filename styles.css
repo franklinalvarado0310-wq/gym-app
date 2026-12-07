@@ -447,3 +447,23 @@ main {
   background: var(--surface);
   border-radius: var(--radius);
 }
+
+/* ===== Créditos (creditos.html) ===== */
+.credits p { margin: 0 0 12px; line-height: 1.5; }
+.credits a { color: var(--accent); }
+.credits .text-btn { display: inline-flex; align-items: center; padding: 0; text-decoration: none; }
+.credits .section-title { margin-top: 24px; }
+.license-text {
+  margin: 0 0 12px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text-dim);
+  font-size: 0.75rem;
+  line-height: 1.45;
+  white-space: pre-wrap;   /* el texto se ajusta al ancho del móvil */
+  overflow-wrap: anywhere;
+}
+/* Enlace a Créditos al pie de la lista de entrenos */
+.credits-link { margin: 28px 0 4px; text-align: center; }
+.credits-link a { color: var(--text-dim); font-size: 0.9rem; }

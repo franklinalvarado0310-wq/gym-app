@@ -30,7 +30,10 @@ const APP_FILES = [
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
   './icons/apple-touch-icon.png',
-  './icons/favicon-32.png'
+  './icons/favicon-32.png',
+  './creditos.html',
+  './licencias/body-muscles-LICENSE.txt',
+  './licencias/body-muscles-NOTICE.txt'
 ];
 
 // Al instalarse: descarga y guarda todos los archivos.
