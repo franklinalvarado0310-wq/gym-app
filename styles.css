@@ -42,6 +42,9 @@ body {
 }
 /* Mismo ancho que el contenido, para que el título quede alineado con él */
 .topbar h1 { max-width: 600px; margin: 0 auto; font-size: 1.5rem; }
+/* Título con el icono pequeño de la app a la izquierda */
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand-icon { width: 1.4em; height: 1.4em; flex: none; color: var(--accent); }
 
 /* ===== Contenido ===== */
 main {
@@ -279,6 +282,8 @@ main {
   background: var(--bg);
   border-top: 1px solid var(--surface-2);
 }
+/* Los dos botones de abajo, siempre en una sola línea aunque el móvil sea estrecho */
+.bottombar .btn { padding: 0 8px; white-space: nowrap; font-size: 1rem; }
 
 /* ===== Figura del cuerpo (body.js) ===== */
 .body-figure { display: flex; justify-content: center; gap: 20px; }

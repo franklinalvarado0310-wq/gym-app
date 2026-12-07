@@ -12,8 +12,10 @@
   const storage = window.GymApp.storage;
   const W = window.GymApp.workouts;
 
+  // APP_ID es una marca interna: NO cambiarla aunque la app se llame ahora
+  // "Fibra a Fibra", o las copias antiguas dejarían de reconocerse.
   const APP_ID = 'mis-entrenos';
-  const INVALID = 'Este archivo no es una copia de seguridad de Mis Entrenos.';
+  const INVALID = 'Este archivo no es una copia de seguridad de Fibra a Fibra.';
 
   // ---------- Exportar ----------
 
@@ -21,7 +23,7 @@
   async function exportToFile() {
     const data = await storage.exportData();
     const content = { app: APP_ID, exportedAt: new Date().toISOString(), data };
-    const fileName = 'mis-entrenos-' + W.todayISO() + '.json';
+    const fileName = 'fibra-a-fibra-' + W.todayISO() + '.json';
 
     const blob = new Blob([JSON.stringify(content, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
