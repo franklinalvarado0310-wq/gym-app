@@ -175,18 +175,22 @@
       ['Peso muerto sumo con barra', 'barbell']
     ]),
     quads: list([
-      ['Sentadilla con barra', 'barbell'],
-      ['Sentadilla frontal', 'barbell'],
-      ['Sentadilla en multipower', 'machine'],
-      ['Sentadilla hack', 'machine'],
-      ['Sentadilla péndulo', 'machine'],
-      ['Prensa de piernas', 'machine'],
-      ['Extensión de cuádriceps', 'machine'],
-      ['Sentadilla goblet', 'dumbbell'],
-      ['Zancadas con mancuernas', 'dumbbell'],
-      ['Zancadas con barra', 'barbell'],
-      ['Sentadilla sissy', 'bodyweight'],
-      ['Sentadilla con peso corporal', 'bodyweight']
+      // Recto femoral: estirar la rodilla con la cadera estirada.
+      ['Extensión de cuádriceps', 'machine', 'rectus'],
+      ['Extensión de cuádriceps reclinado', 'machine', 'rectus'],
+      ['Extensión de cuádriceps a una pierna', 'machine', 'rectus'],
+      ['Sentadilla sissy', 'bodyweight', 'rectus'],
+      // Vastos: sentadillas, prensa y zancadas.
+      ['Sentadilla con barra', 'barbell', 'vasti'],
+      ['Sentadilla frontal', 'barbell', 'vasti'],
+      ['Sentadilla en multipower', 'machine', 'vasti'],
+      ['Sentadilla hack', 'machine', 'vasti'],
+      ['Sentadilla péndulo', 'machine', 'vasti'],
+      ['Prensa de piernas', 'machine', 'vasti'],
+      ['Sentadilla goblet', 'dumbbell', 'vasti'],
+      ['Zancadas con mancuernas', 'dumbbell', 'vasti'],
+      ['Zancadas con barra', 'barbell', 'vasti'],
+      ['Sentadilla con peso corporal', 'bodyweight', 'vasti']
     ]),
     hamstrings: list([
       ['Peso muerto rumano con barra', 'barbell'],
@@ -201,15 +205,19 @@
       ['Puente de isquios con talones elevados', 'bodyweight']
     ]),
     calves: list([
-      ['Elevación de talones de pie en máquina', 'machine'],
-      ['Elevación de talones sentado', 'machine'],
-      ['Elevación de talones en prensa', 'machine'],
-      ['Elevación de talones en multipower', 'machine'],
-      ['Elevación de talones tipo burro', 'machine'],
-      ['Elevación de talones con barra', 'barbell'],
-      ['Elevación de talones con mancuernas', 'dumbbell'],
-      ['Elevación de talones a una pierna', 'dumbbell'],
-      ['Elevación de talones en escalón', 'bodyweight']
+      // Gemelo: con la rodilla estirada.
+      ['Elevación de talones de pie en máquina', 'machine', 'gastroc'],
+      ['Elevación de talones en prensa', 'machine', 'gastroc'],
+      ['Elevación de talones en multipower', 'machine', 'gastroc'],
+      ['Elevación de talones tipo burro', 'machine', 'gastroc'],
+      ['Elevación de talones con barra', 'barbell', 'gastroc'],
+      ['Elevación de talones con mancuernas', 'dumbbell', 'gastroc'],
+      ['Elevación de talones a una pierna', 'dumbbell', 'gastroc'],
+      ['Elevación de talones en escalón', 'bodyweight', 'gastroc'],
+      // Sóleo: con la rodilla doblada (sentado).
+      ['Elevación de talones sentado', 'machine', 'soleus'],
+      ['Elevación de talones sentado con mancuernas', 'dumbbell', 'soleus'],
+      ['Elevación de talones sentado en multipower', 'machine', 'soleus']
     ]),
     adductors: list([
       ['Máquina de aductores', 'machine'],

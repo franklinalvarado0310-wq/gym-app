@@ -34,7 +34,9 @@
     'abs-upper': [['abs', null]],
     'abs-lower': [['abs', null]],
     'obliques': [['abs', null]],
-    'quads': [['quads', null]],
+    'quads': [['quads', 'vasti']],                // vasto externo (por fuera)
+    'quads-center': [['quads', 'rectus']],        // recto femoral (el del centro)
+    'vastus-medialis': [['quads', 'vasti']],      // vasto interno (la "gota")
     'adductors': [['adductors', null]],
     'traps-upper': [['traps', null]],
     'traps-mid': [['traps', null], ['back', 'mid']],
@@ -47,9 +49,9 @@
     'gluteus-medius': [['abductors', null]],
     'hamstrings-medial': [['hamstrings', null]],
     'hamstrings-lateral': [['hamstrings', null]],
-    'calves-gastroc-medial': [['calves', null]],
-    'calves-gastroc-lateral': [['calves', null]],
-    'calves-soleus': [['calves', null]]
+    'calves-gastroc-medial': [['calves', 'gastroc']],
+    'calves-gastroc-lateral': [['calves', 'gastroc']],
+    'calves-soleus': [['calves', 'soleus']]
   };
 
   // ---------- Trozos divididos a mano (MODIFICADO) ----------
@@ -229,24 +231,26 @@
   // styles.css). La parte elegida va en color fuerte y las demás en su
   // color apagado (sin parte = "Todo": todas fuertes).
   // Se enseña cada lado donde se ve alguna parte (el hombro: frente y
-  // espalda). En los brazos, solo el brazo izquierdo de la figura.
-  const ONE_ARM = ['shoulders', 'biceps', 'triceps', 'forearms'];
+  // espalda). En brazos y piernas, solo el brazo o la pierna izquierda.
+  const ONE_LIMB = ['shoulders', 'biceps', 'triceps', 'forearms', 'quads', 'calves'];
   const DETAIL_MARGIN = 1.8;   // aire alrededor del músculo (unidades de la figura)
   const MIN_RATIO = 0.75;      // ancho mínimo respecto al alto, para ver algo de alrededor
-  const NARROW = { forearms: 0.5 };   // músculos largos y estrechos: zoom más alto
+  const NARROW = { forearms: 0.5, quads: 0.5, calves: 0.5 };   // músculos largos y estrechos: zoom más alto
   // Trozos de alrededor que también entran en el zoom, para ver de qué parte
   // del cuerpo se trata (id sin "-left"/"-right").
   const DETAIL_CONTEXT = {
     biceps: ['shoulder-front', 'shoulder-side', 'elbow'],   // del hombro al codo
     shoulders: ['neck', 'traps-front', 'nape', 'traps-upper'],   // que se vea el cuello
-    forearms: ['elbow', 'hand', 'hand-back']   // del codo a la mano
+    forearms: ['elbow', 'hand', 'hand-back'],   // del codo a la mano
+    quads: ['hip-flexor', 'knee'],                  // de la ingle a la rodilla
+    calves: ['knee-back', 'foot-back']              // de la rodilla al pie
   };
 
   // Trozos con alguna parte del músculo, en un lado.
   function partPieces(muscleCode, side) {
     const list = [];
     pathsOf(side).forEach(([id, d]) => {
-      if (ONE_ARM.includes(muscleCode) && id.endsWith('-right')) return;
+      if (ONE_LIMB.includes(muscleCode) && id.endsWith('-right')) return;
       piecesOf(id, side).forEach(piece => {
         if ((piece.targets || []).some(t => t.muscle === muscleCode && t.part)) list.push(d);
       });
@@ -262,7 +266,7 @@
     const svg = svgEl('svg', { viewBox: VIEWBOX[side], style: 'position:absolute;visibility:hidden;width:10px;height:10px' });
     const context = DETAIL_CONTEXT[muscleCode] || [];
     pathsOf(side).forEach(([id, d]) => {
-      if (ONE_ARM.includes(muscleCode) && id.endsWith('-right')) return;
+      if (ONE_LIMB.includes(muscleCode) && id.endsWith('-right')) return;
       if (context.includes(id.replace(/-(left|right)$/, ''))) svg.append(svgEl('path', { d }));
     });
     partPieces(muscleCode, side).forEach(d => svg.append(svgEl('path', { d })));

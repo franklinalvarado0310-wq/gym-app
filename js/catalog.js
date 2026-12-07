@@ -64,6 +64,17 @@
       { code: 'flexors', label: 'Flexores', short: 'flexores' },
       { code: 'extensors', label: 'Extensores', short: 'extensores' },
       { code: 'brachioradialis', label: 'Braquiorradial', short: 'braquiorradial' }
+    ],
+    // Recto femoral: el del centro; trabaja más al estirar la rodilla con la
+    // cadera estirada. Vastos: los de los lados (sentadillas, prensa, zancadas).
+    quads: [
+      { code: 'rectus', label: 'Recto femoral', short: 'recto femoral' },
+      { code: 'vasti', label: 'Vastos', short: 'vastos' }
+    ],
+    // Gemelo: con la rodilla estirada. Sóleo: con la rodilla doblada (sentado).
+    calves: [
+      { code: 'gastroc', label: 'Gemelo', short: 'gemelo' },
+      { code: 'soleus', label: 'Sóleo', short: 'sóleo' }
     ]
   };
 
