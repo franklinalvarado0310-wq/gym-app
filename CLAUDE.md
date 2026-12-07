@@ -1,22 +1,28 @@
-# Gym App — registro de entrenos
+# Fibra a Fibra — registro de entrenos de gimnasio
 
-App web para el móvil para apuntar entrenos de gimnasio. El dueño (Franklin) no sabe programar.
+App web para el móvil para apuntar entrenos de gimnasio. Se llama **"Fibra a Fibra"** (nombre completo en la ficha de instalación: "Fibra a Fibra · Gym"; antes se llamaba "Mis Entrenos"). El dueño (Franklin) no sabe programar.
 
 - **App publicada:** https://franklinalvarado0310-wq.github.io/gym-app/
 - **Repositorio:** https://github.com/franklinalvarado0310-wq/gym-app (público, rama `main`, GitHub Pages desde `main` / raíz)
-- **Estado:** versión 1 publicada (diciembre 2026). Paso 12 (figura del cuerpo) a medias: con commits en local, **sin subir a GitHub**.
+- **Estado:** versión 1.1 parcial publicada (7 dic 2026): pasos 1–12 en GitHub Pages, `CACHE_VERSION` = `v2`.
 
 ## Dónde lo dejamos (7 dic 2026)
-- Versión 1 (pasos 1–11) publicada en GitHub Pages; Franklin ya la usa en el gimnasio.
-- Paso 12 hecho en local, con commit, **SIN `git push`** (Franklin no quiere que llegue al móvil sin probar):
-  - ✅ 12a figura del cuerpo (`js/body.js`) · ✅ 12b figura pequeña en cada ejercicio · ✅ 12c "Parte" del músculo (hombros, pecho, espalda; datos a la versión 3) · ✅ 12d la figura colorea solo la parte.
-  - ✅ 12d-2 dibujos de detalle (hombro de lado, pecho y espalda de cerca; un color por parte: 1.ª verde, 2.ª amarillo, 3.ª azul; elegida fuerte, demás apagadas) — probado por Franklin.
-  - ✅ 12e figura grande arriba del entreno (frente + espalda, todos los músculos del día en verde, respeta las partes) — probado por Franklin.
-  - **12e-2 nuevo nombre e icono** (antes de publicar): la app pasa a llamarse "Fibra a Fibra", icono nuevo de fibras verdes (#3ddc84 sobre #0d0f12) y el título de arriba con el icono pequeño al lado.
-  - **12f publicar** (pendiente, después del 12e-2): subir `CACHE_VERSION` en `sw.js` a `v2` y añadir `./js/body.js` a `APP_FILES`; borrar `prueba-figura.html` (página de prueba temporal); marcar paso 12 ✅; commit y `git push`.
-- Para probar en el ordenador: doble clic en `index.html` (no el servidor local: el service worker serviría la versión antigua hasta el 12f).
-- Aviso: una copia exportada con la versión nueva (datos v3) no se puede importar en la app antigua del móvil hasta publicar.
-- Después: paso 13, foto de la máquina (cámara del móvil, imagen reducida, guardada en IndexedDB desde `storage.js`). Proponer plan y esperar aprobación antes de programar.
+- Paso 12 completo y publicado: figura del cuerpo (12a–12e), nuevo nombre "Fibra a Fibra" e icono de fibras (12e-2), publicación (12f).
+- Falta que Franklin compruebe en el móvil que le llega la actualización (nombre, icono, figura). Si el icono o el nombre de la pantalla de inicio no cambian, quitar la app de la pantalla de inicio y volver a añadirla (los datos no se pierden: son de la web, no del icono).
+- Siguiente: paso 13, foto de la máquina (cámara del móvil, imagen reducida, guardada en IndexedDB desde `storage.js`). Proponer plan y esperar aprobación antes de programar.
+
+## Nombre e icono
+- Nombre interno que NO se cambia aunque la app se llame "Fibra a Fibra": la marca de las copias de seguridad (`APP_ID = 'mis-entrenos'` en `backup.js`), el prefijo de la caché en `sw.js` y la clave de los datos en `storage.js` (`STORAGE_KEY = 'gymapp:data'`). Cambiarlos rompería las copias antiguas o borraría datos.
+- Icono: fibras de músculo verdes `#3ddc84` sobre `#0d0f12`, curvas de (50,12) a (50,88) en un lienzo de 100 con puntos de control en x = c (`M50 12 C c 34 c 66 50 88`). Generado con System.Drawing (PowerShell):
+  - 512, 192, 180 (`apple-touch-icon`): 6 líneas, c = 18, 31, 43, 57, 69, 82, grosor **2.5** (con 4.5 parecía una hoja; Franklin lo quiso más fino).
+  - `icon-maskable-512.png`: el mismo dibujo reducido al 78 % para que Android no corte las puntas.
+  - 32 (`favicon-32`) y el icono del título (SVG en `index.html`): 4 líneas, c = 18, 40, 60, 82, grosor 8.
+
+## Para probar en el ordenador
+Doble clic en `index.html`. El servidor local (`servidor-local.ps1`) también vale, pero el service worker puede servir la versión guardada hasta que se suba `CACHE_VERSION`.
+
+## Más adelante
+Paso 13, foto de la máquina (cámara del móvil, imagen reducida, guardada en IndexedDB desde `storage.js`). Proponer plan y esperar aprobación antes de programar.
 
 ## Qué hace
 ### Versión 1
@@ -54,7 +60,7 @@ Peso siempre en **kilos**.
 9. ✅ Copia de seguridad (exportar / importar)
 10. ✅ Instalable y sin internet (manifest + service worker)
 11. ✅ Publicar en GitHub Pages — **fin de la versión 1**
-12. Figura del cuerpo (versión 1.1) — a medias: 12a–12d ✅, 12d-2 y 12e pendientes de probar, 12f publicar (ver "Dónde lo dejamos")
+12. ✅ Figura del cuerpo (versión 1.1) + nombre "Fibra a Fibra" e icono nuevo — publicado
 13. Foto de la máquina (versión 1.1)
 
 ## Requisitos técnicos
@@ -70,13 +76,12 @@ index.html      esqueleto de la pantalla
 styles.css      estilos (modo oscuro, móvil primero)
 manifest.json   ficha de instalación de la PWA
 sw.js           service worker (funcionamiento sin internet)
-icons/          iconos (generados con System.Drawing: mancuerna verde sobre #121417)
+icons/          iconos (fibras verdes sobre #0d0f12; ver "Nombre e icono")
 servidor-local.ps1  servidor de pruebas en http://localhost:8080 (no hay Python ni Node en este PC)
 js/utils.js     pequeñas ayudas compartidas (comparar nombres, etc.)
 js/storage.js   ÚNICO módulo que lee/escribe datos
 js/catalog.js   listas de músculos, partes y equipos (códigos fijos + nombre visible) y cambiarlos
 js/body.js      dibujos SVG: figura del cuerpo (frente/espalda) y dibujos de detalle de las partes
-prueba-figura.html  página de prueba TEMPORAL de los dibujos (se borra en el 12f; no va en sw.js)
 js/workouts.js  lógica de entrenos, ejercicios, series, sugerencias y "la última vez"
 js/ui.js        dibuja las pantallas
 js/backup.js    exportar / importar
