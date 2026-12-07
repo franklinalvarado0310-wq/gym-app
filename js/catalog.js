@@ -57,6 +57,13 @@
     triceps: [
       { code: 'long', label: 'Cabeza larga', short: 'cabeza larga' },
       { code: 'lat_med', label: 'Lateral y medial', short: 'lateral y medial' }
+    ],
+    // Flexores: cara de la palma (y el agarre). Extensores: cara del dorso.
+    // Braquiorradial: lado del pulgar, cerca del codo (curl con la palma abajo).
+    forearms: [
+      { code: 'flexors', label: 'Flexores', short: 'flexores' },
+      { code: 'extensors', label: 'Extensores', short: 'extensores' },
+      { code: 'brachioradialis', label: 'Braquiorradial', short: 'braquiorradial' }
     ]
   };
 

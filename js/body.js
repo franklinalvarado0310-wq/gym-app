@@ -27,9 +27,10 @@
     'chest-middle': [['chest', 'middle']],
     'chest-lower': [['chest', 'lower']],
     'biceps-elbow': [['biceps', 'brachialis']],   // junto al codo
-    'forearm': [['forearms', null]],
-    'forearm-flexors': [['forearms', null]],
-    'forearm-extensors': [['forearms', null]],
+    'forearm': [['forearms', 'flexors']],           // de frente, la pieza de dentro
+    'forearm-outer': [['forearms', 'brachioradialis']],  // de frente, lado del pulgar
+    'forearm-flexors': [['forearms', 'flexors']],
+    'forearm-extensors': [['forearms', 'extensors']],
     'abs-upper': [['abs', null]],
     'abs-lower': [['abs', null]],
     'obliques': [['abs', null]],
@@ -232,11 +233,13 @@
   const ONE_ARM = ['shoulders', 'biceps', 'triceps', 'forearms'];
   const DETAIL_MARGIN = 1.8;   // aire alrededor del músculo (unidades de la figura)
   const MIN_RATIO = 0.75;      // ancho mínimo respecto al alto, para ver algo de alrededor
+  const NARROW = { forearms: 0.5 };   // músculos largos y estrechos: zoom más alto
   // Trozos de alrededor que también entran en el zoom, para ver de qué parte
   // del cuerpo se trata (id sin "-left"/"-right").
   const DETAIL_CONTEXT = {
     biceps: ['shoulder-front', 'shoulder-side', 'elbow'],   // del hombro al codo
-    shoulders: ['neck', 'traps-front', 'nape', 'traps-upper']   // que se vea el cuello
+    shoulders: ['neck', 'traps-front', 'nape', 'traps-upper'],   // que se vea el cuello
+    forearms: ['elbow', 'hand', 'hand-back']   // del codo a la mano
   };
 
   // Trozos con alguna parte del músculo, en un lado.
@@ -269,7 +272,8 @@
     let x = b.x - DETAIL_MARGIN, y = b.y - DETAIL_MARGIN;
     let w = b.width + 2 * DETAIL_MARGIN;
     const h = b.height + 2 * DETAIL_MARGIN;
-    if (w < h * MIN_RATIO) { x -= (h * MIN_RATIO - w) / 2; w = h * MIN_RATIO; }
+    const ratio = NARROW[muscleCode] || MIN_RATIO;
+    if (w < h * ratio) { x -= (h * ratio - w) / 2; w = h * ratio; }
     const box = [x, y, w, h].map(n => n.toFixed(2)).join(' ');
     detailBoxes.set(key, box);
     return box;

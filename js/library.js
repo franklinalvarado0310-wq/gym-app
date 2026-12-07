@@ -114,17 +114,26 @@
       ['Fondos en banco', 'bodyweight', 'lat_med']
     ]),
     forearms: list([
-      ['Curl de muñeca con barra', 'barbell'],
-      ['Curl de muñeca con mancuernas', 'dumbbell'],
-      ['Curl de muñeca invertido con barra', 'barbell'],
-      ['Curl de muñeca invertido con mancuernas', 'dumbbell'],
-      ['Curl de muñeca por detrás de la espalda', 'barbell'],
-      ['Curl de muñeca en polea', 'cable'],
-      ['Curl invertido con barra', 'barbell'],
-      ['Curl invertido en polea', 'cable'],
-      ['Curl Zottman', 'dumbbell'],
+      // Flexores: muñeca con la palma arriba, y el agarre.
+      ['Curl de muñeca con barra', 'barbell', 'flexors'],
+      ['Curl de muñeca con mancuernas', 'dumbbell', 'flexors'],
+      ['Curl de muñeca por detrás de la espalda', 'barbell', 'flexors'],
+      ['Curl de muñeca en polea', 'cable', 'flexors'],
+      ['Colgarse de la barra', 'bodyweight', 'flexors'],
+      ['Curl de dedos con barra', 'barbell', 'flexors'],
+      // Extensores: muñeca con la palma abajo.
+      ['Curl de muñeca invertido con barra', 'barbell', 'extensors'],
+      ['Curl de muñeca invertido con mancuernas', 'dumbbell', 'extensors'],
+      ['Curl de muñeca invertido en polea', 'cable', 'extensors'],
+      // Braquiorradial: doblar el codo con la palma abajo.
+      ['Curl invertido con barra', 'barbell', 'brachioradialis'],
+      ['Curl invertido en polea', 'cable', 'brachioradialis'],
+      ['Curl Zottman', 'dumbbell', 'brachioradialis'],
+      ['Curl invertido con mancuernas', 'dumbbell', 'brachioradialis'],
+      ['Curl invertido con barra Z', 'barbell', 'brachioradialis'],
+      // Todo: girar la muñeca (músculos más profundos).
       ['Pronación y supinación con mancuerna', 'dumbbell'],
-      ['Colgarse de la barra', 'bodyweight']
+      ['Enrollador de muñeca', 'barbell']
     ]),
     abs: list([
       ['Crunch', 'bodyweight'],
