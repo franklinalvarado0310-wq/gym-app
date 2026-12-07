@@ -6,13 +6,14 @@ App web para el móvil para apuntar entrenos de gimnasio. El dueño (Franklin) n
 - **Repositorio:** https://github.com/franklinalvarado0310-wq/gym-app (público, rama `main`, GitHub Pages desde `main` / raíz)
 - **Estado:** versión 1 publicada (diciembre 2026). Paso 12 (figura del cuerpo) a medias: con commits en local, **sin subir a GitHub**.
 
-## Dónde lo dejamos (6 dic 2026)
+## Dónde lo dejamos (7 dic 2026)
 - Versión 1 (pasos 1–11) publicada en GitHub Pages; Franklin ya la usa en el gimnasio.
 - Paso 12 hecho en local, con commit, **SIN `git push`** (Franklin no quiere que llegue al móvil sin probar):
   - ✅ 12a figura del cuerpo (`js/body.js`) · ✅ 12b figura pequeña en cada ejercicio · ✅ 12c "Parte" del músculo (hombros, pecho, espalda; datos a la versión 3) · ✅ 12d la figura colorea solo la parte.
-  - **12d-2 dibujos de detalle** (hombro de lado, pecho y espalda de cerca; un color por parte: 1.ª verde, 2.ª amarillo, 3.ª azul; elegida fuerte, demás apagadas) → **falta que Franklin lo pruebe en la app** (debajo del desplegable "Parte").
-  - **12e figura grande arriba del entreno** (frente + espalda, todos los músculos del día en verde, respeta las partes) → **ya programado y con commit, pendiente de probar**. Va después del 12d-2.
-  - **12f publicar** (pendiente): subir `CACHE_VERSION` en `sw.js` a `v2` y añadir `./js/body.js` a `APP_FILES`; borrar `prueba-figura.html` (página de prueba temporal); marcar paso 12 ✅; commit y `git push`.
+  - ✅ 12d-2 dibujos de detalle (hombro de lado, pecho y espalda de cerca; un color por parte: 1.ª verde, 2.ª amarillo, 3.ª azul; elegida fuerte, demás apagadas) — probado por Franklin.
+  - ✅ 12e figura grande arriba del entreno (frente + espalda, todos los músculos del día en verde, respeta las partes) — probado por Franklin.
+  - **12e-2 nuevo nombre e icono** (antes de publicar): la app pasa a llamarse "Fibra a Fibra", icono nuevo de fibras verdes (#3ddc84 sobre #0d0f12) y el título de arriba con el icono pequeño al lado.
+  - **12f publicar** (pendiente, después del 12e-2): subir `CACHE_VERSION` en `sw.js` a `v2` y añadir `./js/body.js` a `APP_FILES`; borrar `prueba-figura.html` (página de prueba temporal); marcar paso 12 ✅; commit y `git push`.
 - Para probar en el ordenador: doble clic en `index.html` (no el servidor local: el service worker serviría la versión antigua hasta el 12f).
 - Aviso: una copia exportada con la versión nueva (datos v3) no se puede importar en la app antigua del móvil hasta publicar.
 - Después: paso 13, foto de la máquina (cámara del móvil, imagen reducida, guardada en IndexedDB desde `storage.js`). Proponer plan y esperar aprobación antes de programar.
