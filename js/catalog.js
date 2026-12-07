@@ -1,6 +1,6 @@
 /*
- * catalog.js — el catálogo de ejercicios: listas de músculos y equipos,
- * y cambiar el músculo / equipo de un ejercicio.
+ * catalog.js — el catálogo de ejercicios: listas de músculos, equipos y
+ * divisiones de entrenamiento, y cambiar el músculo / equipo de un ejercicio.
  *
  * Cada músculo y equipo tiene un "código" fijo (p. ej. "chest") que es lo
  * que se guarda, y un nombre para mostrar ("Pecho"). Así se puede cambiar
@@ -57,6 +57,24 @@
     { code: 'bodyweight', label: 'Peso corporal' }
   ];
 
+  // Divisiones de entrenamiento y los músculos que traen ya marcados.
+  // "custom" (Personalizado) no trae ninguno: los elige el usuario.
+  const SPLITS = [
+    { code: 'upper', label: 'Tren superior',
+      muscles: ['chest', 'back', 'traps', 'shoulders', 'biceps', 'triceps', 'forearms'] },
+    { code: 'lower', label: 'Tren inferior',
+      muscles: ['glutes', 'quads', 'hamstrings', 'calves', 'adductors', 'abductors', 'lower_back', 'abs'] },
+    { code: 'legs', label: 'Piernas',
+      muscles: ['quads', 'hamstrings', 'glutes', 'calves'] },
+    { code: 'push', label: 'Empuje',
+      muscles: ['chest', 'shoulders', 'triceps'] },
+    { code: 'pull', label: 'Jalón',
+      muscles: ['back', 'traps', 'biceps', 'forearms'] },
+    { code: 'full', label: 'Cuerpo completo',
+      muscles: ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'quads', 'hamstrings', 'glutes', 'abs'] },
+    { code: 'custom', label: 'Personalizado', muscles: [] }
+  ];
+
   function labelOf(list, code) {
     const item = list.find(x => x.code === code);
     return item ? item.label : '';
@@ -64,6 +82,19 @@
 
   function muscleLabel(code) { return labelOf(MUSCLES, code); }
   function equipmentLabel(code) { return labelOf(EQUIPMENT, code); }
+  function splitLabel(code) { return labelOf(SPLITS, code); }
+
+  // Músculos que trae marcados una división ([] si no existe o es Personalizado).
+  function splitMuscles(code) {
+    const split = SPLITS.find(x => x.code === code);
+    return split ? split.muscles.slice() : [];
+  }
+
+  // Ordena códigos de músculos como en la lista MUSCLES (Pecho, Espalda...).
+  function sortMuscles(codes) {
+    const order = MUSCLES.map(m => m.code);
+    return codes.filter(c => order.includes(c)).sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  }
 
   // Partes de un músculo ([] si no tiene).
   function partsOf(muscleCode) { return MUSCLE_PARTS[muscleCode] || []; }
@@ -116,6 +147,10 @@
     MUSCLES,
     EQUIPMENT,
     MUSCLE_PARTS,
+    SPLITS,
+    splitLabel,
+    splitMuscles,
+    sortMuscles,
     partsOf,
     muscleText,
     muscleLabel,

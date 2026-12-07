@@ -32,8 +32,12 @@
     return text;
   }
 
+  // Sin nombre, el entreno se llama como su división ("Empuje");
+  // si es Personalizado, "Entreno".
   function workoutTitle(workout) {
-    return workout.name || 'Entreno';
+    if (workout.name) return workout.name;
+    if (workout.split && workout.split !== 'custom') return catalogInfo.splitLabel(workout.split);
+    return 'Entreno';
   }
 
   function exerciseCountText(workout) {
@@ -41,16 +45,36 @@
     return n === 1 ? '1 ejercicio' : n + ' ejercicios';
   }
 
+  // Línea de debajo del título en la lista: "Lunes 1 dic · Empuje · 3 ejercicios".
+  // La división no se repite si ya es el título.
+  function listSubtitle(workout) {
+    const split = catalogInfo.splitLabel(workout.split);
+    const parts = [formatDate(workout.date)];
+    if (split && split !== workoutTitle(workout)) parts.push(split);
+    parts.push(exerciseCountText(workout));
+    return parts.join(' · ');
+  }
+
+  // Comprueba la división y limpia la lista de músculos.
+  function cleanSplit(split, muscles) {
+    const code = split || 'custom';
+    if (!catalogInfo.splitLabel(code)) throw new Error('División no válida.');
+    return { split: code, muscles: catalogInfo.sortMuscles(muscles || []) };
+  }
+
   async function listWorkouts() {
     return storage.getAllWorkouts();
   }
 
-  async function createWorkout({ date, name, notes }) {
+  // split: código de la división; muscles: músculos elegidos (códigos).
+  // Sin división, el entreno es "Personalizado".
+  async function createWorkout({ date, name, notes, split, muscles }) {
     if (!date) throw new Error('Pon una fecha para el entreno.');
     return storage.saveWorkout({
       date,
       name: (name || '').trim(),
       notes: (notes || '').trim(),
+      ...cleanSplit(split, muscles),
       exercises: []
     });
   }
@@ -82,15 +106,17 @@
     return job;
   }
 
-  // Crea un entreno NUEVO con fecha de hoy, el mismo nombre y los mismos
-  // ejercicios y series. Las notas no se copian (son de aquel día).
-  // El original no se toca. Devuelve el entreno nuevo.
+  // Crea un entreno NUEVO con fecha de hoy, el mismo nombre, la misma
+  // división y músculos, y los mismos ejercicios y series. Las notas no se
+  // copian (son de aquel día). El original no se toca. Devuelve el entreno nuevo.
   async function repeatWorkout(id) {
     const original = await getWorkout(id);
     return storage.saveWorkout({
       date: todayISO(),
       name: original.name,
       notes: '',
+      split: original.split,
+      muscles: original.muscles,
       exercises: original.exercises.map(ex => ({
         exerciseId: ex.exerciseId,
         name: ex.name,
@@ -261,6 +287,7 @@
     formatDate,
     workoutTitle,
     exerciseCountText,
+    listSubtitle,
     displayNumber,
     listWorkouts,
     getWorkout,

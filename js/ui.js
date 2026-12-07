@@ -50,7 +50,7 @@
             el('li', {},
               el('a', { class: 'card card-link', href: '#/entreno/' + encodeURIComponent(w.id) },
                 el('div', { class: 'card-title', text: W.workoutTitle(w) }),
-                el('div', { class: 'card-sub', text: W.formatDate(w.date) + ' · ' + W.exerciseCountText(w) })
+                el('div', { class: 'card-sub', text: W.listSubtitle(w) })
               )
             )
           )

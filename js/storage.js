@@ -6,9 +6,9 @@
  * Por eso todas las funciones son "async": el resto de la app ya espera
  * respuestas que pueden tardar.
  *
- * Forma de los datos guardados (versión 3):
+ * Forma de los datos guardados (versión 4):
  * {
- *   schemaVersion: 3,
+ *   schemaVersion: 4,
  *   exercises: [                       // catálogo: cada ejercicio una sola vez
  *     {
  *       id: "x_...",
@@ -26,6 +26,8 @@
  *       date: "2026-12-04",            // fecha del entreno (AAAA-MM-DD)
  *       name: "Pierna",                // opcional ("" si no hay)
  *       notes: "",                     // opcional
+ *       split: "push",                 // división (código de catalog.js); "custom" = Personalizado
+ *       muscles: ["chest", "triceps"], // músculos elegidos para el entreno (códigos)
  *       exercises: [
  *         { id: "e_...",
  *           exerciseId: "x_...",       // a qué ejercicio del catálogo corresponde
@@ -44,6 +46,7 @@
  *       apunta a él con "exerciseId"
  *   3 → cada ejercicio del catálogo tiene "musclePart" (parte del músculo;
  *       null = el músculo entero, "Todo")
+ *   4 → cada entreno tiene "split" (división) y "muscles" (músculos elegidos)
  */
 (function () {
   'use strict';
@@ -51,7 +54,8 @@
   const { nameKey } = window.GymApp.utils;
 
   const STORAGE_KEY = 'gymapp:data';
-  const SCHEMA_VERSION = 3;
+  const SCHEMA_VERSION = 4;
+  const CUSTOM_SPLIT = 'custom';
 
   function emptyData() {
     return { schemaVersion: SCHEMA_VERSION, exercises: [], workouts: [] };
@@ -105,6 +109,25 @@
     return data;
   }
 
+  // Versión 3 → 4: los entrenos antiguos pasan a "Personalizado", con los
+  // músculos de sus ejercicios ya elegidos. Así se ven igual que antes.
+  function migrateV3toV4(data) {
+    const muscleOf = new Map(data.exercises.map(entry => [entry.id, entry.muscle]));
+    data.workouts.forEach(w => {
+      if (!w.split) w.split = CUSTOM_SPLIT;
+      if (!Array.isArray(w.muscles)) {
+        w.muscles = uniqueCodes((w.exercises || []).map(ex => muscleOf.get(ex.exerciseId)));
+      }
+    });
+    data.schemaVersion = 4;
+    return data;
+  }
+
+  // Lista de códigos sin vacíos ni repetidos, en el mismo orden.
+  function uniqueCodes(list) {
+    return [...new Set(list.filter(code => typeof code === 'string' && code))];
+  }
+
   // Lleva cualquier versión anterior a la actual, paso a paso.
   function migrate(data) {
     if (!data || typeof data !== 'object' || !Array.isArray(data.workouts)) {
@@ -119,6 +142,7 @@
       throw new Error('Los datos no tienen el formato esperado.');
     }
     if (version < 3) migrateV2toV3(data);
+    if (version < 4) migrateV3toV4(data);
     return data;
   }
 
@@ -169,6 +193,8 @@
 
     w.name = w.name || '';
     w.notes = w.notes || '';
+    w.split = w.split || CUSTOM_SPLIT;
+    w.muscles = uniqueCodes(Array.isArray(w.muscles) ? w.muscles : []);
     w.exercises = (w.exercises || []).map(ex => ({
       id: ex.id || newId('e'),
       exerciseId: ex.exerciseId || null,
