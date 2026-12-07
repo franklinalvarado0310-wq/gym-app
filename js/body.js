@@ -11,7 +11,6 @@
   'use strict';
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
-  const WIDTH = 100;   // ancho de los dibujos de detalle (unidades internas)
 
   // ---------- Qué es cada trozo de la figura ----------
   // Clave: id del trozo sin "-left"/"-right". Valor: lista de músculos
@@ -21,6 +20,7 @@
   // Los trozos que no están en ninguno (cabeza, manos, rodillas...) van en gris.
   const ZONES = {
     'shoulder-front': [['shoulders', 'front']],
+    'traps-front': [['traps', null]],             // trapecio visto de frente
     'shoulder-side': [['shoulders', 'side']],
     'deltoid-rear': [['shoulders', 'rear']],    // muy fino; el resto, en CUTS
     'chest-upper': [['chest', 'upper']],     // pectorales redibujados en body-paths.js
@@ -139,11 +139,13 @@
       (!a.part || a.part === t.part || !drawn.has(a.muscle + '/' + a.part))));
   }
 
-  // Un lado ('front' o 'back') con los músculos de "active" en verde.
+  // Un lado ('front' o 'back') de la figura. classFor(targets) da la clase
+  // de cada trozo de músculo (los que no son músculo van en gris).
+  // viewBox (opcional) enseña solo un recuadro: sirve para hacer zoom.
   // Cada svg necesita nombres únicos para sus recortes (clipPath).
   let clipCount = 0;
-  function sideSvg(side, active) {
-    const svg = svgEl('svg', { viewBox: VIEWBOX[side], class: 'body-svg', 'aria-hidden': 'true' });
+  function sideSvg(side, classFor, viewBox, svgClass = 'body-svg') {
+    const svg = svgEl('svg', { viewBox: viewBox || VIEWBOX[side], class: svgClass, 'aria-hidden': 'true' });
     const defs = svgEl('defs', {});
     svg.append(defs);
     const addClip = child => {
@@ -153,8 +155,7 @@
       defs.append(clip);
       return 'url(#' + clipId + ')';
     };
-    const paths = window.GymApp.bodyPaths[side === 'front' ? 'FRONT' : 'BACK'];
-    paths.forEach(([id, d]) => {
+    pathsOf(side).forEach(([id, d]) => {
       piecesOf(id, side).forEach(piece => {
         if (piece.seam) {
           // Línea fina del color del fondo donde se ha cortado el trozo.
@@ -169,7 +170,7 @@
         if (!targets.length) {
           node.setAttribute('class', 'body-base');
         } else {
-          node.setAttribute('class', isOn(targets, active) ? 'body-zone is-on' : 'body-zone');
+          node.setAttribute('class', classFor(targets));
           node.setAttribute('data-muscle', targets.map(t => t.muscle).join(' '));
           const parts = targets.map(t => t.part).filter(Boolean);
           if (parts.length) node.setAttribute('data-part', parts.join(' '));
@@ -180,32 +181,13 @@
     return svg;
   }
 
-  // ---------- Ayudas de los dibujos de detalle (se sustituyen en el paso 17c) ----------
-  // Convierte una forma de la lista en un elemento SVG.
-  function shapeEl([type, ...v]) {
-    if (type === 'rect') return svgEl('rect', { x: v[0], y: v[1], width: v[2], height: v[3], rx: v[4] });
-    if (type === 'circle') return svgEl('circle', { cx: v[0], cy: v[1], r: v[2] });
-    if (type === 'ellipse') return svgEl('ellipse', { cx: v[0], cy: v[1], rx: v[2], ry: v[3] });
-    if (type === 'path') return svgEl('path', { d: v[0] });
-    if (type === 'half') {
-      // De arriba abajo por el lado pedido, y se cierra en línea recta.
-      const [cx, cy, rx, ry, dir] = v;
-      const sweep = dir < 0 ? 0 : 1;
-      return svgEl('path', { d: `M ${cx} ${cy - ry} A ${rx} ${ry} 0 0 ${sweep} ${cx} ${cy + ry} Z` });
-    }
-    return svgEl('polygon', { points: v[0].join(' ') });
+  function pathsOf(side) {
+    return window.GymApp.bodyPaths[side === 'front' ? 'FRONT' : 'BACK'];
   }
 
-  // La misma forma, reflejada al otro lado del cuerpo.
-  function mirror([type, ...v]) {
-    if (type === 'half') return [type, WIDTH - v[0], v[1], v[2], v[3], -v[4]];
-    if (type === 'rect') return [type, WIDTH - v[0] - v[2], ...v.slice(1)];
-    if (type === 'circle' || type === 'ellipse') return [type, WIDTH - v[0], ...v.slice(1)];
-    return [type, v[0].map((n, i) => (i % 2 === 0 ? WIDTH - n : n))];
-  }
-
-  function both(item) {
-    return item.center ? [item.shape] : [item.shape, mirror(item.shape)];
+  // Figura en verde: los músculos de "active".
+  function greenSvg(side, active) {
+    return sideSvg(side, targets => (isOn(targets, active) ? 'body-zone is-on' : 'body-zone'));
   }
 
   // Figura completa, lista para poner en pantalla.
@@ -228,170 +210,101 @@
 
     const sides = side === 'both' ? ['front', 'back'] : [side];
     sides.forEach(s => {
-      if (side !== 'both') return box.append(sideSvg(s, active));
+      if (side !== 'both') return box.append(greenSvg(s, active));
       const part = document.createElement('div');
       part.className = 'body-side';
       const caption = document.createElement('span');
       caption.className = 'body-caption';
       caption.textContent = s === 'front' ? 'Frente' : 'Espalda';
-      part.append(sideSvg(s, active), caption);
+      part.append(greenSvg(s, active), caption);
       box.append(part);
     });
     return box;
   }
 
   // ---------- Dibujos de detalle de las partes de un músculo ----------
-  // Un dibujo de cerca para ver qué es cada parte (p. ej. las tres cabezas
-  // del hombro). Mismo estilo que la figura.
-  // symmetric: true = como en la figura, solo se dibuja la mitad izquierda
-  //   (ancho 100) y la derecha sale en espejo (center: true no se duplica).
-  // outline: true = silueta con borde oscuro, para separarla de lo de detrás.
-  // ref: true = músculo de referencia en gris (no se elige; ayuda a situarse).
-  const PART_DIAGRAMS = {
-    // Hombro visto de lado, mirando a la derecha (el pecho está a la derecha).
-    // El deltoides es una "hombrera" dividida en tres gajos que se juntan
-    // abajo, en el brazo.
-    shoulders: {
-      viewBox: '0 0 120 150',
-      base: [
-        { shape: ['circle', 60, 16, 12] },                         // cabeza
-        { shape: ['rect', 54, 25, 12, 14, 3] },                    // cuello
-        { shape: ['rect', 34, 34, 52, 120, 16] },                  // tronco de lado
-        { shape: ['ellipse', 85, 62, 6, 13] },                     // pecho (marca el frente)
-        { shape: ['rect', 51, 50, 18, 62, 9], outline: true },     // brazo
-        { shape: ['rect', 52.5, 106, 15, 44, 7.5], outline: true } // antebrazo
-      ],
-      zones: [
-        { part: 'rear', shape: ['path', 'M 60 82 Q 46 74 43 58 A 18 18 0 0 1 50 37 Z'] },
-        { part: 'side', shape: ['path', 'M 60 82 L 50 37 A 18 18 0 0 1 70 37 Z'] },
-        { part: 'front', shape: ['path', 'M 60 82 L 70 37 A 18 18 0 0 1 77 58 Q 74 74 60 82 Z'] }
-      ]
-    },
-
-    // Pecho de frente, de cerca. Cada pectoral es un abanico de tres franjas
-    // que salen de la axila hacia el esternón.
-    chest: {
-      viewBox: '0 -4 100 104',
-      symmetric: true,
-      base: [
-        { shape: ['circle', 50, 6, 9], center: true },             // cabeza
-        { shape: ['rect', 44, 10, 12, 14, 3], center: true },      // cuello
-        { shape: ['rect', 20, 20, 60, 90, 14], center: true },     // tronco
-        { shape: ['circle', 16, 30, 9] },                          // hombro
-        { shape: ['rect', 6, 30, 13, 70, 6.5], outline: true }     // brazo
-      ],
-      zones: [
-        { part: 'upper', shape: ['poly', [25, 30, 28, 26.5, 48.5, 26, 48.5, 36, 25, 37]] },
-        { part: 'middle', shape: ['poly', [25, 37, 48.5, 36, 48.5, 46, 25, 47]] },
-        { part: 'lower', shape: ['poly', [25, 47, 48.5, 46, 48.5, 56, 40, 60, 30, 57, 25, 52]] },
-        { ref: true, shape: ['rect', 38, 66, 24, 34, 4], center: true }   // abdominales
-      ]
-    },
-
-    // Espalda, de cerca. Dorsales a los lados (las "alas") y espalda media
-    // en el centro, bajo el trapecio.
-    back: {
-      viewBox: '0 -4 100 104',
-      symmetric: true,
-      base: [
-        { shape: ['circle', 50, 6, 9], center: true },             // cabeza
-        { shape: ['rect', 44, 10, 12, 14, 3], center: true },      // cuello
-        { shape: ['rect', 20, 20, 60, 90, 14], center: true },     // tronco
-        { shape: ['circle', 16, 30, 9] },                          // hombro
-        { shape: ['rect', 6, 30, 13, 70, 6.5], outline: true }     // brazo
-      ],
-      zones: [
-        { ref: true, shape: ['poly', [50, 14, 70, 26, 50, 44, 30, 26]], center: true }, // trapecio
-        { part: 'lats', shape: ['poly', [22, 34, 30, 30, 37, 50, 41, 80, 30, 74, 22, 52]] },
-        { part: 'mid', center: true,
-          shape: ['poly', [33, 31, 50, 46, 67, 31, 60, 50, 55, 72, 45, 72, 40, 50]] },
-        { ref: true, shape: ['rect', 43, 78, 14, 14, 3], center: true }   // lumbares
-      ]
-    },
-
-    // Brazo derecho de frente, de cerca (el pecho queda a la derecha).
-    // Las dos cabezas del bíceps salen separadas del hombro (la larga por
-    // fuera, la corta por dentro) y se juntan en un tendón en el codo.
-    // El braquial está debajo y asoma a los lados, cerca del codo.
-    biceps: {
-      viewBox: '0 0 120 170',
-      base: [
-        { shape: ['rect', 98, 0, 24, 30, 4] },                      // cuello (la cabeza, arriba a la derecha)
-        { shape: ['rect', 62, 22, 70, 160, 20] },                   // tronco
-        { shape: ['rect', 28, 30, 38, 92, 18], outline: true },     // brazo
-        { shape: ['rect', 31, 114, 32, 56, 14], outline: true }     // antebrazo
-      ],
-      zones: [
-        { ref: true, shape: ['path', 'M 66 42 Q 90 34 122 38 L 122 72 Q 92 80 68 64 Z'] },    // pectoral
-        { ref: true, shape: ['path', 'M 25 50 Q 24 24 48 21 Q 68 19 76 31 L 64 45 Q 47 39 34 58 Z'] }, // deltoides
-        { part: 'brachialis', shape: ['path', 'M 31 84 Q 30 100 36 112 L 45 120 L 39 104 Q 33 94 33 82 Z'] },
-        { part: 'brachialis', shape: ['path', 'M 63 88 Q 64 104 58 114 L 50 120 L 56 104 Q 61 96 61 86 Z'] },
-        { part: 'long', shape: ['path', 'M 44 38 C 35 52 33 78 38 100 Q 42 109 47 115 L 47 52 Q 46 44 44 38 Z'] },
-        { part: 'short', shape: ['path', 'M 58 40 C 64 56 63 82 58 101 Q 53 110 47 115 L 47 52 Q 52 44 58 40 Z'] },
-        { ref: true, shape: ['poly', [44.5, 113, 49.5, 113, 50.5, 125, 43.5, 125]] }          // tendón
-      ]
-    },
-
-    // Brazo izquierdo de espaldas, de cerca (el cuerpo queda a la derecha).
-    // Herradura del tríceps: cabeza lateral por fuera, cabeza larga por
-    // dentro (sale del omóplato) y cabeza medial abajo, a los dos lados,
-    // encima del codo. Lateral y medial son la misma parte (mismo color).
-    triceps: {
-      viewBox: '0 0 120 170',
-      base: [
-        { shape: ['rect', 98, 0, 24, 30, 4] },                      // cuello (la cabeza, arriba a la derecha)
-        { shape: ['rect', 62, 22, 70, 160, 20] },                   // tronco
-        { shape: ['rect', 28, 30, 38, 92, 18], outline: true },     // brazo
-        { shape: ['rect', 31, 114, 32, 56, 14], outline: true }     // antebrazo
-      ],
-      zones: [
-        { ref: true, shape: ['path', 'M 72 40 L 108 36 L 100 84 Z'] },                         // omóplato
-        { ref: true, shape: ['path', 'M 25 50 Q 24 24 48 21 Q 68 19 76 31 L 64 45 Q 47 39 34 58 Z'] }, // deltoides
-        { part: 'lat_med', shape: ['path', 'M 42 40 C 33 52 31 72 35 92 L 45 104 L 47 56 Q 46 47 42 40 Z'] },  // lateral
-        { part: 'long', shape: ['path', 'M 57 38 C 65 54 65 78 60 96 L 50 106 L 48 55 Q 51 45 57 38 Z'] },
-        { part: 'lat_med', shape: ['path', 'M 35 92 Q 36 106 44 116 L 45 104 Z'] },             // medial, por fuera
-        { part: 'lat_med', shape: ['path', 'M 60 96 Q 59 108 51 116 L 50 106 Z'] },             // medial, por dentro
-        { ref: true, shape: ['poly', [45, 104, 50, 106, 51, 117, 44, 117]] }                    // tendón
-      ]
-    }
+  // Zoom de la misma figura sobre el músculo, con cada parte en su color
+  // según su orden en catalog.js: 1.ª verde, 2.ª amarillo, 3.ª azul (ver
+  // styles.css). La parte elegida va en color fuerte y las demás en su
+  // color apagado (sin parte = "Todo": todas fuertes).
+  // Se enseña cada lado donde se ve alguna parte (el hombro: frente y
+  // espalda). En los brazos, solo el brazo izquierdo de la figura.
+  const ONE_ARM = ['shoulders', 'biceps', 'triceps', 'forearms'];
+  const DETAIL_MARGIN = 1.8;   // aire alrededor del músculo (unidades de la figura)
+  const MIN_RATIO = 0.75;      // ancho mínimo respecto al alto, para ver algo de alrededor
+  // Trozos de alrededor que también entran en el zoom, para ver de qué parte
+  // del cuerpo se trata (id sin "-left"/"-right").
+  const DETAIL_CONTEXT = {
+    biceps: ['shoulder-front', 'shoulder-side', 'elbow'],   // del hombro al codo
+    shoulders: ['neck', 'traps-front', 'nape', 'traps-upper']   // que se vea el cuello
   };
 
-  // Dibujo de detalle de un músculo. Cada parte tiene su color, según su
-  // orden en catalog.js: 1.ª verde, 2.ª amarillo, 3.ª azul (ver styles.css).
-  // La parte elegida va en color fuerte y las demás en su color apagado
-  // (sin parte = "Todo": todas fuertes). Devuelve null si no hay dibujo.
+  // Trozos con alguna parte del músculo, en un lado.
+  function partPieces(muscleCode, side) {
+    const list = [];
+    pathsOf(side).forEach(([id, d]) => {
+      if (ONE_ARM.includes(muscleCode) && id.endsWith('-right')) return;
+      piecesOf(id, side).forEach(piece => {
+        if ((piece.targets || []).some(t => t.muscle === muscleCode && t.part)) list.push(d);
+      });
+    });
+    return list;
+  }
+
+  // Recuadro del zoom (se mide una vez dibujando los trozos sin verlos).
+  const detailBoxes = new Map();
+  function detailBox(muscleCode, side) {
+    const key = muscleCode + '/' + side;
+    if (detailBoxes.has(key)) return detailBoxes.get(key);
+    const svg = svgEl('svg', { viewBox: VIEWBOX[side], style: 'position:absolute;visibility:hidden;width:10px;height:10px' });
+    const context = DETAIL_CONTEXT[muscleCode] || [];
+    pathsOf(side).forEach(([id, d]) => {
+      if (ONE_ARM.includes(muscleCode) && id.endsWith('-right')) return;
+      if (context.includes(id.replace(/-(left|right)$/, ''))) svg.append(svgEl('path', { d }));
+    });
+    partPieces(muscleCode, side).forEach(d => svg.append(svgEl('path', { d })));
+    document.body.append(svg);
+    const b = svg.getBBox();
+    svg.remove();
+    let x = b.x - DETAIL_MARGIN, y = b.y - DETAIL_MARGIN;
+    let w = b.width + 2 * DETAIL_MARGIN;
+    const h = b.height + 2 * DETAIL_MARGIN;
+    if (w < h * MIN_RATIO) { x -= (h * MIN_RATIO - w) / 2; w = h * MIN_RATIO; }
+    const box = [x, y, w, h].map(n => n.toFixed(2)).join(' ');
+    detailBoxes.set(key, box);
+    return box;
+  }
+
+  // Devuelve null si el músculo no tiene partes.
   function partDiagram(muscleCode, partCode) {
-    const diagram = PART_DIAGRAMS[muscleCode];
-    if (!diagram) return null;
-    const order = window.GymApp.catalog.partsOf(muscleCode).map(p => p.code);
+    const C = window.GymApp.catalog;
+    const order = C.partsOf(muscleCode).map(p => p.code);
+    if (!order.length) return null;
+    const sides = ['front', 'back'].filter(side => partPieces(muscleCode, side).length);
+    if (!sides.length) return null;
 
-    const svg = svgEl('svg', { viewBox: diagram.viewBox, class: 'part-svg', 'aria-hidden': 'true' });
-    // Las formas de un elemento (con su espejo, si el dibujo es simétrico).
-    const shapesOf = item => (diagram.symmetric ? both(item) : [item.shape]);
-
-    diagram.base.forEach(item => shapesOf(item).forEach(shape => {
-      const node = shapeEl(shape);
-      node.setAttribute('class', item.outline ? 'body-base body-outline' : 'body-base');
-      svg.append(node);
-    }));
-    diagram.zones.forEach(zone => shapesOf(zone).forEach(shape => {
-      const node = shapeEl(shape);
-      if (zone.ref) {
-        node.setAttribute('class', 'body-zone');
-      } else {
-        const on = !partCode || partCode === zone.part;
-        const color = 'part-color-' + (order.indexOf(zone.part) + 1);
-        node.setAttribute('class', 'part-zone ' + color + (on ? ' is-on' : ''));
-        node.setAttribute('data-part', zone.part);
-      }
-      svg.append(node);
-    }));
+    const classFor = targets => {
+      const t = targets.find(x => x.muscle === muscleCode && order.includes(x.part));
+      if (!t) return 'body-zone';
+      const on = !partCode || partCode === t.part;
+      return 'part-zone part-color-' + (order.indexOf(t.part) + 1) + (on ? ' is-on' : '');
+    };
 
     const box = document.createElement('div');
     box.className = 'part-diagram';
     box.setAttribute('role', 'img');
-    box.setAttribute('aria-label', 'Detalle: ' + window.GymApp.catalog.muscleText({ muscle: muscleCode, musclePart: partCode }));
-    box.append(svg);
+    box.setAttribute('aria-label', 'Detalle: ' + C.muscleText({ muscle: muscleCode, musclePart: partCode }));
+    sides.forEach(side => {
+      const svg = sideSvg(side, classFor, detailBox(muscleCode, side), 'part-svg');
+      if (sides.length === 1) return box.append(svg);
+      const wrap = document.createElement('div');
+      wrap.className = 'body-side';
+      const caption = document.createElement('span');
+      caption.className = 'body-caption';
+      caption.textContent = side === 'front' ? 'Frente' : 'Espalda';
+      wrap.append(svg, caption);
+      box.append(wrap);
+    });
     return box;
   }
 

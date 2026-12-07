@@ -419,20 +419,21 @@ main {
 .body-zone.is-on { fill: var(--accent); }
 .body-side { display: grid; justify-items: center; gap: 4px; }
 .body-caption { color: var(--text-dim); font-size: 0.75rem; line-height: 1; }
-.body-svg .body-base { stroke: var(--bg); stroke-width: 0.12; }
-.body-svg .body-zone { stroke-width: 0.12; }
+.body-svg .body-base, .part-svg .body-base { stroke: var(--bg); stroke-width: 0.12; }
+.body-svg .body-zone, .part-svg .body-zone { stroke-width: 0.12; }
 .body-seam { stroke: var(--bg); stroke-width: 0.16; }   /* corte hecho a mano en un trozo */
 .body-figure-both .body-svg { height: 190px; }   /* resumen del entreno */
 .body-figure-front .body-svg,
 .body-figure-back .body-svg { height: 140px; }   /* figura de cada ejercicio */
-/* Dibujo de detalle de una parte (p. ej. el hombro de lado) */
-.body-outline { stroke: var(--bg); stroke-width: 1.2; }
-.part-diagram { display: flex; justify-content: center; }
-.part-svg { display: block; height: 140px; width: auto; }
+/* Dibujo de detalle de las partes: zoom de la figura sobre el músculo */
+.part-diagram { display: flex; justify-content: center; gap: 12px; }
+/* Ocupa el ancho disponible (sin pasar de 300px de alto) */
+.part-svg { display: block; width: 100%; height: auto; max-height: 300px; }
+.part-diagram .body-side { flex: 1 1 0; min-width: 0; }   /* frente y espalda juntos (hombro) */
 /* Colores de las partes: fuerte = elegida, apagado = las demás.
    Los apagados son el mismo tono mezclado con el gris (opacos, para que
    no se vea lo de debajo). */
-.part-zone { stroke: var(--bg); stroke-width: 0.8; }
+.part-zone { stroke: var(--bg); stroke-width: 0.12; }
 .part-color-1 { fill: #30634d; }                   /* verde: anterior / superior / dorsales */
 .part-color-2 { fill: #675c3a; }                   /* amarillo: lateral / medio / espalda media */
 .part-color-3 { fill: #355272; }                   /* azul: posterior / inferior */
