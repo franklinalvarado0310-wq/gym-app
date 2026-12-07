@@ -67,6 +67,45 @@
     return storage.getAllWorkouts();
   }
 
+  // Portada: tocar una división abre el entreno de hoy de esa división.
+  // Si ya hay uno de hoy vacío de esa división, se usa ese; si no, se crea.
+  async function startToday(split) {
+    const today = todayISO();
+    const list = await storage.getAllWorkouts();
+    const empty = list.find(w => w.date === today && w.split === split && w.exercises.length === 0);
+    if (empty) return empty;
+    return createWorkout({ date: today, split, muscles: catalogInfo.splitMuscles(split) });
+  }
+
+  // Días que van de una fecha (AAAA-MM-DD) a hoy.
+  function daysAgo(iso) {
+    const toDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+    return Math.round((toDate(todayISO()) - toDate(iso)) / 86400000);
+  }
+
+  // "Hoy", "Ayer", "Hace 3 días", "Hace 2 semanas", "Hace 3 meses".
+  function agoText(iso) {
+    const days = daysAgo(iso);
+    if (days < 0) return '';
+    if (days === 0) return 'Hoy';
+    if (days === 1) return 'Ayer';
+    if (days < 14) return 'Hace ' + days + ' días';
+    if (days < 60) return 'Hace ' + Math.floor(days / 7) + ' semanas';
+    return 'Hace ' + Math.floor(days / 30) + ' meses';
+  }
+
+  // Cuándo se entrenó por última vez cada división (solo entrenos con
+  // ejercicios y con fecha de hoy o anterior). { push: "Hace 3 días", ... }
+  function lastTrainedBySplit(list) {
+    const result = {};
+    list.forEach(w => {
+      if (!w.exercises.length || daysAgo(w.date) < 0) return;
+      if (!result[w.split] || w.date > result[w.split]) result[w.split] = w.date;
+    });
+    Object.keys(result).forEach(code => { result[code] = agoText(result[code]); });
+    return result;
+  }
+
   // split: código de la división; muscles: músculos elegidos (códigos).
   // Sin división, el entreno es "Personalizado".
   async function createWorkout({ date, name, notes, split, muscles }) {
@@ -404,6 +443,8 @@
     listSubtitle,
     displayNumber,
     listWorkouts,
+    startToday,
+    lastTrainedBySplit,
     getWorkout,
     getWorkoutView,
     getWorkoutForm,

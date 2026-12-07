@@ -54,7 +54,9 @@
     'hamstrings-lateral': [['hamstrings', null]],
     'calves-gastroc-medial': [['calves', 'gastroc']],
     'calves-gastroc-lateral': [['calves', 'gastroc']],
-    'calves-soleus': [['calves', 'soleus']]
+    'calves-soleus': [['calves', 'soleus']],
+    // De frente, la tira de dentro de la espinilla (se corta en CUTS).
+    'calves-front': [['calves', 'gastroc']]
   };
 
   // ---------- Trozos divididos a mano (MODIFICADO) ----------
@@ -75,7 +77,9 @@
     'lats-upper': { line: [44.6, 17, 41.6, 21.3], a: [['shoulders', 'rear']], b: [['back', 'lats']] },
     // Tríceps: la cabeza medial asoma abajo, encima del codo, a los dos lados.
     'triceps-lateral': { line: [37, 27.6, 46, 27.6], a: [['triceps', 'lat_med']], b: [['triceps', 'lat_med']] },
-    'triceps-long': { line: [37, 27.6, 46, 27.6], a: [['triceps', 'lat_med']], b: [['triceps', 'long']] }
+    'triceps-long': { line: [37, 27.6, 46, 27.6], a: [['triceps', 'lat_med']], b: [['triceps', 'long']] },
+    // Gemelos de frente: arriba asoma el gemelo y abajo el sóleo.
+    'calves-front': { line: [17, 78, 20, 78], a: [['calves', 'soleus']], b: [['calves', 'gastroc']] }
   };
   // Eje del cuerpo de cada lado, para el espejo.
   const CENTER = { front: 15.845, back: 52.49 };
@@ -246,6 +250,9 @@
   // Se enseña cada lado donde se ve alguna parte (el hombro: frente y
   // espalda). En brazos y piernas, solo el brazo o la pierna izquierda.
   const ONE_LIMB = ['shoulders', 'biceps', 'triceps', 'forearms', 'quads', 'calves'];
+  // Lados del dibujo de detalle cuando no valen los dos: los gemelos se ven
+  // de frente solo como una tira fina; el detalle se entiende mejor de espaldas.
+  const DETAIL_SIDES = { calves: ['back'] };
   const DETAIL_MARGIN = 1.8;   // aire alrededor del músculo (unidades de la figura)
   const MIN_RATIO = 0.75;      // ancho mínimo respecto al alto, para ver algo de alrededor
   const NARROW = { forearms: 0.5, quads: 0.5, calves: 0.5 };   // músculos largos y estrechos: zoom más alto
@@ -302,7 +309,7 @@
     const C = window.GymApp.catalog;
     const order = C.partsOf(muscleCode).map(p => p.code);
     if (!order.length) return null;
-    const sides = ['front', 'back'].filter(side => partPieces(muscleCode, side).length);
+    const sides = (DETAIL_SIDES[muscleCode] || ['front', 'back']).filter(side => partPieces(muscleCode, side).length);
     if (!sides.length) return null;
 
     const classFor = targets => {

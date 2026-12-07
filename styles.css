@@ -485,3 +485,22 @@ main {
 .legend-dot { width: 12px; height: 12px; border-radius: 3px; }
 .legend-dot.legend-planned { margin-left: 12px; background: var(--planned); }
 .legend-dot.legend-on { background: var(--accent); }
+
+/* ===== Portada: botones de división (ui.js, showHome) ===== */
+.home-title { margin: 4px 0 12px; }
+.split-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.split-tile {
+  display: grid; justify-items: center; align-content: start; gap: 4px;
+  padding: 12px 8px 10px;
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--surface-2); border-radius: var(--radius);
+  font: inherit; cursor: pointer;
+}
+.split-tile:active { background: var(--surface-2); transform: scale(0.98); }
+.split-tile .body-figure { gap: 10px; }
+.split-tile .body-figure-both .body-svg { height: 132px; }
+.split-tile .body-caption { display: none; }   /* sin "Frente"/"Espalda": no cabe */
+.split-tile-name { font-weight: 600; font-size: 1.05rem; line-height: 1.2; text-align: center; }
+.split-tile-ago { color: var(--text-dim); font-size: 0.8rem; line-height: 1.2; }
+.custom-btn { margin-top: 12px; min-height: 48px; font-size: 1rem; }
+.list-header a.link-btn { display: inline-flex; align-items: center; text-decoration: none; }

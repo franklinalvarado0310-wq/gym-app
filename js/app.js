@@ -2,8 +2,10 @@
  * app.js — arranca la app y decide qué pantalla mostrar.
  *
  * Cada pantalla tiene su "dirección" al final de la URL:
- *   #/                     lista de entrenos
+ *   #/                     portada (divisiones y últimos entrenos)
+ *   #/entrenos             lista completa de entrenos
  *   #/nuevo                nuevo entreno
+ *   #/nuevo/personalizado  nuevo entreno con "Personalizado" ya elegido
  *   #/entreno/<id>         detalle de un entreno
  *   #/entreno/<id>/editar  editar fecha, división, músculos, nombre y notas
  * Así funciona el botón "atrás" del móvil.
@@ -55,7 +57,7 @@
         await workouts.deleteWorkout(id);
         goBackOr('/');
       },
-      // Ir a la pantalla principal; discard = true borra antes el entreno
+      // Ir a la portada; discard = true borra antes el entreno
       // ("No guardar"). Un entreno vacío se borra solo al salir.
       onHome: async ({ discard }) => {
         if (discard) await workouts.deleteWorkout(id);
@@ -102,8 +104,9 @@
     });
   }
 
-  function showNewWorkout() {
+  function showNewWorkout(presetSplit) {
     ui.showWorkoutForm({
+      presetSplit,
       onSave: async (fields) => {
         const created = await workouts.createWorkout(fields);
         // Tras crearlo, directo a añadir ejercicios. El formulario se queda
@@ -111,6 +114,23 @@
         goTo(workoutPath(created.id));
       },
       onCancel: () => goBackOr('/')
+    });
+  }
+
+  // Portada. Tocar una división abre el entreno de hoy; "Descartar" en él
+  // vuelve aquí (es la pantalla anterior en el historial).
+  async function showHome() {
+    const list = await workouts.listWorkouts();
+    ui.showHome({ recent: list, lastBySplit: workouts.lastTrainedBySplit(list) }, {
+      onStartSplit: async (code) => {
+        try {
+          const workout = await workouts.startToday(code);
+          goTo(workoutPath(workout.id));
+        } catch (err) {
+          ui.showError(err.message);
+        }
+      },
+      onCustom: () => goTo('/nuevo/personalizado')
     });
   }
 
@@ -141,14 +161,16 @@
     try {
       // Antes de dibujar, para que la lista ya no lo muestre.
       await leaveEmptyWorkout(match ? decodeURIComponent(match[1]) : null);
-      if (path === '/nuevo') {
-        showNewWorkout();
+      if (path === '/nuevo' || path === '/nuevo/personalizado') {
+        showNewWorkout(path === '/nuevo' ? null : 'custom');
+      } else if (path === '/entrenos') {
+        await showList();
       } else if (match) {
         const id = decodeURIComponent(match[1]);
         if (match[2]) await showEditWorkout(id);
         else await showWorkout(id);
       } else {
-        await showList();
+        await showHome();
       }
     } catch (err) {
       // Si el entreno ya no existe (p. ej. se acaba de borrar), a la lista.
@@ -185,8 +207,8 @@
       if (!ok) return;
       await backup.restore(info.data);
       alert('Copia importada: ' + info.workoutCount + ' entrenos.');
-      if (location.hash.slice(1) === '/' || !location.hash) render();
-      else goTo('/', { replace: true });
+      // Se importa desde la lista: se vuelve a dibujar con los datos nuevos.
+      render();
     } catch (err) {
       alert('No se ha podido importar: ' + err.message);
     }

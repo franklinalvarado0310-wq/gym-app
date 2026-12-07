@@ -116,6 +116,47 @@
     render();
   }
 
+  // ---------- Pantalla: portada ----------
+  // recent: últimos entrenos (los más nuevos primero; se enseñan 3).
+  // lastBySplit: { código de división: "Hace 3 días" } (ver workouts.lastTrainedBySplit).
+  // onStartSplit(code): abre el entreno de hoy de esa división.
+  // onCustom(): abre el formulario con "Personalizado" elegido.
+  function showHome({ recent, lastBySplit }, { onStartSplit, onCustom }) {
+    setFooterVisible(false);
+    const B = window.GymApp.body;
+
+    // Botón grande de una división: figura (frente y espalda), nombre y
+    // cuándo se entrenó por última vez (si nunca, nada).
+    function splitTile(s) {
+      const figure = B.bodyFigure(s.muscles);
+      figure.setAttribute('aria-hidden', 'true');
+      const ago = lastBySplit[s.code];
+      return el('button', { class: 'split-tile', type: 'button', onclick: () => onStartSplit(s.code) },
+        figure,
+        el('span', { class: 'split-tile-name', text: s.label }),
+        ago ? el('span', { class: 'split-tile-ago', text: ago }) : null
+      );
+    }
+
+    const shown = recent.slice(0, 3);
+    screen('home',
+      el('h2', { class: 'section-title home-title', text: 'Entrenar hoy' }),
+      el('div', { class: 'split-grid' }, C.SPLITS.filter(s => s.code !== 'custom').map(splitTile)),
+      el('button', { class: 'btn btn-secondary btn-block custom-btn', type: 'button', onclick: onCustom }, 'Personalizado'),
+      el('div', { class: 'list-header' },
+        el('h2', { class: 'section-title', text: 'Últimos entrenos' }),
+        el('a', { class: 'link-btn', href: '#/entrenos' }, 'Ver todos')
+      ),
+      shown.length === 0
+        ? el('p', { class: 'empty-hint', text: 'Aún no tienes entrenos. Toca una división para empezar.' })
+        : el('ul', { class: 'list' }, shown.map(w => el('li', {},
+            el('a', { class: 'card card-link', href: '#/entreno/' + encodeURIComponent(w.id) },
+              el('div', { class: 'card-title', text: W.workoutTitle(w) }),
+              el('div', { class: 'card-sub', text: W.listSubtitle(w) }))))),
+      el('p', { class: 'credits-link' }, el('a', { href: 'creditos.html' }, 'Créditos'))
+    );
+  }
+
   // ---------- Elegir división y músculos (dentro del formulario) ----------
   // Devuelve { node, getValue }: getValue() -> { split, muscles }.
   // lockedMuscles: músculos con ejercicios, que no se pueden desmarcar.
@@ -217,7 +258,8 @@
   // Si se pasa "workout", es para editarlo; si no, es uno nuevo.
   // lockedMuscles (al editar): músculos con ejercicios, no se pueden desmarcar.
   // onDelete solo se pasa al editar (muestra el botón "Borrar entreno").
-  function showWorkoutForm({ workout, lockedMuscles, onSave, onCancel, onDelete }) {
+  // presetSplit (al crear): división ya elegida (p. ej. "custom" desde la portada).
+  function showWorkoutForm({ workout, lockedMuscles, presetSplit, onSave, onCancel, onDelete }) {
     setFooterVisible(false);
     const editing = Boolean(workout);
 
@@ -233,7 +275,7 @@
     const muscleNote = el('p', { class: 'form-note', role: 'status' });
 
     const picker = splitPicker({
-      split: editing ? workout.split : null,
+      split: editing ? workout.split : (presetSplit || null),
       muscles: editing ? workout.muscles : [],
       lockedMuscles: editing ? lockedMuscles : [],
       onMessage: text => { muscleNote.textContent = text; }
@@ -763,8 +805,8 @@
     setFooterVisible(false);
     screen('error',
       el('p', { class: 'form-error', text: 'Ha ocurrido un problema: ' + message }),
-      el('a', { class: 'back-link', href: '#/' }, '‹ Volver a la lista'));
+      el('a', { class: 'back-link', href: '#/' }, '‹ Volver al inicio'));
   }
 
-  window.GymApp.ui = { showList, showWorkoutForm, showWorkout, showToast, showError };
+  window.GymApp.ui = { showHome, showList, showWorkoutForm, showWorkout, showToast, showError };
 })();
