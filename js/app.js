@@ -5,7 +5,7 @@
  *   #/                     lista de entrenos
  *   #/nuevo                nuevo entreno
  *   #/entreno/<id>         detalle de un entreno
- *   #/entreno/<id>/editar  editar fecha, nombre y notas
+ *   #/entreno/<id>/editar  editar fecha, división, músculos, nombre y notas
  * Así funciona el botón "atrás" del móvil.
  */
 (function () {
@@ -60,9 +60,10 @@
   }
 
   async function showEditWorkout(id) {
-    const workout = await workouts.getWorkout(id);
+    const { workout, lockedMuscles } = await workouts.getWorkoutForm(id);
     ui.showWorkoutForm({
       workout,
+      lockedMuscles,
       onSave: async (fields) => {
         await workouts.updateWorkoutInfo(id, fields);
         goBackOr(workoutPath(id));
@@ -88,7 +89,13 @@
 
   async function showList() {
     const list = await workouts.listWorkouts();
-    ui.showList(list, { onNew: () => goTo('/nuevo') });
+    ui.showList(list, {
+      onNew: () => goTo('/nuevo'),
+      onDeleteMany: async (ids) => {
+        await workouts.deleteWorkouts(ids);
+        await showList();
+      }
+    });
   }
 
   async function render() {

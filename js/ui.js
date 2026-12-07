@@ -7,6 +7,7 @@
   'use strict';
 
   const W = window.GymApp.workouts;
+  const C = window.GymApp.catalog;
 
   // Pequeña ayuda para crear elementos de la página.
   // Usa textContent, así un nombre raro nunca se interpreta como código.
@@ -40,44 +41,201 @@
   }
 
   // ---------- Pantalla: lista de entrenos ----------
-  function showList(workouts, { onNew }) {
-    setFooterVisible(true);
+  // onDeleteMany(ids): borra varios entrenos (modo "Seleccionar").
+  function showList(workouts, { onNew, onDeleteMany }) {
+    let selecting = false;
+    const chosen = new Set();
 
-    const content = workouts.length === 0
-      ? el('p', { class: 'empty-hint', text: 'Aún no tienes entrenos. Pulsa «Nuevo entreno» para empezar.' })
-      : el('ul', { class: 'list' },
-          workouts.map(w =>
-            el('li', {},
-              el('a', { class: 'card card-link', href: '#/entreno/' + encodeURIComponent(w.id) },
-                el('div', { class: 'card-title', text: W.workoutTitle(w) }),
-                el('div', { class: 'card-sub', text: W.listSubtitle(w) })
-              )
-            )
-          )
-        );
+    function cardContent(w) {
+      return [
+        el('div', { class: 'card-title', text: W.workoutTitle(w) }),
+        el('div', { class: 'card-sub', text: W.listSubtitle(w) })
+      ];
+    }
 
-    screen('list',
-      el('button', { class: 'btn btn-primary btn-block', type: 'button', onclick: onNew }, '+ Nuevo entreno'),
-      el('h2', { class: 'section-title', text: 'Entrenos anteriores' }),
-      content
+    // En modo normal, cada tarjeta abre el entreno; seleccionando, la marca.
+    function item(w) {
+      if (!selecting) {
+        return el('li', {},
+          el('a', { class: 'card card-link', href: '#/entreno/' + encodeURIComponent(w.id) }, cardContent(w)));
+      }
+      const on = chosen.has(w.id);
+      return el('li', {},
+        el('button', {
+          class: 'card card-select' + (on ? ' card-chosen' : ''), type: 'button', 'aria-pressed': String(on),
+          onclick: () => { if (on) chosen.delete(w.id); else chosen.add(w.id); render(); }
+        },
+          el('span', { class: 'check', 'aria-hidden': 'true', text: on ? '✓' : '' }),
+          el('span', { class: 'card-body' }, cardContent(w))
+        ));
+    }
+
+    async function deleteChosen() {
+      const n = chosen.size;
+      const text = n === 1 ? '¿Borrar 1 entreno' : '¿Borrar ' + n + ' entrenos';
+      if (!confirm(text + ', con todos sus ejercicios? No se puede deshacer.')) return;
+      try {
+        await onDeleteMany([...chosen]);
+      } catch (err) {
+        alert('No se han podido borrar: ' + err.message);
+      }
+    }
+
+    function render() {
+      // La barra de copias de seguridad se esconde mientras se selecciona.
+      setFooterVisible(!selecting);
+
+      const content = workouts.length === 0
+        ? el('p', { class: 'empty-hint', text: 'Aún no tienes entrenos. Pulsa «Nuevo entreno» para empezar.' })
+        : el('ul', { class: 'list' }, workouts.map(item));
+
+      const selectButton = workouts.length === 0 ? null : el('button', {
+        class: 'link-btn', type: 'button',
+        onclick: () => { selecting = !selecting; chosen.clear(); render(); }
+      }, selecting ? 'Cancelar' : 'Seleccionar');
+
+      const deleteBar = !selecting ? null : el('div', { class: 'select-bar' },
+        el('button', {
+          class: 'btn btn-danger btn-block', type: 'button', onclick: deleteChosen,
+          ...(chosen.size === 0 ? { disabled: '' } : {})
+        }, chosen.size === 0 ? 'Marca los entrenos que quieras borrar' : 'Borrar ' + chosen.size + (chosen.size === 1 ? ' entreno' : ' entrenos'))
+      );
+
+      screen('list',
+        selecting ? null : el('button', { class: 'btn btn-primary btn-block', type: 'button', onclick: onNew }, '+ Nuevo entreno'),
+        el('div', { class: 'list-header' },
+          el('h2', { class: 'section-title', text: selecting ? 'Selecciona entrenos' : 'Entrenos anteriores' }),
+          selectButton
+        ),
+        content,
+        deleteBar
+      );
+    }
+    render();
+  }
+
+  // ---------- Elegir división y músculos (dentro del formulario) ----------
+  // Devuelve { node, getValue }: getValue() -> { split, muscles }.
+  // lockedMuscles: músculos con ejercicios, que no se pueden desmarcar.
+  // Arriba se ven solo los músculos de la división (y los ya marcados);
+  // el resto está detrás de "+ Añadir otro músculo".
+  function splitPicker({ split, muscles, lockedMuscles, onMessage }) {
+    let currentSplit = split || null;
+    const selected = new Set(muscles || []);
+    const locked = new Set(lockedMuscles || []);
+    // Músculos que se ven arriba. Un músculo que se ve no se esconde al
+    // desmarcarlo, para poder volver a marcarlo sin buscarlo.
+    const shown = new Set([...C.splitMuscles(currentSplit), ...selected]);
+    // Si arriba no hay ninguno (p. ej. Personalizado), los demás se ven ya.
+    let othersOpen = shown.size === 0;
+
+    const splitButtons = C.SPLITS.map(s => el('button', {
+      class: 'chip', type: 'button', 'data-code': s.code,
+      onclick: () => {
+        currentSplit = s.code;
+        // La división trae sus músculos; los que tienen ejercicios se quedan.
+        selected.clear();
+        C.splitMuscles(s.code).forEach(m => selected.add(m));
+        locked.forEach(m => selected.add(m));
+        shown.clear();
+        selected.forEach(m => shown.add(m));
+        othersOpen = shown.size === 0;
+        onMessage('');
+        refresh();
+      }
+    }, s.label));
+
+    function muscleChip(m) {
+      return el('button', {
+        class: 'chip', type: 'button', 'data-code': m.code,
+        onclick: () => {
+          if (selected.has(m.code) && locked.has(m.code)) {
+            onMessage(m.label + ' tiene ejercicios en este entreno. Quita antes sus ejercicios.');
+            return;
+          }
+          if (selected.has(m.code)) selected.delete(m.code);
+          else { selected.add(m.code); shown.add(m.code); }
+          onMessage('');
+          refresh();
+        }
+      }, m.label);
+    }
+
+    // Cada músculo tiene un botón arriba y otro en "los demás"; se ve uno u otro.
+    const mainButtons = C.MUSCLES.map(muscleChip);
+    const otherButtons = C.MUSCLES.map(muscleChip);
+    const othersBox = el('div', { class: 'chips' }, otherButtons);
+    const othersToggle = el('button', {
+      class: 'link-btn', type: 'button',
+      onclick: () => { othersOpen = !othersOpen; refresh(); }
+    });
+
+    const musclesField = el('div', { class: 'field' },
+      el('span', { text: 'Músculos (toca para marcar o desmarcar)' }),
+      el('div', { class: 'chips' }, mainButtons),
+      othersToggle,
+      othersBox
     );
+
+    function paint(button, on) {
+      button.classList.toggle('chip-on', on);
+      button.setAttribute('aria-pressed', String(on));
+    }
+
+    function refresh() {
+      splitButtons.forEach(b => paint(b, b.dataset.code === currentSplit));
+      mainButtons.forEach(b => {
+        b.hidden = !shown.has(b.dataset.code);
+        paint(b, selected.has(b.dataset.code));
+      });
+      otherButtons.forEach(b => {
+        b.hidden = shown.has(b.dataset.code);
+        paint(b, false);
+      });
+      const othersLeft = otherButtons.some(b => !b.hidden);
+      othersToggle.hidden = !othersLeft;
+      othersToggle.textContent = othersOpen ? 'Ocultar los demás músculos' : '+ Añadir otro músculo';
+      othersBox.hidden = !othersLeft || !othersOpen;
+      // Los músculos se muestran cuando ya hay una división elegida.
+      musclesField.hidden = !currentSplit;
+    }
+    refresh();
+
+    const node = el('div', { class: 'form' },
+      el('div', { class: 'field' },
+        el('span', { text: 'División' }),
+        el('div', { class: 'chips' }, splitButtons)
+      ),
+      musclesField
+    );
+    return { node, getValue: () => ({ split: currentSplit, muscles: [...selected] }) };
   }
 
   // ---------- Pantalla: formulario de entreno (nuevo o editar) ----------
   // Si se pasa "workout", es para editarlo; si no, es uno nuevo.
+  // lockedMuscles (al editar): músculos con ejercicios, no se pueden desmarcar.
   // onDelete solo se pasa al editar (muestra el botón "Borrar entreno").
-  function showWorkoutForm({ workout, onSave, onCancel, onDelete }) {
+  function showWorkoutForm({ workout, lockedMuscles, onSave, onCancel, onDelete }) {
     setFooterVisible(false);
     const editing = Boolean(workout);
 
     const dateInput = el('input', { type: 'date', id: 'f-date', required: '', value: editing ? workout.date : W.todayISO() });
-    const nameInput = el('input', { type: 'text', id: 'f-name', placeholder: 'Ej.: Pierna', maxlength: '60', autocomplete: 'off' });
+    const nameInput = el('input', { type: 'text', id: 'f-name', placeholder: 'Si no pones nada, el de la división', maxlength: '60', autocomplete: 'off' });
     const notesInput = el('textarea', { id: 'f-notes', rows: '3', placeholder: 'Cómo te has sentido, etc.' });
     if (editing) {
       nameInput.value = workout.name;
       notesInput.value = workout.notes;
     }
     const errorBox = el('p', { class: 'form-error', role: 'alert' });
+    // Aviso junto a los músculos (p. ej. al intentar quitar uno con ejercicios).
+    const muscleNote = el('p', { class: 'form-note', role: 'status' });
+
+    const picker = splitPicker({
+      split: editing ? workout.split : null,
+      muscles: editing ? workout.muscles : [],
+      lockedMuscles: editing ? lockedMuscles : [],
+      onMessage: text => { muscleNote.textContent = text; }
+    });
 
     const form = el('form', {
       class: 'form',
@@ -85,13 +243,15 @@
         event.preventDefault();
         errorBox.textContent = '';
         try {
-          await onSave({ date: dateInput.value, name: nameInput.value, notes: notesInput.value });
+          await onSave({ date: dateInput.value, name: nameInput.value, notes: notesInput.value, ...picker.getValue() });
         } catch (err) {
           errorBox.textContent = err.message;
         }
       }
     },
       el('label', { class: 'field', for: 'f-date' }, el('span', { text: 'Fecha' }), dateInput),
+      picker.node,
+      muscleNote,
       el('label', { class: 'field', for: 'f-name' }, el('span', { text: 'Nombre (opcional)' }), nameInput),
       el('label', { class: 'field', for: 'f-notes' }, el('span', { text: 'Notas (opcional)' }), notesInput),
       errorBox,
@@ -255,7 +415,6 @@
   // onDetailsChanged(catalogId, current) avisa de cada cambio guardado
   // (para la figura resumen del entreno).
   function detailsBlock({ ex, info, openDetails, actions, run, onDetailsChanged }) {
-    const C = window.GymApp.catalog;
     const B = window.GymApp.body;
     const current = {
       muscle: (info && info.muscle) || null,

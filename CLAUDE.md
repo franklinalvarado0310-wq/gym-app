@@ -10,8 +10,8 @@ App web para el móvil para apuntar entrenos de gimnasio. Se llama **"Fibra a Fi
 - Paso 12 completo y publicado: figura del cuerpo (12a–12e), nuevo nombre "Fibra a Fibra" e icono de fibras (12e-2), publicación (12f).
 - Falta que Franklin compruebe en el móvil que le llega la actualización (nombre, icono, figura). Si el icono o el nombre de la pantalla de inicio no cambian, quitar la app de la pantalla de inicio y volver a añadirla (los datos no se pierden: son de la web, no del icono).
 - **Paso 14 (divisiones de entrenamiento), en curso, sin publicar.** Plan aprobado por Franklin el 7 dic 2026:
-  - 14a datos v4 + lista de divisiones (`SPLITS` en `catalog.js`); en la lista sale la división bajo cada entreno → **programado, pendiente de que Franklin lo pruebe** (aún sin commit).
-  - 14b elegir división al crear/editar (músculos como botones que se encienden/apagan; no se puede desmarcar un músculo con ejercicios: avisar "Quita antes sus ejercicios").
+  - 14a datos v4 + lista de divisiones (`SPLITS` en `catalog.js`); en la lista sale la división bajo cada entreno → ✅ probado y con commit.
+  - 14b elegir división al crear/editar (músculos como botones que se encienden/apagan; la división es obligatoria al crear; elegir otra división sustituye los músculos marcados salvo los que tienen ejercicios; no se puede desmarcar un músculo con ejercicios: avisa "Quita antes sus ejercicios"). Solo se ven los músculos de la división (y los ya marcados); el resto, tras "+ Añadir otro músculo". Además: "Seleccionar" en la lista para borrar varios entrenos de una vez (confirma cuántos) → ✅ con commit; Franklin probó la primera versión, los dos añadidos (solo músculos de la división + borrar varios) **pendientes de que los pruebe**.
   - 14c entreno organizado por músculo (secciones que se abren/cierran: abiertas si tienen ejercicios, cerradas si están vacías; sección final "Sin músculo"). "+ Añadir ejercicio" dentro de cada músculo sugiere primero los de ese músculo. Ejercicio nuevo o sin músculo → toma el músculo de la sección. Ejercicio que en el catálogo es de otro músculo → va a su músculo (que se añade al entreno si no estaba) y aviso corto: "Fondos se ha guardado en Tríceps".
   - 14d figura grande: músculos elegidos con ejercicios en verde fuerte, elegidos sin ejercicios en verde apagado; respeta las partes como ahora.
   - 14e publicar (`CACHE_VERSION` v3, CLAUDE.md, push).
@@ -53,6 +53,7 @@ Paso 13, foto de la máquina (cámara del móvil, imagen reducida, guardada en I
 - Al crear un entreno se elige una división; trae sus músculos ya marcados y se pueden desmarcar o añadir otros. Sin nombre, el entreno se llama como su división.
 - El entreno se organiza por músculo; cada músculo despliega sus ejercicios y series.
 - "Repetir este entreno" copia también la división y los músculos.
+- En la lista, "Seleccionar" permite marcar varios entrenos y borrarlos de una vez (pide confirmación diciendo cuántos).
 
 | División | Músculos ya marcados |
 |---|---|

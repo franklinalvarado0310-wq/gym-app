@@ -223,6 +223,16 @@
     writeAll(data);
   }
 
+  // Borra varios entrenos de una vez. Devuelve cuántos se han borrado.
+  async function deleteWorkouts(ids) {
+    const data = readAll();
+    const remove = new Set(ids);
+    const before = data.workouts.length;
+    data.workouts = data.workouts.filter(w => !remove.has(w.id));
+    writeAll(data);
+    return before - data.workouts.length;
+  }
+
   // ---------- Catálogo de ejercicios ----------
 
   async function getCatalog() {
@@ -277,6 +287,7 @@
     getWorkout,
     saveWorkout,
     deleteWorkout,
+    deleteWorkouts,
     getCatalog,
     findOrCreateCatalogExercise,
     updateCatalogExercise,

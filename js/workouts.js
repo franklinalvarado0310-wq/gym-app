@@ -70,6 +70,7 @@
   // Sin división, el entreno es "Personalizado".
   async function createWorkout({ date, name, notes, split, muscles }) {
     if (!date) throw new Error('Pon una fecha para el entreno.');
+    if (!split) throw new Error('Elige una división.');
     return storage.saveWorkout({
       date,
       name: (name || '').trim(),
@@ -125,18 +126,46 @@
     });
   }
 
-  // Cambia fecha, nombre y notas (los ejercicios no se tocan).
-  function updateWorkoutInfo(id, { date, name, notes }) {
+  // Músculos que ya tienen algún ejercicio en este entreno (según el catálogo).
+  function musclesWithExercises(workout, catalog) {
+    const muscleOf = new Map(catalog.map(entry => [entry.id, entry.muscle]));
+    return catalogInfo.sortMuscles([...new Set(workout.exercises.map(ex => muscleOf.get(ex.exerciseId)))]);
+  }
+
+  // Lo que necesita la pantalla "Editar entreno": el entreno, con sus músculos
+  // elegidos, y qué músculos no se pueden desmarcar porque tienen ejercicios.
+  async function getWorkoutForm(id) {
+    const workout = await getWorkout(id);
+    const locked = musclesWithExercises(workout, await storage.getCatalog());
+    workout.muscles = catalogInfo.sortMuscles([...new Set([...workout.muscles, ...locked])]);
+    return { workout, lockedMuscles: locked };
+  }
+
+  // Cambia fecha, nombre, notas, división y músculos (los ejercicios no se tocan).
+  // Un músculo con ejercicios nunca se quita, aunque llegue desmarcado.
+  function updateWorkoutInfo(id, { date, name, notes, split, muscles }) {
     if (!date) return Promise.reject(new Error('Pon una fecha para el entreno.'));
-    return changeWorkout(id, w => {
+    let chosen;
+    try { chosen = cleanSplit(split, muscles); } catch (err) { return Promise.reject(err); }
+    return changeWorkout(id, async w => {
+      const locked = musclesWithExercises(w, await storage.getCatalog());
       w.date = date;
       w.name = (name || '').trim();
       w.notes = (notes || '').trim();
+      w.split = chosen.split;
+      w.muscles = catalogInfo.sortMuscles([...new Set([...chosen.muscles, ...locked])]);
     });
   }
 
   function deleteWorkout(id) {
     const job = queue.then(() => storage.deleteWorkout(id));
+    queue = job.catch(() => {});
+    return job;
+  }
+
+  // Borra varios entrenos de una vez. Devuelve cuántos se han borrado.
+  function deleteWorkouts(ids) {
+    const job = queue.then(() => storage.deleteWorkouts(ids));
     queue = job.catch(() => {});
     return job;
   }
@@ -292,10 +321,12 @@
     listWorkouts,
     getWorkout,
     getWorkoutView,
+    getWorkoutForm,
     createWorkout,
     repeatWorkout,
     updateWorkoutInfo,
     deleteWorkout,
+    deleteWorkouts,
     addExercise,
     removeExercise,
     addSet,
