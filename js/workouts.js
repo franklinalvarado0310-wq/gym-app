@@ -9,6 +9,7 @@
   const storage = window.GymApp.storage;
   const { nameKey } = window.GymApp.utils;
   const catalogInfo = window.GymApp.catalog;
+  const library = window.GymApp.library;
 
   const WEEKDAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
   const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -163,6 +164,19 @@
     return job;
   }
 
+  // Borra el entreno solo si no tiene ningún ejercicio (al salir de él).
+  // Devuelve true si lo ha borrado (false si tiene ejercicios o ya no existe).
+  function deleteIfEmpty(id) {
+    const job = queue.then(async () => {
+      const workout = await storage.getWorkout(id);
+      if (!workout || workout.exercises.length > 0) return false;
+      await storage.deleteWorkout(id);
+      return true;
+    });
+    queue = job.catch(() => {});
+    return job;
+  }
+
   // Borra varios entrenos de una vez. Devuelve cuántos se han borrado.
   function deleteWorkouts(ids) {
     const job = queue.then(() => storage.deleteWorkouts(ids));
@@ -196,23 +210,34 @@
   // Añade un ejercicio al entreno, dentro del músculo "muscle" (null = "Sin músculo").
   // Si el nombre ya está en el catálogo (aunque cambien mayúsculas o tildes),
   // se usa ese; si no, se crea.
+  // - Ejercicio nuevo que es un recomendado (library.js): se crea ya con su
+  //   músculo, parte y equipo ("prefilled").
   // - Ejercicio nuevo o sin músculo: toma el músculo donde se añade.
   // - Ejercicio que en el catálogo es de otro músculo: va a su músculo
   //   (que se añade al entreno si no estaba) y "moved" lo indica.
-  // Devuelve { exerciseId, created, name, muscle, moved }.
+  // Devuelve { exerciseId, created, prefilled, name, muscle, moved }.
   function addExercise(workoutId, name, muscle = null) {
     const clean = (name || '').replace(/\s+/g, ' ').trim();
     if (!clean) return Promise.reject(new Error('Escribe el nombre del ejercicio.'));
     if (muscle && !catalogInfo.muscleLabel(muscle)) return Promise.reject(new Error('Músculo no válido.'));
     return changeWorkout(workoutId, async w => {
       let { entry, created } = await storage.findOrCreateCatalogExercise(clean);
+      const recommended = created ? library.findRecommended(clean) : null;
+      if (recommended) {
+        entry = await storage.updateCatalogExercise(entry.id, {
+          muscle: recommended.muscle, musclePart: recommended.part, equipment: recommended.equipment
+        });
+      }
       if (muscle && !entry.muscle) {
         entry = await storage.updateCatalogExercise(entry.id, { muscle, musclePart: null });
       }
       const placed = entry.muscle || null;
       withMuscle(w, placed);
       w.exercises.push({ exerciseId: entry.id, name: entry.name, sets: [{ reps: 0, kg: 0 }] });
-      return { exerciseId: entry.id, created, name: entry.name, muscle: placed, moved: Boolean(placed && placed !== muscle) };
+      return {
+        exerciseId: entry.id, created, prefilled: Boolean(recommended),
+        name: entry.name, muscle: placed, moved: Boolean(placed && placed !== muscle)
+      };
     });
   }
 
@@ -299,7 +324,21 @@
       details[entry.id] = { muscle: entry.muscle, musclePart: entry.musclePart || null, equipment: entry.equipment };
     });
 
-    return { workout, lastTimes, details, suggestions, sections: buildSections(workout, catalog) };
+    // Recomendados (library.js) que aún no están en el catálogo del usuario:
+    // los que ya tiene salen en sus sugerencias, que van primero.
+    const inCatalog = new Set(catalog.map(entry => nameKey(entry.name)));
+    const recommended = library.all()
+      .filter(item => !inCatalog.has(item.key))
+      .map(item => ({
+        name: item.name,
+        key: item.key,
+        muscle: item.muscle,
+        part: item.part,
+        equipmentText: catalogInfo.equipmentLabel(item.equipment),
+        detailsText: catalogInfo.detailsText({ muscle: item.muscle, musclePart: item.part, equipment: item.equipment })
+      }));
+
+    return { workout, lastTimes, details, suggestions, recommended, sections: buildSections(workout, catalog) };
   }
 
   // El entreno organizado por músculo: [{ muscle, label, exercises }].
@@ -373,6 +412,7 @@
     updateWorkoutInfo,
     deleteWorkout,
     deleteWorkouts,
+    deleteIfEmpty,
     addExercise,
     addMuscle,
     removeExercise,

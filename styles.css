@@ -193,7 +193,11 @@ main {
   font-weight: 600;
 }
 .repeat-btn { margin-top: 14px; }
-.detail-nav { display: flex; justify-content: space-between; align-items: center; }
+.detail-nav { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; column-gap: 12px; font-size: 0.95rem; }
+/* Cada botón en una sola línea; si no caben, pasan a la fila de abajo */
+.detail-nav a, .detail-nav button { white-space: nowrap; }
+.detail-actions { display: flex; align-items: center; gap: 14px; }
+.detail-actions .text-btn { padding: 0 4px; }
 .delete-workout { margin-top: 40px; }
 .notes { color: var(--text-dim); white-space: pre-wrap; margin: 10px 0 0; }
 
@@ -247,6 +251,23 @@ main {
   cursor: pointer;
 }
 .text-btn.danger { color: var(--danger); }
+.text-btn.accent { color: var(--accent); }
+
+/* ===== Aviso con preguntas (en vez de la ventana del navegador) ===== */
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 30;
+  display: grid; place-items: center; padding: 20px;
+  background: rgba(0, 0, 0, 0.65);
+}
+.modal {
+  width: 100%; max-width: 420px;
+  padding: 22px 20px 20px;
+  background: var(--surface); border: 1px solid var(--surface-2); border-radius: var(--radius);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+}
+.modal-title { margin: 0 0 8px; font-size: 1.25rem; }
+.modal-text { margin: 0 0 20px; color: var(--text-dim); }
+.modal-actions { display: grid; gap: 10px; }
 
 .add-exercise { margin-top: 24px; }
 
@@ -270,6 +291,25 @@ main {
 .muscle-body { display: grid; gap: 12px; padding: 0 10px 14px; }
 .muscle-body .add-exercise { margin-top: 4px; }
 .muscle-sections + .link-btn { margin-top: 16px; display: inline-flex; align-items: center; text-decoration: none; }
+
+/* "Recomendados (N)": lista plegable dentro de cada músculo */
+.rec-section { border-top: 1px dashed var(--surface-2); padding-top: 4px; }
+.rec-head {
+  display: flex; align-items: center; gap: 10px;
+  min-height: 48px; padding: 4px 6px;
+  color: var(--accent); font-weight: 600; cursor: pointer; list-style: none;
+}
+.rec-head::-webkit-details-marker { display: none; }
+.rec-head::before { content: '+'; width: 1em; text-align: center; font-size: 1.3rem; line-height: 1; }
+.rec-section[open] > .rec-head::before { content: '−'; }
+.rec-group { margin-top: 12px; }
+.rec-group-title { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 0.95rem; }
+/* Puntito con el color de la parte (como en los dibujos de detalle) */
+.rec-group-title::before { content: ''; width: 12px; height: 12px; border-radius: 50%; background: var(--text-dim); }
+.rec-color-1::before { background: var(--accent); }
+.rec-color-2::before { background: #f5c542; }
+.rec-color-3::before { background: #4da3ff; }
+.rec-group .suggestions { margin-top: 8px; }
 
 /* Aviso corto abajo ("Fondos se ha guardado en Tríceps") */
 .toast {

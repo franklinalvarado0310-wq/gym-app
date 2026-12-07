@@ -43,8 +43,23 @@
       // muscle: la sección donde se añade (null = "Sin músculo").
       onAddExercise: async (name, muscle) => {
         const added = await workouts.addExercise(id, name, muscle);
-        await redraw({ openDetailsFor: added.created ? added.exerciseId : null, openMuscle: added.muscle });
+        // Un ejercicio nuevo abre su selector de músculo y equipo, salvo si
+        // es un recomendado (ya viene con todo puesto).
+        const openDetailsFor = added.created && !added.prefilled ? added.exerciseId : null;
+        await redraw({ openDetailsFor, openMuscle: added.muscle });
         if (added.moved) ui.showToast(added.name + ' se ha guardado en ' + catalog.muscleLabel(added.muscle));
+      },
+      // Borra el entreno (la pantalla ya ha pedido confirmación si hacía
+      // falta) y vuelve a la pantalla anterior.
+      onDiscard: async () => {
+        await workouts.deleteWorkout(id);
+        goBackOr('/');
+      },
+      // Ir a la pantalla principal; discard = true borra antes el entreno
+      // ("No guardar"). Un entreno vacío se borra solo al salir.
+      onHome: async ({ discard }) => {
+        if (discard) await workouts.deleteWorkout(id);
+        goTo('/');
       },
       // Copia el entreno con fecha de hoy y abre la copia
       // (el botón "atrás" vuelve al original).
@@ -91,8 +106,9 @@
     ui.showWorkoutForm({
       onSave: async (fields) => {
         const created = await workouts.createWorkout(fields);
-        // Tras crearlo, directo a añadir ejercicios.
-        goTo(workoutPath(created.id), { replace: true });
+        // Tras crearlo, directo a añadir ejercicios. El formulario se queda
+        // en el historial: "Descartar" (o "atrás") vuelve a él.
+        goTo(workoutPath(created.id));
       },
       onCancel: () => goBackOr('/')
     });
@@ -109,10 +125,22 @@
     });
   }
 
+  // Entreno que se está viendo (o editando). Al salir de él a otra
+  // pantalla, si no tiene ningún ejercicio, se borra solo.
+  let openWorkoutId = null;
+  async function leaveEmptyWorkout(nextId) {
+    const leaving = openWorkoutId;
+    openWorkoutId = nextId;
+    if (!leaving || leaving === nextId) return;
+    if (await workouts.deleteIfEmpty(leaving)) ui.showToast('Entreno vacío descartado');
+  }
+
   async function render() {
     const path = location.hash.slice(1) || '/';
     const match = path.match(/^\/entreno\/([^/]+)(\/editar)?$/);
     try {
+      // Antes de dibujar, para que la lista ya no lo muestre.
+      await leaveEmptyWorkout(match ? decodeURIComponent(match[1]) : null);
       if (path === '/nuevo') {
         showNewWorkout();
       } else if (match) {

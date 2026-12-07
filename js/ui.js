@@ -283,6 +283,11 @@
     );
   }
 
+  // "1 ejercicio", "3 ejercicios"
+  function exercisesText(n) {
+    return n === 1 ? '1 ejercicio' : n + ' ejercicios';
+  }
+
   // Secciones abiertas o cerradas de cada entreno, para que no cambien al
   // redibujar (p. ej. al añadir una serie). Clave: id del entreno.
   const openSections = new Map();
@@ -294,9 +299,10 @@
   // options.openMuscle: sección de músculo que se abre (null = "Sin músculo")
   // actions: onAddExercise(name, muscle), onRemoveExercise(exId), onAddSet(exId),
   //          onRemoveSet(exId, index), onUpdateSet(exId, index, field, raw),
-  //          onUpdateDetails(catalogId, { muscle | equipment }), onRepeat()
+  //          onUpdateDetails(catalogId, { muscle | equipment }), onRepeat(),
+  //          onDiscard(), onHome({ discard })
   function showWorkout(view, actions, options = {}) {
-    const { workout, lastTimes, details, suggestions, sections } = view;
+    const { workout, lastTimes, details, suggestions, recommended, sections } = view;
     setFooterVisible(false);
 
     // Sección abierta: lo que eligió el usuario; si no, abierta si tiene ejercicios.
@@ -344,7 +350,47 @@
     const header = el('div', { class: 'detail-header' },
       el('div', { class: 'detail-nav' },
         el('a', { class: 'back-link', href: '#/' }, '‹ Entrenos'),
-        el('a', { class: 'back-link', href: '#/entreno/' + encodeURIComponent(workout.id) + '/editar' }, 'Editar')
+        el('div', { class: 'detail-actions' },
+          // Inicio: si tiene ejercicios, pregunta si guardarlo; si está vacío,
+          // va directo (al salir se borra solo).
+          el('button', {
+            class: 'text-btn accent', type: 'button',
+            onclick: async () => {
+              const n = workout.exercises.length;
+              if (n === 0) { run(() => actions.onHome({ discard: false })); return; }
+              const choice = await ask({
+                title: '¿Guardar este entreno?',
+                message: 'Tiene ' + exercisesText(n) + '.',
+                buttons: [
+                  { label: 'Guardar', value: 'save', kind: 'primary', focus: true },
+                  { label: 'No guardar', value: 'discard', kind: 'danger' },
+                  { label: 'Cancelar', value: null }
+                ]
+              });
+              if (choice) run(() => actions.onHome({ discard: choice === 'discard' }));
+            }
+          }, 'Inicio'),
+          // Descartar: borra el entreno. Si tiene ejercicios, pregunta antes.
+          el('button', {
+            class: 'text-btn danger', type: 'button',
+            onclick: async () => {
+              const n = workout.exercises.length;
+              if (n > 0) {
+                const choice = await ask({
+                  title: '¿Descartar este entreno?',
+                  message: 'Se borrará con ' + (n === 1 ? 'su ejercicio' : 'sus ' + n + ' ejercicios') + '. No se puede deshacer.',
+                  buttons: [
+                    { label: 'Descartar', value: 'discard', kind: 'danger' },
+                    { label: 'Cancelar', value: null, focus: true }
+                  ]
+                });
+                if (!choice) return;
+              }
+              run(() => actions.onDiscard());
+            }
+          }, 'Descartar'),
+          el('a', { class: 'back-link', href: '#/entreno/' + encodeURIComponent(workout.id) + '/editar' }, 'Editar')
+        )
       ),
       el('h2', { class: 'screen-title', text: W.workoutTitle(workout) }),
       el('div', { class: 'card-sub', text: W.formatDate(workout.date) }),
@@ -381,7 +427,8 @@
             run,
             onDetailsChanged
           })),
-          addExerciseForm(section.muscle, section.label)
+          addExerciseForm(section.muscle, section.label),
+          recommendedBox(section.muscle)
         )
       );
       box.open = opened.has(key) ? opened.get(key) : n > 0;
@@ -417,29 +464,78 @@
       // En "Sin músculo" se sugieren todos.
       const own = muscle ? suggestions.filter(s => s.muscle === muscle) : suggestions;
       const others = muscle ? suggestions.filter(s => s.muscle !== muscle) : [];
+      // Al escribir, después de los tuyos salen los recomendados que coincidan
+      // (primero los de este músculo).
+      const recOwn = recommended.filter(r => r.muscle === muscle);
+      const recOthers = recommended.filter(r => r.muscle !== muscle);
       const suggestionBox = el('div', { class: 'suggestions' });
       function updateSuggestions() {
         const typed = window.GymApp.utils.nameKey(nameInput.value);
-        const matches = typed
-          ? [...own, ...others].filter(s => s.key.includes(typed))
-          : own;
-        suggestionBox.replaceChildren(...matches.slice(0, 6).map(s =>
-          el('button', {
-            class: 'suggestion', type: 'button',
-            onclick: () => run(() => actions.onAddExercise(s.name, muscle))
-          },
-            el('span', { class: 'suggestion-name', text: s.name }),
-            s.detailsText ? el('span', { class: 'suggestion-last', text: s.detailsText }) : null,
-            s.lastTime
-              ? el('span', { class: 'suggestion-last', text: 'Última vez: ' + s.lastTime.setsText })
-              : null
-          )
-        ));
+        const mine = (typed ? [...own, ...others].filter(s => s.key.includes(typed)) : own).slice(0, 6);
+        const recs = typed ? [...recOwn, ...recOthers].filter(r => r.key.includes(typed)).slice(0, 6) : [];
+        suggestionBox.replaceChildren(
+          ...mine.map(s =>
+            el('button', {
+              class: 'suggestion', type: 'button',
+              onclick: () => run(() => actions.onAddExercise(s.name, muscle))
+            },
+              el('span', { class: 'suggestion-name', text: s.name }),
+              s.detailsText ? el('span', { class: 'suggestion-last', text: s.detailsText }) : null,
+              s.lastTime
+                ? el('span', { class: 'suggestion-last', text: 'Última vez: ' + s.lastTime.setsText })
+                : null
+            )),
+          ...recs.map(r =>
+            el('button', {
+              class: 'suggestion', type: 'button',
+              onclick: () => run(() => actions.onAddExercise(r.name, muscle))
+            },
+              el('span', { class: 'suggestion-name', text: r.name }),
+              el('span', { class: 'suggestion-last', text: 'Recomendado · ' + r.detailsText })
+            ))
+        );
       }
       nameInput.addEventListener('input', updateSuggestions);
       updateSuggestions();
 
       return el('div', { class: 'add-exercise-box' }, form, suggestionBox);
+    }
+
+    // "Recomendados (N)": lista plegable (empieza cerrada) con los ejercicios
+    // recomendados de este músculo que aún no tienes. En Hombros, Pecho y
+    // Espalda van agrupados por parte, con el color de su parte.
+    // Tocar uno lo añade al entreno.
+    function recommendedBox(muscle) {
+      const items = muscle ? recommended.filter(r => r.muscle === muscle) : [];
+      if (items.length === 0) return null;
+
+      const button = r => el('button', {
+        class: 'suggestion', type: 'button',
+        onclick: () => run(() => actions.onAddExercise(r.name, muscle))
+      },
+        el('span', { class: 'suggestion-name', text: r.name }),
+        r.equipmentText ? el('span', { class: 'suggestion-last', text: r.equipmentText }) : null
+      );
+
+      const parts = C.partsOf(muscle);
+      const groups = parts.length === 0
+        ? [el('div', { class: 'suggestions' }, items.map(button))]
+        : [...parts.map((p, i) => ({ label: p.label, color: i + 1, list: items.filter(r => r.part === p.code) })),
+           { label: 'Todo', color: 0, list: items.filter(r => !r.part) }]
+            .filter(g => g.list.length)
+            .map(g => el('div', { class: 'rec-group' },
+              el('div', { class: 'rec-group-title rec-color-' + g.color, text: g.label }),
+              el('div', { class: 'suggestions' }, g.list.map(button))
+            ));
+
+      const key = 'rec:' + muscle;
+      const box = el('details', { class: 'rec-section' },
+        el('summary', { class: 'rec-head', text: 'Recomendados (' + items.length + ')' }),
+        groups
+      );
+      box.open = opened.get(key) === true;
+      box.addEventListener('toggle', () => opened.set(key, box.open));
+      return box;
     }
 
     const sectionList = el('div', { class: 'muscle-sections' }, sections.map(muscleSection));
@@ -448,6 +544,41 @@
     }, '+ Añadir otro músculo');
 
     screen('workout:' + workout.id, header, errorBox, sectionList, editMuscles);
+  }
+
+  // Pregunta con el estilo de la app (en vez de la ventana del navegador).
+  // buttons: [{ label, value, kind: 'primary' | 'danger' | 'secondary', focus }]
+  // Devuelve una promesa con el "value" del botón pulsado; null si se cierra
+  // sin elegir (tecla Esc o tocando fuera del aviso).
+  function ask({ title, message, buttons }) {
+    return new Promise(resolve => {
+      const previous = document.activeElement;
+      const onKey = event => { if (event.key === 'Escape') close(null); };
+      function close(value) {
+        overlay.remove();
+        document.removeEventListener('keydown', onKey);
+        if (previous && previous.focus) previous.focus();
+        resolve(value);
+      }
+      const buttonEls = buttons.map(b => el('button', {
+        class: 'btn btn-block btn-' + (b.kind || 'secondary'), type: 'button',
+        onclick: () => close(b.value)
+      }, b.label));
+      const overlay = el('div', {
+        class: 'modal-backdrop',
+        onclick: event => { if (event.target === overlay) close(null); }
+      },
+        el('div', { class: 'modal', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'modal-title' },
+          el('h2', { class: 'modal-title', id: 'modal-title', text: title }),
+          message ? el('p', { class: 'modal-text', text: message }) : null,
+          el('div', { class: 'modal-actions' }, buttonEls)
+        )
+      );
+      document.body.append(overlay);
+      document.addEventListener('keydown', onKey);
+      const focusIndex = Math.max(0, buttons.findIndex(b => b.focus));
+      buttonEls[focusIndex].focus();
+    });
   }
 
   // Aviso corto abajo de la pantalla, que desaparece solo.

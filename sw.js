@@ -19,6 +19,7 @@ const APP_FILES = [
   './js/utils.js',
   './js/storage.js',
   './js/catalog.js',
+  './js/library.js',
   './js/body.js',
   './js/workouts.js',
   './js/ui.js',
