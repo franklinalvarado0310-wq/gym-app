@@ -6,6 +6,7 @@
   --text: #f1f3f5;
   --text-dim: #9aa3ad;
   --accent: #3ddc84;
+  --planned: #23824f;   /* verde apagado de la figura (músculos sin ejercicios) */
   --accent-text: #0b1a10;
   --danger: #ff5c5c;
   --radius: 14px;
@@ -417,6 +418,9 @@ main {
 .body-base { fill: var(--surface-2); }
 .body-zone { fill: #3d444d; stroke: var(--bg); stroke-width: 0.8; }
 .body-zone.is-on { fill: var(--accent); }
+/* Verde apagado: elegido para el entreno pero aún sin ejercicios. Tiene que
+   distinguirse bien del gris (#3d444d) y del verde fuerte. */
+.body-zone.is-planned { fill: var(--planned); }
 .body-side { display: grid; justify-items: center; gap: 4px; }
 .body-caption { color: var(--text-dim); font-size: 0.75rem; line-height: 1; }
 .body-svg .body-base, .part-svg .body-base { stroke: var(--bg); stroke-width: 0.12; }
@@ -467,3 +471,17 @@ main {
 /* Enlace a Créditos al pie de la lista de entrenos */
 .credits-link { margin: 28px 0 4px; text-align: center; }
 .credits-link a { color: var(--text-dim); font-size: 0.9rem; }
+
+/* Leyenda de la figura resumen del entreno */
+.summary-legend {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0;
+  color: var(--text-dim);
+  font-size: 0.8rem;
+}
+.legend-dot { width: 12px; height: 12px; border-radius: 3px; }
+.legend-dot.legend-planned { margin-left: 12px; background: var(--planned); }
+.legend-dot.legend-on { background: var(--accent); }

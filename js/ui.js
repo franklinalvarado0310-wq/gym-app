@@ -338,10 +338,19 @@
       worked[ex.exerciseId] = { muscle: info.muscle || null, part: info.musclePart || null };
     });
     const summary = el('div', { class: 'workout-summary' });
+    const chosen = sections.map(s => s.muscle).filter(Boolean);
     function refreshSummary() {
       const muscles = Object.values(worked).filter(m => m.muscle);
-      summary.hidden = muscles.length === 0;
-      summary.replaceChildren(muscles.length ? window.GymApp.body.bodyFigure(muscles) : '');
+      const planned = [...new Set([...chosen, ...muscles.map(m => m.muscle)])];
+      summary.hidden = planned.length === 0;
+      summary.replaceChildren(planned.length ? window.GymApp.body.bodyFigure(muscles, { planned }) : '',
+        planned.length ? summaryLegend() : '');
+    }
+    // Leyenda de los dos verdes.
+    function summaryLegend() {
+      return el('p', { class: 'summary-legend' },
+        el('span', { class: 'legend-dot legend-on', 'aria-hidden': 'true' }), 'Con ejercicios',
+        el('span', { class: 'legend-dot legend-planned', 'aria-hidden': 'true' }), 'Sin ejercicios');
     }
     function onDetailsChanged(catalogId, current) {
       worked[catalogId] = { muscle: current.muscle, part: current.musclePart };

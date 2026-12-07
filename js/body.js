@@ -191,9 +191,14 @@
     return window.GymApp.bodyPaths[side === 'front' ? 'FRONT' : 'BACK'];
   }
 
-  // Figura en verde: los músculos de "active".
-  function greenSvg(side, active) {
-    return sideSvg(side, targets => (isOn(targets, active) ? 'body-zone is-on' : 'body-zone'));
+  // Figura en verde: los músculos de "active" en verde fuerte y los de
+  // "planned" (si no están ya en verde fuerte) en verde apagado.
+  function greenSvg(side, active, planned) {
+    return sideSvg(side, targets => {
+      if (isOn(targets, active)) return 'body-zone is-on';
+      if (targets.some(t => planned.includes(t.muscle))) return 'body-zone is-planned';
+      return 'body-zone';
+    });
   }
 
   // Figura completa, lista para poner en pantalla.
@@ -201,7 +206,9 @@
   //   ("chest" = el músculo entero) o { muscle, part } (part null = "Todo").
   //   Se ignoran los vacíos.
   // side: 'front', 'back' o 'both' (frente y espalda, con su rótulo).
-  function bodyFigure(muscles, { side = 'both' } = {}) {
+  // planned: códigos de músculos elegidos (p. ej. los de la división); lo que
+  //   de ellos no esté en "muscles" va en verde apagado.
+  function bodyFigure(muscles, { side = 'both', planned = [] } = {}) {
     const active = (muscles || [])
       .map(m => (typeof m === 'string' ? { muscle: m, part: null } : m))
       .filter(m => m && m.muscle);
@@ -212,17 +219,20 @@
     const box = document.createElement('div');
     box.className = 'body-figure body-figure-' + side;
     box.setAttribute('role', 'img');
-    box.setAttribute('aria-label', names.length ? 'Músculos: ' + names.join(', ') : 'Figura del cuerpo');
+    const pending = planned.filter(m => !active.some(a => a.muscle === m)).map(m => C.muscleLabel(m));
+    const label = [names.length ? 'Músculos: ' + names.join(', ') : '',
+      pending.length ? 'Sin ejercicios: ' + pending.join(', ') : ''].filter(Boolean).join('. ');
+    box.setAttribute('aria-label', label || 'Figura del cuerpo');
 
     const sides = side === 'both' ? ['front', 'back'] : [side];
     sides.forEach(s => {
-      if (side !== 'both') return box.append(greenSvg(s, active));
+      if (side !== 'both') return box.append(greenSvg(s, active, planned));
       const part = document.createElement('div');
       part.className = 'body-side';
       const caption = document.createElement('span');
       caption.className = 'body-caption';
       caption.textContent = s === 'front' ? 'Frente' : 'Espalda';
-      part.append(greenSvg(s, active), caption);
+      part.append(greenSvg(s, active, planned), caption);
       box.append(part);
     });
     return box;
