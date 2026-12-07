@@ -188,17 +188,38 @@
     return n ? String(n).replace('.', ',') : '';
   }
 
-  // Añade un ejercicio al entreno. Si el nombre ya está en el catálogo
-  // (aunque cambien mayúsculas o tildes), se usa ese; si no, se crea.
-  // Devuelve { exerciseId, created } (created = true si es un ejercicio nuevo).
-  function addExercise(workoutId, name) {
+  // Añade un músculo a la lista de músculos del entreno (si no estaba).
+  function withMuscle(w, muscle) {
+    if (muscle && !w.muscles.includes(muscle)) w.muscles = catalogInfo.sortMuscles([...w.muscles, muscle]);
+  }
+
+  // Añade un ejercicio al entreno, dentro del músculo "muscle" (null = "Sin músculo").
+  // Si el nombre ya está en el catálogo (aunque cambien mayúsculas o tildes),
+  // se usa ese; si no, se crea.
+  // - Ejercicio nuevo o sin músculo: toma el músculo donde se añade.
+  // - Ejercicio que en el catálogo es de otro músculo: va a su músculo
+  //   (que se añade al entreno si no estaba) y "moved" lo indica.
+  // Devuelve { exerciseId, created, name, muscle, moved }.
+  function addExercise(workoutId, name, muscle = null) {
     const clean = (name || '').replace(/\s+/g, ' ').trim();
     if (!clean) return Promise.reject(new Error('Escribe el nombre del ejercicio.'));
+    if (muscle && !catalogInfo.muscleLabel(muscle)) return Promise.reject(new Error('Músculo no válido.'));
     return changeWorkout(workoutId, async w => {
-      const { entry, created } = await storage.findOrCreateCatalogExercise(clean);
+      let { entry, created } = await storage.findOrCreateCatalogExercise(clean);
+      if (muscle && !entry.muscle) {
+        entry = await storage.updateCatalogExercise(entry.id, { muscle, musclePart: null });
+      }
+      const placed = entry.muscle || null;
+      withMuscle(w, placed);
       w.exercises.push({ exerciseId: entry.id, name: entry.name, sets: [{ reps: 0, kg: 0 }] });
-      return { exerciseId: entry.id, created };
+      return { exerciseId: entry.id, created, name: entry.name, muscle: placed, moved: Boolean(placed && placed !== muscle) };
     });
+  }
+
+  // Tras cambiar el músculo de un ejercicio en el catálogo: que ese músculo
+  // esté también entre los del entreno.
+  function addMuscle(workoutId, muscle) {
+    return changeWorkout(workoutId, w => { withMuscle(w, muscle); });
   }
 
   // ---------- Historial: "la última vez" y sugerencias ----------
@@ -268,6 +289,7 @@
       .map(entry => ({
         name: entry.name,
         key: nameKey(entry.name),
+        muscle: entry.muscle || null,
         detailsText: catalogInfo.detailsText(entry),
         lastTime: lastTimeView(findLastTime(earlier, entry.id))
       }));
@@ -277,7 +299,31 @@
       details[entry.id] = { muscle: entry.muscle, musclePart: entry.musclePart || null, equipment: entry.equipment };
     });
 
-    return { workout, lastTimes, details, suggestions };
+    return { workout, lastTimes, details, suggestions, sections: buildSections(workout, catalog) };
+  }
+
+  // El entreno organizado por músculo: [{ muscle, label, exercises }].
+  // Salen los músculos elegidos y los de sus ejercicios (por si se cambió
+  // el músculo de un ejercicio en el catálogo), en el orden de siempre.
+  // "Sin músculo" (ejercicios sin músculo) va la PRIMERA, para que no se
+  // pierda debajo de las demás; también sale si el entreno no tiene ningún
+  // músculo, para poder añadir ejercicios.
+  function buildSections(workout, catalog) {
+    const muscleOf = new Map(catalog.map(entry => [entry.id, entry.muscle]));
+    const muscles = catalogInfo.sortMuscles([...new Set([
+      ...workout.muscles,
+      ...workout.exercises.map(ex => muscleOf.get(ex.exerciseId))
+    ])]);
+    const sections = muscles.map(muscle => ({
+      muscle,
+      label: catalogInfo.muscleLabel(muscle),
+      exercises: workout.exercises.filter(ex => muscleOf.get(ex.exerciseId) === muscle)
+    }));
+    const loose = workout.exercises.filter(ex => !muscles.includes(muscleOf.get(ex.exerciseId)));
+    if (loose.length || muscles.length === 0) {
+      sections.unshift({ muscle: null, label: 'Sin músculo', exercises: loose });
+    }
+    return sections;
   }
 
   function removeExercise(workoutId, exerciseId) {
@@ -328,6 +374,7 @@
     deleteWorkout,
     deleteWorkouts,
     addExercise,
+    addMuscle,
     removeExercise,
     addSet,
     removeSet,

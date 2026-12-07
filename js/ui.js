@@ -283,16 +283,27 @@
     );
   }
 
+  // Secciones abiertas o cerradas de cada entreno, para que no cambien al
+  // redibujar (p. ej. al añadir una serie). Clave: id del entreno.
+  const openSections = new Map();
+
   // ---------- Pantalla: detalle de un entreno ----------
-  // view: { workout, lastTimes, details, suggestions } (ver workouts.getWorkoutView)
+  // view: { workout, lastTimes, details, suggestions, sections } (ver workouts.getWorkoutView)
   // options.openDetailsFor: id de catálogo cuyo selector de músculo/equipo
   //   se abre ya desplegado (un ejercicio recién creado)
-  // actions: onAddExercise(name), onRemoveExercise(exId), onAddSet(exId),
+  // options.openMuscle: sección de músculo que se abre (null = "Sin músculo")
+  // actions: onAddExercise(name, muscle), onRemoveExercise(exId), onAddSet(exId),
   //          onRemoveSet(exId, index), onUpdateSet(exId, index, field, raw),
   //          onUpdateDetails(catalogId, { muscle | equipment }), onRepeat()
   function showWorkout(view, actions, options = {}) {
-    const { workout, lastTimes, details, suggestions } = view;
+    const { workout, lastTimes, details, suggestions, sections } = view;
     setFooterVisible(false);
+
+    // Sección abierta: lo que eligió el usuario; si no, abierta si tiene ejercicios.
+    if (!openSections.has(workout.id)) openSections.set(workout.id, new Map());
+    const opened = openSections.get(workout.id);
+    const sectionKey = muscle => muscle || 'none';
+    if ('openMuscle' in options) opened.set(sectionKey(options.openMuscle), true);
 
     // Muestra los errores sin romper la pantalla.
     const errorBox = el('p', { class: 'form-error', role: 'alert' });
@@ -351,61 +362,106 @@
         : null
     );
 
-    const exercises = workout.exercises.length === 0
-      ? el('p', { class: 'empty-hint', text: 'Todavía no hay ejercicios. Añade el primero abajo.' })
-      : el('div', { class: 'list' }, workout.exercises.map(ex => exerciseCard({
-          ex,
-          lastTime: lastTimes[ex.id],
-          info: details[ex.exerciseId],
-          openDetails: ex.exerciseId === options.openDetailsFor,
-          actions,
-          run,
-          onDetailsChanged
-        })));
-
-    const nameInput = el('input', {
-      type: 'text', id: 'f-exercise', placeholder: 'Ej.: Sentadilla',
-      maxlength: '60', autocomplete: 'off', enterkeyhint: 'done'
-    });
-    const addForm = el('form', {
-      class: 'add-exercise',
-      onsubmit: (event) => {
-        event.preventDefault();
-        run(() => actions.onAddExercise(nameInput.value));
-      }
-    },
-      el('label', { class: 'field', for: 'f-exercise' },
-        el('span', { text: 'Añadir ejercicio' }),
-        el('div', { class: 'inline-row' },
-          nameInput,
-          el('button', { class: 'btn btn-primary', type: 'submit' }, 'Añadir')
+    // Una sección por músculo: se abre y se cierra tocando su nombre.
+    function muscleSection(section) {
+      const key = sectionKey(section.muscle);
+      const n = section.exercises.length;
+      const box = el('details', { class: 'muscle-section' },
+        el('summary', { class: 'muscle-head' },
+          el('span', { class: 'muscle-name', text: section.label }),
+          el('span', { class: 'muscle-count', text: n === 0 ? 'Sin ejercicios' : n === 1 ? '1 ejercicio' : n + ' ejercicios' })
+        ),
+        el('div', { class: 'muscle-body' },
+          section.exercises.map(ex => exerciseCard({
+            ex,
+            lastTime: lastTimes[ex.id],
+            info: details[ex.exerciseId],
+            openDetails: ex.exerciseId === options.openDetailsFor,
+            actions,
+            run,
+            onDetailsChanged
+          })),
+          addExerciseForm(section.muscle, section.label)
         )
-      )
-    );
-
-    // Sugerencias: los ejercicios ya usados, filtrados según lo que escribes.
-    // Pulsar una la añade directamente.
-    const suggestionBox = el('div', { class: 'suggestions' });
-    function updateSuggestions() {
-      const typed = window.GymApp.utils.nameKey(nameInput.value);
-      const matches = suggestions.filter(s => s.key.includes(typed)).slice(0, 6);
-      suggestionBox.replaceChildren(...matches.map(s =>
-        el('button', {
-          class: 'suggestion', type: 'button',
-          onclick: () => run(() => actions.onAddExercise(s.name))
-        },
-          el('span', { class: 'suggestion-name', text: s.name }),
-          s.detailsText ? el('span', { class: 'suggestion-last', text: s.detailsText }) : null,
-          s.lastTime
-            ? el('span', { class: 'suggestion-last', text: 'Última vez: ' + s.lastTime.setsText })
-            : null
-        )
-      ));
+      );
+      box.open = opened.has(key) ? opened.get(key) : n > 0;
+      box.addEventListener('toggle', () => opened.set(key, box.open));
+      return box;
     }
-    nameInput.addEventListener('input', updateSuggestions);
-    updateSuggestions();
 
-    screen('workout:' + workout.id, header, exercises, errorBox, addForm, suggestionBox);
+    // "Añadir ejercicio" dentro de un músculo. Sin escribir nada, sugiere los
+    // del catálogo de ese músculo; al escribir, primero los de ese músculo y
+    // después los demás que coincidan. Pulsar una sugerencia la añade.
+    function addExerciseForm(muscle, label) {
+      const id = 'f-exercise-' + sectionKey(muscle);
+      const nameInput = el('input', {
+        type: 'text', id, placeholder: 'Nombre del ejercicio',
+        maxlength: '60', autocomplete: 'off', enterkeyhint: 'done'
+      });
+      const form = el('form', {
+        class: 'add-exercise',
+        onsubmit: (event) => {
+          event.preventDefault();
+          run(() => actions.onAddExercise(nameInput.value, muscle));
+        }
+      },
+        el('label', { class: 'field', for: id },
+          el('span', { text: muscle ? 'Añadir ejercicio de ' + label.toLowerCase() : 'Añadir ejercicio' }),
+          el('div', { class: 'inline-row' },
+            nameInput,
+            el('button', { class: 'btn btn-primary', type: 'submit' }, 'Añadir')
+          )
+        )
+      );
+
+      // En "Sin músculo" se sugieren todos.
+      const own = muscle ? suggestions.filter(s => s.muscle === muscle) : suggestions;
+      const others = muscle ? suggestions.filter(s => s.muscle !== muscle) : [];
+      const suggestionBox = el('div', { class: 'suggestions' });
+      function updateSuggestions() {
+        const typed = window.GymApp.utils.nameKey(nameInput.value);
+        const matches = typed
+          ? [...own, ...others].filter(s => s.key.includes(typed))
+          : own;
+        suggestionBox.replaceChildren(...matches.slice(0, 6).map(s =>
+          el('button', {
+            class: 'suggestion', type: 'button',
+            onclick: () => run(() => actions.onAddExercise(s.name, muscle))
+          },
+            el('span', { class: 'suggestion-name', text: s.name }),
+            s.detailsText ? el('span', { class: 'suggestion-last', text: s.detailsText }) : null,
+            s.lastTime
+              ? el('span', { class: 'suggestion-last', text: 'Última vez: ' + s.lastTime.setsText })
+              : null
+          )
+        ));
+      }
+      nameInput.addEventListener('input', updateSuggestions);
+      updateSuggestions();
+
+      return el('div', { class: 'add-exercise-box' }, form, suggestionBox);
+    }
+
+    const sectionList = el('div', { class: 'muscle-sections' }, sections.map(muscleSection));
+    const editMuscles = el('a', {
+      class: 'link-btn', href: '#/entreno/' + encodeURIComponent(workout.id) + '/editar'
+    }, '+ Añadir otro músculo');
+
+    screen('workout:' + workout.id, header, errorBox, sectionList, editMuscles);
+  }
+
+  // Aviso corto abajo de la pantalla, que desaparece solo.
+  let toastTimer = null;
+  function showToast(text) {
+    let toast = document.getElementById('toast');
+    if (!toast) {
+      toast = el('div', { id: 'toast', class: 'toast', role: 'status' });
+      document.body.append(toast);
+    }
+    toast.textContent = text;
+    toast.classList.add('toast-on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('toast-on'), 3500);
   }
 
   // Músculo y equipo de un ejercicio: una línea que se pulsa para
@@ -568,5 +624,5 @@
       el('a', { class: 'back-link', href: '#/' }, '‹ Volver a la lista'));
   }
 
-  window.GymApp.ui = { showList, showWorkoutForm, showWorkout, showError };
+  window.GymApp.ui = { showList, showWorkoutForm, showWorkout, showToast, showError };
 })();

@@ -33,15 +33,18 @@
   }
 
   // Pantalla de un entreno: cada acción guarda y vuelve a dibujar.
-  // openDetailsFor: ejercicio recién creado, para abrirle ya el selector
-  // de músculo y equipo.
-  async function showWorkout(id, openDetailsFor = null) {
-    const redraw = (open = null) => showWorkout(id, open);
+  // options.openDetailsFor: ejercicio (id de catálogo) al que abrir ya el
+  //   selector de músculo y equipo (p. ej. uno recién creado).
+  // options.openMuscle: sección de músculo que se abre (null = "Sin músculo").
+  async function showWorkout(id, options = {}) {
+    const redraw = (opts = {}) => showWorkout(id, opts);
     const view = await workouts.getWorkoutView(id);
     ui.showWorkout(view, {
-      onAddExercise: async (name) => {
-        const added = await workouts.addExercise(id, name);
-        await redraw(added.created ? added.exerciseId : null);
+      // muscle: la sección donde se añade (null = "Sin músculo").
+      onAddExercise: async (name, muscle) => {
+        const added = await workouts.addExercise(id, name, muscle);
+        await redraw({ openDetailsFor: added.created ? added.exerciseId : null, openMuscle: added.muscle });
+        if (added.moved) ui.showToast(added.name + ' se ha guardado en ' + catalog.muscleLabel(added.muscle));
       },
       // Copia el entreno con fecha de hoy y abre la copia
       // (el botón "atrás" vuelve al original).
@@ -49,14 +52,22 @@
         const copy = await workouts.repeatWorkout(id);
         goTo(workoutPath(copy.id));
       },
-      // Cambiar músculo o equipo no redibuja (la tarjeta se actualiza sola).
-      onUpdateDetails: (catalogId, changes) => catalog.updateDetails(catalogId, changes),
+      // Cambiar parte o equipo no redibuja (la tarjeta se actualiza sola).
+      // Cambiar el músculo sí: el ejercicio pasa a la sección de su músculo.
+      onUpdateDetails: async (catalogId, changes) => {
+        const saved = await catalog.updateDetails(catalogId, changes);
+        if ('muscle' in changes) {
+          await workouts.addMuscle(id, saved.muscle);
+          await redraw({ openDetailsFor: catalogId, openMuscle: saved.muscle });
+        }
+        return saved;
+      },
       onRemoveExercise: async (exId) => { await workouts.removeExercise(id, exId); await redraw(); },
       onAddSet: async (exId) => { await workouts.addSet(id, exId); await redraw(); },
       onRemoveSet: async (exId, index) => { await workouts.removeSet(id, exId, index); await redraw(); },
       // Al cambiar un número no hace falta redibujar (así no se pierde el cursor).
       onUpdateSet: (exId, index, field, raw) => workouts.updateSet(id, exId, index, field, raw)
-    }, { openDetailsFor });
+    }, options);
   }
 
   async function showEditWorkout(id) {

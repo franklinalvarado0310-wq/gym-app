@@ -250,6 +250,38 @@ main {
 
 .add-exercise { margin-top: 24px; }
 
+/* ===== Entreno organizado por músculo ===== */
+.muscle-sections { display: grid; gap: 14px; margin-top: 24px; }
+.muscle-section { border: 1px solid var(--surface-2); border-radius: var(--radius); }
+.muscle-head {
+  display: flex; align-items: center; gap: 12px;
+  min-height: var(--tap); padding: 10px 16px;
+  cursor: pointer; list-style: none;
+}
+.muscle-head::-webkit-details-marker { display: none; }
+/* Flecha que gira al abrir */
+.muscle-head::before {
+  content: '›'; flex: none; width: 1em; font-size: 1.4rem; line-height: 1;
+  color: var(--accent); transition: transform 0.15s;
+}
+.muscle-section[open] > .muscle-head::before { transform: rotate(90deg); }
+.muscle-name { font-size: 1.15rem; font-weight: 700; flex: 1; }
+.muscle-count { color: var(--text-dim); font-size: 0.9rem; }
+.muscle-body { display: grid; gap: 12px; padding: 0 10px 14px; }
+.muscle-body .add-exercise { margin-top: 4px; }
+.muscle-sections + .link-btn { margin-top: 16px; display: inline-flex; align-items: center; text-decoration: none; }
+
+/* Aviso corto abajo ("Fondos se ha guardado en Tríceps") */
+.toast {
+  position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 20;
+  transform: translate(-50%, 20px); max-width: calc(100% - 40px);
+  padding: 12px 18px; border-radius: var(--radius);
+  background: var(--surface-2); color: var(--text); border: 1px solid var(--accent);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+  opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s;
+}
+.toast-on { opacity: 1; transform: translate(-50%, 0); }
+
 /* Músculo y equipo */
 .tags-btn {
   justify-self: start;
