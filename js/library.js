@@ -1,6 +1,7 @@
 /*
  * library.js — biblioteca de ejercicios recomendados, por músculo.
- * Solo datos: nombre, parte (o null) y equipo, con los códigos de catalog.js.
+ * Solo datos: nombre, parte (o null), equipo y músculos secundarios, con los
+ * códigos de catalog.js.
  * Al añadir uno al entreno se guarda como un ejercicio más del catálogo.
  *
  * Regla: cada nombre sale en UN solo músculo (así "la última vez" no se mezcla).
@@ -10,19 +11,28 @@
 
   const { nameKey } = window.GymApp.utils;
 
-  // Atajo para escribir las listas: [nombre, equipo, parte]
+  // Atajo para escribir las listas: [nombre, equipo, parte, secundarios]
+  // secundarios: músculos que ayudan, como 'triceps' (el músculo entero) o
+  // 'shoulders/front' (músculo/parte). Por ahora solo los tienen los 20
+  // ejercicios con ficha en guide.js; los demás, [] (sin datos todavía).
   function list(items) {
-    return items.map(([name, equipment, part = null]) => ({ name, equipment, part }));
+    return items.map(([name, equipment, part = null, secondary = []]) => ({
+      name, equipment, part,
+      secondary: secondary.map(code => {
+        const [muscle, musclePart = null] = code.split('/');
+        return { muscle, part: musclePart };
+      })
+    }));
   }
 
   const LIBRARY = {
     chest: list([
       ['Press inclinado con barra', 'barbell', 'upper'],
-      ['Press inclinado con mancuernas', 'dumbbell', 'upper'],
+      ['Press inclinado con mancuernas', 'dumbbell', 'upper', ['shoulders/front', 'triceps']],
       ['Press inclinado en máquina', 'machine', 'upper'],
       ['Aperturas inclinadas con mancuernas', 'dumbbell', 'upper'],
       ['Cruce de poleas de abajo arriba', 'cable', 'upper'],
-      ['Press banca con barra', 'barbell', 'middle'],
+      ['Press banca con barra', 'barbell', 'middle', ['shoulders/front', 'triceps']],
       ['Press banca con mancuernas', 'dumbbell', 'middle'],
       ['Press de pecho en máquina', 'machine', 'middle'],
       ['Aperturas con mancuernas', 'dumbbell', 'middle'],
@@ -34,14 +44,14 @@
       ['Cruce de poleas de arriba abajo', 'cable', 'lower']
     ]),
     back: list([
-      ['Dominadas', 'bodyweight', 'lats'],
+      ['Dominadas', 'bodyweight', 'lats', ['biceps', 'forearms', 'traps/lower']],
       ['Dominadas supinas', 'bodyweight', 'lats'],
       ['Dominadas asistidas', 'machine', 'lats'],
-      ['Jalón al pecho', 'cable', 'lats'],
+      ['Jalón al pecho', 'cable', 'lats', ['biceps', 'shoulders/rear']],
       ['Jalón con agarre estrecho', 'cable', 'lats'],
       ['Pullover en polea alta', 'cable', 'lats'],
       ['Remo con mancuerna a una mano', 'dumbbell', 'lats'],
-      ['Remo con barra', 'barbell', 'mid'],
+      ['Remo con barra', 'barbell', 'mid', ['biceps', 'shoulders/rear', 'lower_back']],
       ['Remo en T', 'barbell', 'mid'],
       ['Remo en polea baja', 'cable', 'mid'],
       ['Remo en máquina', 'machine', 'mid'],
@@ -49,13 +59,13 @@
       ['Remo invertido', 'bodyweight', 'mid']
     ]),
     shoulders: list([
-      ['Press militar con barra', 'barbell', 'front'],
+      ['Press militar con barra', 'barbell', 'front', ['triceps', 'shoulders/side', 'traps/upper']],
       ['Press de hombros con mancuernas', 'dumbbell', 'front'],
       ['Press de hombros en máquina', 'machine', 'front'],
       ['Press Arnold', 'dumbbell', 'front'],
       ['Elevaciones frontales con mancuernas', 'dumbbell', 'front'],
       ['Elevaciones frontales en polea', 'cable', 'front'],
-      ['Elevaciones laterales con mancuernas', 'dumbbell', 'side'],
+      ['Elevaciones laterales con mancuernas', 'dumbbell', 'side', ['traps/upper', 'shoulders/front']],
       ['Elevaciones laterales en polea', 'cable', 'side'],
       ['Elevaciones laterales en máquina', 'machine', 'side'],
       ['Remo al mentón con agarre ancho', 'barbell', 'side'],
@@ -94,10 +104,10 @@
       ['Curl en máquina', 'machine', 'short'],
       ['Curl araña', 'dumbbell', 'short'],
       ['Curl concentrado', 'dumbbell', 'short'],
-      ['Curl martillo', 'dumbbell', 'brachialis'],
+      ['Curl martillo', 'dumbbell', 'brachialis', ['forearms/brachioradialis']],
       ['Curl martillo en polea con cuerda', 'cable', 'brachialis'],
       ['Curl martillo cruzado', 'dumbbell', 'brachialis'],
-      ['Curl con barra', 'barbell'],
+      ['Curl con barra', 'barbell', null, ['forearms']],
       ['Curl con barra Z', 'barbell'],
       ['Curl con mancuernas', 'dumbbell'],
       ['Curl en polea', 'cable']
@@ -112,7 +122,7 @@
       ['Extensión en polea con barra', 'cable', 'lat_med'],
       ['Extensión en polea con cuerda', 'cable', 'lat_med'],
       ['Press banca agarre cerrado', 'barbell', 'lat_med'],
-      ['Fondos en paralelas', 'bodyweight', 'lat_med'],
+      ['Fondos en paralelas', 'bodyweight', 'lat_med', ['chest/lower', 'shoulders/front']],
       ['Flexiones diamante', 'bodyweight', 'lat_med'],
       ['Extensión en polea con agarre invertido', 'cable', 'lat_med'],
       ['Extensión en polea a una mano con agarre invertido', 'cable', 'lat_med'],
@@ -144,7 +154,7 @@
     ]),
     abs: list([
       // Recto abdominal: encoger el tronco o subir las piernas.
-      ['Crunch', 'bodyweight', 'rectus'],
+      ['Crunch', 'bodyweight', 'rectus', ['abs/obliques']],
       ['Crunch inverso', 'bodyweight', 'rectus'],
       ['Crunch en polea', 'cable', 'rectus'],
       ['Crunch en máquina', 'machine', 'rectus'],
@@ -167,7 +177,7 @@
       ['Hiperextensiones con mancuerna', 'dumbbell'],
       ['Extensión lumbar en máquina', 'machine'],
       ['Hiperextensión inversa', 'machine'],
-      ['Peso muerto con barra', 'barbell'],
+      ['Peso muerto con barra', 'barbell', null, ['glutes', 'hamstrings', 'traps', 'forearms']],
       ['Peso muerto con mancuernas', 'dumbbell'],
       ['Rack pull (peso muerto desde soportes)', 'barbell'],
       ['Buenos días con barra', 'barbell'],
@@ -175,7 +185,7 @@
       ['Perro de caza (bird dog)', 'bodyweight']
     ]),
     glutes: list([
-      ['Hip thrust con barra', 'barbell'],
+      ['Hip thrust con barra', 'barbell', null, ['hamstrings', 'quads']],
       ['Hip thrust en máquina', 'machine'],
       ['Puente de glúteos', 'bodyweight'],
       ['Puente de glúteos a una pierna', 'bodyweight'],
@@ -193,22 +203,22 @@
       ['Extensión de cuádriceps a una pierna', 'machine', 'rectus'],
       ['Sentadilla sissy', 'bodyweight', 'rectus'],
       // Vastos: sentadillas, prensa y zancadas.
-      ['Sentadilla con barra', 'barbell', 'vasti'],
+      ['Sentadilla con barra', 'barbell', 'vasti', ['glutes', 'adductors', 'lower_back']],
       ['Sentadilla frontal', 'barbell', 'vasti'],
       ['Sentadilla en multipower', 'machine', 'vasti'],
       ['Sentadilla hack', 'machine', 'vasti'],
       ['Sentadilla péndulo', 'machine', 'vasti'],
-      ['Prensa de piernas', 'machine', 'vasti'],
+      ['Prensa de piernas', 'machine', 'vasti', ['glutes', 'adductors']],
       ['Sentadilla goblet', 'dumbbell', 'vasti'],
       ['Zancadas con mancuernas', 'dumbbell', 'vasti'],
       ['Zancadas con barra', 'barbell', 'vasti'],
       ['Sentadilla con peso corporal', 'bodyweight', 'vasti']
     ]),
     hamstrings: list([
-      ['Peso muerto rumano con barra', 'barbell'],
+      ['Peso muerto rumano con barra', 'barbell', null, ['glutes', 'lower_back', 'forearms']],
       ['Peso muerto rumano con mancuernas', 'dumbbell'],
       ['Peso muerto con piernas rígidas', 'barbell'],
-      ['Curl femoral tumbado', 'machine'],
+      ['Curl femoral tumbado', 'machine', null, ['calves/gastroc']],
       ['Curl femoral sentado', 'machine'],
       ['Curl femoral de pie', 'machine'],
       ['Curl femoral en polea', 'cable'],
@@ -218,7 +228,7 @@
     ]),
     calves: list([
       // Gemelo: con la rodilla estirada.
-      ['Elevación de talones de pie en máquina', 'machine', 'gastroc'],
+      ['Elevación de talones de pie en máquina', 'machine', 'gastroc', ['calves/soleus']],
       ['Elevación de talones en prensa', 'machine', 'gastroc'],
       ['Elevación de talones en multipower', 'machine', 'gastroc'],
       ['Elevación de talones tipo burro', 'machine', 'gastroc'],

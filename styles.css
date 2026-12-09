@@ -545,3 +545,39 @@ main {
 .photo-viewer-img img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; }
 .photo-viewer-actions { width: 100%; max-width: 420px; margin: 0 auto; display: grid; gap: 10px; }
 .photo-viewer-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+/* ===== Ver ejercicio (nombre que se toca, y su pantalla) ===== */
+/* Nombre del ejercicio en la tarjeta: se toca para ver el ejercicio */
+.title-link {
+  padding: 0; border: 0; background: none;
+  color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.title-link-arrow { margin-left: 6px; color: var(--accent); font-weight: 700; }
+
+/* Recomendado: nombre (ver ejercicio) + botón "+" (añadir) */
+.rec-row { display: grid; grid-template-columns: 1fr var(--tap); gap: 8px; }
+.rec-add {
+  min-height: var(--tap);
+  background: var(--surface-2); color: var(--accent);
+  border: 0; border-radius: var(--radius);
+  font: inherit; font-size: 1.6rem; font-weight: 700; line-height: 1;
+  cursor: pointer;
+}
+.rec-add:active { background: var(--accent); color: var(--accent-text); }
+
+/* Zona de la animación (o del vídeo) */
+.exercise-media {
+  display: grid; place-items: center;
+  aspect-ratio: 4 / 3;
+  margin-bottom: 20px;
+  background: var(--surface); border-radius: var(--radius);
+  overflow: hidden;
+}
+.exercise-media-empty { color: var(--text-dim); border: 2px dashed var(--surface-2); background: transparent; }
+.exercise-video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+
+.exercise-block { margin-bottom: 22px; }
+.block-title { margin: 0 0 10px; font-size: 1.05rem; color: var(--accent); }
+.muscle-line { margin: 8px 0 0; }
+.muscle-line.dim { color: var(--text-dim); }
+.tips { margin: 0; padding-left: 1.4em; display: grid; gap: 8px; }

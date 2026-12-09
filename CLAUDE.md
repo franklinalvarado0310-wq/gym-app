@@ -7,6 +7,12 @@ App web para el móvil para apuntar entrenos de gimnasio. Se llama **"Fibra a Fi
 - **Estado:** todos los pasos (1–17) publicados en GitHub Pages; el último, el paso 13 (foto de la máquina), el 9 dic 2026, `CACHE_VERSION` = `v5`.
 
 ## Dónde lo dejamos (9 dic 2026)
+- **Paso 18 "Ver ejercicio", en curso.** Plan aprobado por Franklin el 9 dic 2026: tocar el nombre de un ejercicio (en su tarjeta del entreno y en Recomendados, donde ahora el "+" de la derecha es lo que añade) abre `#/entreno/<id>/ejercicio/<nombre>` (dentro del entreno: no cuenta como salir de él, así un entreno vacío no se borra). Pantalla: nombre, zona grande de animación, figura con el principal en verde fuerte y los secundarios en verde apagado (`bodyFigure(..., { planned, labels })`; `planned` admite partes), "Principal / Secundarios" en texto, equipo, 4 consejos; "+ Añadir a este entreno" si aún no está. Músculo/parte/equipo del catálogo del usuario si ya lo tiene; secundarios en `library.js` (4.º dato: `'shoulders/front'`); consejos, equipo y animación en `js/guide.js`, por nombre exacto de Recomendados (Franklin usará esos nombres; sin equivalentes). Sin cambio de versión de datos. Hueco para vídeos grabados por Franklin: `media: { type: 'video', src }` en `guide.js` (ya se reproduce en bucle y sin sonido); falta decidir si irán en la carpeta `videos/` de la app o se añadirán desde el móvil como las fotos.
+  - 20 ejercicios aprobados: Press banca con barra, Press inclinado con mancuernas, Dominadas, Jalón al pecho, Remo con barra, Press militar con barra, Elevaciones laterales con mancuernas, Curl con barra, Curl martillo, Extensión en polea con cuerda, Fondos en paralelas, Sentadilla con barra, Prensa de piernas, Extensión de cuádriceps, Peso muerto rumano con barra, Curl femoral tumbado, Hip thrust con barra, Elevación de talones de pie en máquina, Peso muerto con barra, Crunch ("Remo en polea baja" y "Face pull" cambiados por talones y Crunch; Plancha no, porque es estática).
+  - 18a pantalla sin animación ("Animación próximamente"); al volver al entreno se recupera la altura de la pantalla → ✅ probado y con commit.
+  - 18b animación: muñeco de líneas gruesas y puntas redondeadas, cuerpo gris, lo que trabaja en verde, material en gris claro, casi siempre de lado; inicio ↔ final en bucle con pausa; tocar = pausa; quieta con "reducir movimiento". 3 de muestra (press banca, sentadilla, curl con barra) y parar para que Franklin apruebe el estilo.
+  - 18c las 17 animaciones restantes. 18d publicar (`CACHE_VERSION` v6).
+  - Ojo al editar con PowerShell 5.1: un `.ps1` sin BOM se lee como ANSI y estropea tildes y "›" (pasó en el 18a); usar la herramienta Edit o pasar el texto en el propio comando.
 - **Paso 13 (foto de la máquina), terminado y publicado.** Plan aprobado por Franklin el 9 dic 2026: una foto por ejercicio del catálogo (sale en todos los entrenos con ese ejercicio), solo en la tarjeta del ejercicio, móvil Android. Fotos en IndexedDB (base `gymapp-photos`, almacén `photos`, clave = id del catálogo, valor `{ blob, updatedAt }`), solo desde `storage.js`; sin cambio de versión de datos.
   - 13a hacer/elegir la foto (`<input type="file" accept="image/*">`; al tocar "📷 Foto" o "Cambiar foto" se pregunta con `ui.ask`: "📷 Hacer foto" = `capture="environment"`, abre directamente la cámara trasera; "🖼️ Galería" = sin `capture`, selector de fotos. Arreglo del 9 dic 2026: en el Android de Franklin, sin `capture` solo salía el selector de Fotos, sin cámara; v5), reducirla (`js/photo.js`: lado mayor 1200 px, JPEG 0.8, ~100–250 KB), cuadradito de 72 px a la derecha de la tarjeta ("📷 Foto" si no hay), verla en grande al tocarla ("atrás" del móvil la cierra con `history.pushState`, sin salir del entreno). Se pide `navigator.storage.persist()` al guardar la primera. → ✅ probado y con commit.
   - 13b "Cambiar foto" / "Borrar foto" / "Cerrar" en la foto en grande (borrar pregunta con `ui.ask`, que va por encima de la foto: z-index 50). → ✅ probado y con commit.
@@ -131,7 +137,8 @@ licencias/      copia literal de LICENSE y NOTICE de body-muscles
 js/utils.js     pequeñas ayudas compartidas (comparar nombres, etc.)
 js/storage.js   ÚNICO módulo que lee/escribe datos
 js/catalog.js   listas de músculos, partes, equipos y divisiones (códigos fijos + nombre visible) y cambiarlos
-js/library.js   ejercicios recomendados por músculo (solo datos: nombre, parte, equipo)
+js/library.js   ejercicios recomendados por músculo (solo datos: nombre, parte, equipo, secundarios)
+js/guide.js     fichas de "Ver ejercicio": equipo necesario, consejos y animación/vídeo (solo datos)
 js/body-paths.js  trazos SVG de la figura (de body-muscles, Apache 2.0; solo datos)
 js/body.js      figura del cuerpo (qué músculo es cada trazo y colorearlo) y dibujos de detalle de las partes
 js/photo.js     elegir una foto (cámara o galería) y reducirla de tamaño (no guarda nada)
@@ -140,7 +147,7 @@ js/ui.js        dibuja las pantallas
 js/backup.js    exportar / importar
 js/app.js       arranque y cambio de pantallas
 ```
-Los JS son scripts clásicos (no `type="module"`), para que la app se pueda abrir con doble clic (`file://`) al probar. Cada archivo se cuelga del objeto global `window.GymApp` (p. ej. `GymApp.storage`) y se cargan en orden en `index.html`: utils → storage → catalog → library → body-paths → body → photo → workouts → ui → backup → app.
+Los JS son scripts clásicos (no `type="module"`), para que la app se pueda abrir con doble clic (`file://`) al probar. Cada archivo se cuelga del objeto global `window.GymApp` (p. ej. `GymApp.storage`) y se cargan en orden en `index.html`: utils → storage → catalog → library → guide → body-paths → body → photo → workouts → ui → backup → app.
 
 Músculos, partes y equipos se guardan por su **código** (p. ej. `chest`, `upper`, `barbell`), nunca por el nombre visible; la figura del cuerpo usa esos códigos. Las divisiones igual (`upper`, `push`, `custom`...). Datos en la versión 4 (`schemaVersion: 4`: la 3 añadió `musclePart`; la 4 añade `split` y `muscles` a cada entreno, y los entrenos antiguos pasan a `custom` con los músculos de sus ejercicios).
 

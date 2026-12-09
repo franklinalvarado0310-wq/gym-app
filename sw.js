@@ -20,6 +20,7 @@ const APP_FILES = [
   './js/storage.js',
   './js/catalog.js',
   './js/library.js',
+  './js/guide.js',
   './js/body-paths.js',
   './js/body.js',
   './js/photo.js',

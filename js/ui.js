@@ -28,11 +28,17 @@
 
   // Cambia el contenido. Solo vuelve arriba del todo si es otra pantalla
   // (al añadir una serie no queremos que la página salte).
+  // Al volver de "Ver ejercicio" al entreno, se vuelve a la misma altura.
   let currentScreen = null;
+  const scrollMemory = new Map();
   function screen(key, ...children) {
     const root = document.getElementById('app');
+    if (currentScreen) scrollMemory.set(currentScreen, window.scrollY);
     root.replaceChildren(...children.filter(child => child != null));
-    if (key !== currentScreen) window.scrollTo(0, 0);
+    if (key !== currentScreen) {
+      const back = currentScreen && currentScreen.startsWith('exercise:') && scrollMemory.has(key);
+      window.scrollTo(0, back ? scrollMemory.get(key) : 0);
+    }
     currentScreen = key;
   }
 
@@ -347,7 +353,8 @@
   //          onRemoveSet(exId, index), onUpdateSet(exId, index, field, raw),
   //          onUpdateDetails(catalogId, { muscle | equipment }), onRepeat(),
   //          onDiscard(), onHome({ discard }), onBack(),
-  //          onLoadPhoto(catalogId), onSavePhoto(catalogId, file), onDeletePhoto(catalogId)
+  //          onLoadPhoto(catalogId), onSavePhoto(catalogId, file), onDeletePhoto(catalogId),
+  //          onOpenExercise(name)
   function showWorkout(view, actions, options = {}) {
     const { workout, lastTimes, details, suggestions, recommended, sections } = view;
     setFooterVisible(false);
@@ -566,12 +573,20 @@
       const items = muscle ? recommended.filter(r => r.muscle === muscle) : [];
       if (items.length === 0) return null;
 
-      const button = r => el('button', {
-        class: 'suggestion', type: 'button',
-        onclick: () => run(() => actions.onAddExercise(r.name, muscle))
-      },
-        el('span', { class: 'suggestion-name', text: r.name }),
-        r.equipmentText ? el('span', { class: 'suggestion-last', text: r.equipmentText }) : null
+      // Tocar el nombre abre "Ver ejercicio"; el "+" lo añade al entreno.
+      const button = r => el('div', { class: 'rec-row' },
+        el('button', {
+          class: 'suggestion', type: 'button', 'aria-label': 'Ver ejercicio: ' + r.name,
+          onclick: () => run(() => actions.onOpenExercise(r.name))
+        },
+          el('span', { class: 'suggestion-name' }, r.name,
+            el('span', { class: 'title-link-arrow', 'aria-hidden': 'true', text: '›' })),
+          r.equipmentText ? el('span', { class: 'suggestion-last', text: r.equipmentText }) : null
+        ),
+        el('button', {
+          class: 'rec-add', type: 'button', 'aria-label': 'Añadir ' + r.name + ' al entreno',
+          onclick: () => run(() => actions.onAddExercise(r.name, muscle))
+        }, '+')
       );
 
       const parts = C.partsOf(muscle);
@@ -761,7 +776,12 @@
 
     return el('section', { class: 'card exercise' },
       el('div', { class: 'exercise-head' },
-        el('h3', { class: 'card-title', text: ex.name }),
+        // El nombre abre la pantalla "Ver ejercicio".
+        el('h3', { class: 'card-title' },
+          el('button', {
+            class: 'title-link', type: 'button', 'aria-label': 'Ver ejercicio: ' + ex.name,
+            onclick: () => run(() => actions.onOpenExercise(ex.name))
+          }, ex.name, el('span', { class: 'title-link-arrow', 'aria-hidden': 'true', text: '›' }))),
         el('button', {
           class: 'text-btn danger', type: 'button',
           onclick: () => {
@@ -948,6 +968,90 @@
     });
   }
 
+  // ---------- Pantalla: ver ejercicio ----------
+  // view: ver workouts.getExerciseView.
+  // actions: onBack(), onAdd() (añadirlo al entreno del que se viene).
+  function showExercise(view, actions) {
+    setFooterVisible(false);
+    const B = window.GymApp.body;
+    const errorBox = el('p', { class: 'form-error', role: 'alert' });
+    async function run(task) {
+      errorBox.textContent = '';
+      try { return await task(); } catch (err) { errorBox.textContent = err.message; }
+    }
+
+    const primary = view.muscle ? C.muscleText({ muscle: view.muscle, musclePart: view.part }) : '';
+    const secondary = view.secondary.map(s => C.muscleText({ muscle: s.muscle, musclePart: s.part }));
+    const hasGuide = view.tips.length > 0;
+
+    // Músculos: figura (principal fuerte, secundarios apagados) y en texto.
+    const muscles = el('section', { class: 'exercise-block' },
+      el('h3', { class: 'block-title', text: 'Músculos' }),
+      view.muscle
+        ? [B.bodyFigure([{ muscle: view.muscle, part: view.part }],
+            { planned: view.secondary, labels: ['Principal', 'Secundarios'] }),
+           el('p', { class: 'summary-legend' },
+             el('span', { class: 'legend-dot legend-on', 'aria-hidden': 'true' }), 'Principal',
+             secondary.length ? [el('span', { class: 'legend-dot legend-planned', 'aria-hidden': 'true' }), 'Secundarios'] : null)]
+        : null,
+      el('p', { class: 'muscle-line' }, el('strong', { text: 'Principal: ' }), primary || 'sin elegir'),
+      secondary.length || hasGuide
+        ? el('p', { class: 'muscle-line' }, el('strong', { text: 'Secundarios: ' }),
+            secondary.length ? secondary.join(', ') : 'ninguno destacado')
+        : null
+    );
+
+    const equipment = view.equipmentText
+      ? el('section', { class: 'exercise-block' },
+          el('h3', { class: 'block-title', text: 'Equipo' }),
+          el('p', { class: 'muscle-line', text: view.equipmentText }))
+      : null;
+
+    const tips = el('section', { class: 'exercise-block' },
+      el('h3', { class: 'block-title', text: 'Técnica' }),
+      hasGuide
+        ? el('ol', { class: 'tips' }, view.tips.map(t => el('li', { text: t })))
+        : el('p', { class: 'muscle-line dim', text: 'Todavía no hay animación ni consejos para este ejercicio.' })
+    );
+
+    screen('exercise:' + view.name,
+      el('div', { class: 'detail-nav' },
+        el('a', { class: 'back-link', href: '#/', onclick: event => { event.preventDefault(); actions.onBack(); } }, '‹ Volver')),
+      el('h2', { class: 'screen-title', text: view.name }),
+      exerciseMedia(view.media, view.name),
+      muscles,
+      equipment,
+      tips,
+      errorBox,
+      view.inWorkout
+        ? null
+        : el('button', {
+            class: 'btn btn-primary btn-block', type: 'button',
+            onclick: () => run(() => actions.onAdd())
+          }, '+ Añadir a este entreno')
+    );
+  }
+
+  // Zona grande de arriba de "Ver ejercicio". Preparada para varios tipos:
+  //   { type: 'video', src } → vídeo en bucle, sin sonido
+  //   (en el paso 18b, también la animación dibujada)
+  //   sin nada → "Animación próximamente"
+  function exerciseMedia(media, name) {
+    const box = el('div', { class: 'exercise-media' });
+    if (media && media.type === 'video') {
+      const video = el('video', {
+        src: media.src, class: 'exercise-video', 'aria-label': 'Vídeo: ' + name,
+        muted: '', loop: '', autoplay: '', playsinline: ''
+      });
+      video.muted = true;   // sin sonido, para que el móvil deje reproducirlo solo
+      box.append(video);
+    } else {
+      box.classList.add('exercise-media-empty');
+      box.append(el('span', { text: 'Animación próximamente' }));
+    }
+    return box;
+  }
+
   // ---------- Pantalla: error ----------
   function showError(message) {
     setFooterVisible(false);
@@ -956,5 +1060,5 @@
       el('a', { class: 'back-link', href: '#/' }, '‹ Volver al inicio'));
   }
 
-  window.GymApp.ui = { showHome, showList, showWorkoutForm, showWorkout, showToast, showError, ask, forgetPhotos };
+  window.GymApp.ui = { showHome, showList, showWorkoutForm, showWorkout, showExercise, showToast, showError, ask, forgetPhotos };
 })();

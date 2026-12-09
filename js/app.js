@@ -8,6 +8,7 @@
  *   #/nuevo/personalizado  nuevo entreno con "Personalizado" ya elegido
  *   #/entreno/<id>         detalle de un entreno
  *   #/entreno/<id>/editar  editar fecha, división, músculos, nombre y notas
+ *   #/entreno/<id>/ejercicio/<nombre>  ver ejercicio (animación, músculos, consejos)
  * Así funciona el botón "atrás" del móvil.
  */
 (function () {
@@ -104,8 +105,26 @@
         await storage.savePhoto(catalogId, blob);
         return blob;
       },
-      onDeletePhoto: (catalogId) => storage.deletePhoto(catalogId)
+      onDeletePhoto: (catalogId) => storage.deletePhoto(catalogId),
+      // Abre "Ver ejercicio" (dentro de este entreno: así no cuenta como salir de él).
+      onOpenExercise: (name) => goTo(workoutPath(id) + '/ejercicio/' + encodeURIComponent(name))
     }, options);
+  }
+
+  // Pantalla "Ver ejercicio", abierta desde el entreno "id".
+  async function showExercise(id, name) {
+    const view = await workouts.getExerciseView(id, name);
+    ui.showExercise(view, {
+      onBack: () => goBackOr(workoutPath(id)),
+      // Lo añade al entreno y vuelve a él.
+      onAdd: async () => {
+        const added = await workouts.addExercise(id, view.name, view.muscleForAdd);
+        goBackOr(workoutPath(id));
+        ui.showToast(added.moved
+          ? added.name + ' se ha guardado en ' + catalog.muscleLabel(added.muscle)
+          : added.name + ' añadido al entreno');
+      }
+    });
   }
 
   async function showEditWorkout(id) {
@@ -180,7 +199,7 @@
 
   async function render() {
     const path = location.hash.slice(1) || '/';
-    const match = path.match(/^\/entreno\/([^/]+)(\/editar)?$/);
+    const match = path.match(/^\/entreno\/([^/]+)(\/editar|\/ejercicio\/(.+))?$/);
     try {
       // Antes de dibujar, para que la lista ya no lo muestre.
       await leaveEmptyWorkout(match ? decodeURIComponent(match[1]) : null);
@@ -190,7 +209,8 @@
         await showList();
       } else if (match) {
         const id = decodeURIComponent(match[1]);
-        if (match[2]) await showEditWorkout(id);
+        if (match[3]) await showExercise(id, decodeURIComponent(match[3]));
+        else if (match[2]) await showEditWorkout(id);
         else await showWorkout(id);
       } else {
         await showHome();

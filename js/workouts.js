@@ -323,6 +323,46 @@
   // - lastTimes: para cada ejercicio del entreno, lo que se hizo la vez anterior
   // - details: músculo y equipo de cada ejercicio, según su id en el catálogo
   // - suggestions: ejercicios del catálogo para añadir (los más usados recientemente primero)
+  // Datos de la pantalla "Ver ejercicio" (abierta desde un entreno).
+  // El músculo, la parte y el equipo salen del catálogo del usuario si ya lo
+  // tiene (puede haberlos cambiado); si no, de Recomendados. Los secundarios,
+  // de Recomendados; consejos, equipo necesario y animación, de guide.js.
+  // Devuelve { name, muscle, part, secondary, equipmentText, tips, media,
+  //   inWorkout, muscleForAdd }.
+  async function getExerciseView(workoutId, name) {
+    const workout = await getWorkout(workoutId);
+    const catalog = await storage.getCatalog();
+    const key = nameKey(name);
+    const entry = catalog.find(x => nameKey(x.name) === key) || null;
+    const rec = library.findRecommended(name);
+    const guide = window.GymApp.guide.guideFor(name);
+    if (!entry && !rec) {
+      const err = new Error('No se encuentra ese ejercicio.');
+      err.code = 'not-found';
+      throw err;
+    }
+
+    const muscle = entry ? entry.muscle || null : rec.muscle;
+    const part = entry ? entry.musclePart || null : rec.part;
+    const equipment = entry ? entry.equipment : rec.equipment;
+    // Los secundarios no repiten lo que ya es el principal.
+    const secondary = (rec ? rec.secondary : [])
+      .filter(s => !(s.muscle === muscle && (!part || !s.part || s.part === part)));
+
+    return {
+      name: entry ? entry.name : rec.name,
+      muscle,
+      part,
+      secondary,
+      equipmentText: (guide && guide.equipment) || catalogInfo.equipmentLabel(equipment) || '',
+      tips: guide ? guide.tips.slice() : [],
+      media: guide ? guide.media : null,
+      inWorkout: Boolean(entry) && workout.exercises.some(ex => ex.exerciseId === entry.id),
+      // Sección donde se añade si se pulsa "+ Añadir a este entreno".
+      muscleForAdd: muscle
+    };
+  }
+
   async function getWorkoutView(id) {
     const workout = await getWorkout(id);
     const [all, catalog] = await Promise.all([storage.getAllWorkouts(), storage.getCatalog()]);
@@ -447,6 +487,7 @@
     lastTrainedBySplit,
     getWorkout,
     getWorkoutView,
+    getExerciseView,
     getWorkoutForm,
     createWorkout,
     repeatWorkout,

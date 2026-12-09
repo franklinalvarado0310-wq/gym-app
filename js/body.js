@@ -200,9 +200,16 @@
   function greenSvg(side, active, planned) {
     return sideSvg(side, targets => {
       if (isOn(targets, active)) return 'body-zone is-on';
-      if (targets.some(t => planned.includes(t.muscle))) return 'body-zone is-planned';
+      if (isOn(targets, planned)) return 'body-zone is-planned';
       return 'body-zone';
     });
+  }
+
+  // "chest" o { muscle, part } → { muscle, part } (se quitan los vacíos).
+  function asTargets(list) {
+    return (list || [])
+      .map(m => (typeof m === 'string' ? { muscle: m, part: null } : m))
+      .filter(m => m && m.muscle);
   }
 
   // Figura completa, lista para poner en pantalla.
@@ -210,33 +217,36 @@
   //   ("chest" = el músculo entero) o { muscle, part } (part null = "Todo").
   //   Se ignoran los vacíos.
   // side: 'front', 'back' o 'both' (frente y espalda, con su rótulo).
-  // planned: códigos de músculos elegidos (p. ej. los de la división); lo que
-  //   de ellos no esté en "muscles" va en verde apagado.
-  function bodyFigure(muscles, { side = 'both', planned = [] } = {}) {
-    const active = (muscles || [])
-      .map(m => (typeof m === 'string' ? { muscle: m, part: null } : m))
-      .filter(m => m && m.muscle);
+  // planned: lo que va en verde apagado (lo que no esté ya en verde fuerte),
+  //   igual que "muscles": códigos o { muscle, part }. P. ej. los músculos
+  //   elegidos sin ejercicios, o los secundarios de un ejercicio.
+  // labels: cómo se leen los dos verdes para quien no ve la figura.
+  function bodyFigure(muscles, { side = 'both', planned = [], labels = ['Músculos', 'Sin ejercicios'] } = {}) {
+    const active = asTargets(muscles);
+    const soft = asTargets(planned);
     const C = window.GymApp.catalog;
-    const names = [...new Set(active.map(a => C.muscleText({ muscle: a.muscle, musclePart: a.part })))]
+    const textOf = list => [...new Set(list.map(a => C.muscleText({ muscle: a.muscle, musclePart: a.part })))]
       .filter(Boolean);
+    const names = textOf(active);
 
     const box = document.createElement('div');
     box.className = 'body-figure body-figure-' + side;
     box.setAttribute('role', 'img');
-    const pending = planned.filter(m => !active.some(a => a.muscle === m)).map(m => C.muscleLabel(m));
-    const label = [names.length ? 'Músculos: ' + names.join(', ') : '',
-      pending.length ? 'Sin ejercicios: ' + pending.join(', ') : ''].filter(Boolean).join('. ');
+    const pending = textOf(soft.filter(m => !active.some(a => a.muscle === m.muscle &&
+      (!a.part || !m.part || a.part === m.part))));
+    const label = [names.length ? labels[0] + ': ' + names.join(', ') : '',
+      pending.length ? labels[1] + ': ' + pending.join(', ') : ''].filter(Boolean).join('. ');
     box.setAttribute('aria-label', label || 'Figura del cuerpo');
 
     const sides = side === 'both' ? ['front', 'back'] : [side];
     sides.forEach(s => {
-      if (side !== 'both') return box.append(greenSvg(s, active, planned));
+      if (side !== 'both') return box.append(greenSvg(s, active, soft));
       const part = document.createElement('div');
       part.className = 'body-side';
       const caption = document.createElement('span');
       caption.className = 'body-caption';
       caption.textContent = s === 'front' ? 'Frente' : 'Espalda';
-      part.append(greenSvg(s, active, planned), caption);
+      part.append(greenSvg(s, active, soft), caption);
       box.append(part);
     });
     return box;
