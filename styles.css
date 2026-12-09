@@ -256,7 +256,7 @@ main {
 
 /* ===== Aviso con preguntas (en vez de la ventana del navegador) ===== */
 .modal-backdrop {
-  position: fixed; inset: 0; z-index: 30;
+  position: fixed; inset: 0; z-index: 50; /* por encima de la foto en grande */
   display: grid; place-items: center; padding: 20px;
   background: rgba(0, 0, 0, 0.65);
 }
@@ -543,4 +543,5 @@ main {
   display: flex; align-items: center; justify-content: center;
 }
 .photo-viewer-img img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; }
-.photo-viewer-actions { width: 100%; max-width: 420px; margin: 0 auto; }
+.photo-viewer-actions { width: 100%; max-width: 420px; margin: 0 auto; display: grid; gap: 10px; }
+.photo-viewer-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

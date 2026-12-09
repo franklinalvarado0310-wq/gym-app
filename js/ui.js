@@ -347,7 +347,7 @@
   //          onRemoveSet(exId, index), onUpdateSet(exId, index, field, raw),
   //          onUpdateDetails(catalogId, { muscle | equipment }), onRepeat(),
   //          onDiscard(), onHome({ discard }), onBack(),
-  //          onLoadPhoto(catalogId), onSavePhoto(catalogId, file)
+  //          onLoadPhoto(catalogId), onSavePhoto(catalogId, file), onDeletePhoto(catalogId)
   function showWorkout(view, actions, options = {}) {
     const { workout, lastTimes, details, suggestions, recommended, sections } = view;
     setFooterVisible(false);
@@ -823,21 +823,28 @@
       if (url) {
         slot.replaceChildren(el('button', {
           class: 'photo-thumb', type: 'button', 'aria-label': 'Ver la foto de ' + ex.name,
-          onclick: () => showPhoto(url, ex.name)
+          onclick: () => showPhoto(url, ex.name, { onChange: choosePhoto, onDelete: deletePhoto })
         }, el('img', { src: url, alt: '' })));
       } else {
         slot.replaceChildren(el('button', {
           class: 'photo-add', type: 'button', 'aria-label': 'Hacer o elegir una foto de ' + ex.name,
-          onclick: addPhoto
+          onclick: choosePhoto
         }, el('span', { class: 'photo-add-icon', 'aria-hidden': 'true', text: '📷' }), 'Foto'));
       }
     }
 
-    async function addPhoto() {
+    // Hacer o elegir una foto (nueva, o en lugar de la que había).
+    async function choosePhoto() {
       const file = await window.GymApp.photo.pickImage();
       slot.replaceChildren(el('div', { class: 'photo-busy', text: 'Guardando…' }));
       const blob = await run(() => actions.onSavePhoto(catalogId, file));
       show(blob ? rememberPhoto(catalogId, blob) : photoUrls.get(catalogId) || null);
+    }
+
+    // Borrar la foto (la pregunta ya se ha hecho en la foto en grande).
+    async function deletePhoto() {
+      const done = await run(async () => { await actions.onDeletePhoto(catalogId); return true; });
+      if (done) show(rememberPhoto(catalogId, null));
     }
 
     if (photoUrls.has(catalogId)) {
@@ -852,9 +859,11 @@
     return slot;
   }
 
-  // Foto en grande, ocupando la pantalla. Se cierra con "Cerrar", tocando
-  // fuera de la foto o con el botón "atrás" del móvil (que no sale del entreno).
-  function showPhoto(url, title) {
+  // Foto en grande, ocupando la pantalla, con "Cambiar foto", "Borrar foto"
+  // y "Cerrar". Se cierra también tocando fuera de la foto o con el botón
+  // "atrás" del móvil (que no sale del entreno).
+  // onChange(): elegir otra foto. onDelete(): borrarla (aquí se pregunta antes).
+  function showPhoto(url, title, { onChange, onDelete }) {
     let closed = false;
     function close() {
       if (closed) return;
@@ -868,7 +877,31 @@
       close();
       history.back();
     }
-    const onKey = event => { if (event.key === 'Escape') closeAndBack(); };
+    // Esc cierra la foto, salvo si hay una pregunta abierta encima (Esc es para ella).
+    const onKey = event => {
+      if (event.key === 'Escape' && !document.querySelector('.modal-backdrop')) closeAndBack();
+    };
+
+    // Cambiar: se cierra la foto en grande y se abre la cámara/galería; la
+    // foto nueva sale en el cuadradito de la tarjeta.
+    function change() {
+      closeAndBack();
+      onChange();
+    }
+
+    async function remove() {
+      const choice = await ask({
+        title: '¿Borrar la foto?',
+        message: 'Se quitará la foto de «' + title + '» en todos los entrenos.',
+        buttons: [
+          { label: 'Borrar foto', value: 'delete', kind: 'danger' },
+          { label: 'Cancelar', value: null, focus: true }
+        ]
+      });
+      if (choice !== 'delete' || closed) return;
+      closeAndBack();
+      onDelete();
+    }
 
     const overlay = el('div', {
       class: 'photo-viewer', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Foto de ' + title,
@@ -877,7 +910,10 @@
       el('h2', { class: 'photo-viewer-title', text: title }),
       el('figure', { class: 'photo-viewer-img' }, el('img', { src: url, alt: 'Foto de ' + title })),
       el('div', { class: 'photo-viewer-actions' },
-        el('button', { class: 'btn btn-secondary btn-block', type: 'button', onclick: closeAndBack }, 'Cerrar'))
+        el('div', { class: 'photo-viewer-row' },
+          el('button', { class: 'btn btn-secondary', type: 'button', onclick: change }, 'Cambiar foto'),
+          el('button', { class: 'btn btn-danger', type: 'button', onclick: remove }, 'Borrar foto')),
+        el('button', { class: 'btn btn-primary btn-block photo-viewer-close', type: 'button', onclick: closeAndBack }, 'Cerrar'))
     );
 
     // El "atrás" del móvil cierra la foto: se añade un paso al historial
@@ -886,7 +922,7 @@
     window.addEventListener('popstate', close);
     document.addEventListener('keydown', onKey);
     document.body.append(overlay);
-    overlay.querySelector('button').focus();
+    overlay.querySelector('.photo-viewer-close').focus();
   }
 
   function numberInput(value, mode, label) {

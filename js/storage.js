@@ -330,6 +330,11 @@
     await photoTask('readwrite', store => store.put({ blob, updatedAt: new Date().toISOString() }, exerciseId));
   }
 
+  // Borra la foto de un ejercicio del catálogo (si no tenía, no pasa nada).
+  async function deletePhoto(exerciseId) {
+    await photoTask('readwrite', store => store.delete(exerciseId));
+  }
+
   // ---------- Copia de seguridad ----------
 
   // Todo junto, para la copia de seguridad.
@@ -355,6 +360,7 @@
     updateCatalogExercise,
     getPhoto,
     savePhoto,
+    deletePhoto,
     exportData,
     importData
   };

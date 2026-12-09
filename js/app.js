@@ -102,7 +102,8 @@
         const blob = await photo.shrink(file);
         await storage.savePhoto(catalogId, blob);
         return blob;
-      }
+      },
+      onDeletePhoto: (catalogId) => storage.deletePhoto(catalogId)
     }, options);
   }
 

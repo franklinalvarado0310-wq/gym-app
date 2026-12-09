@@ -9,7 +9,7 @@ App web para el móvil para apuntar entrenos de gimnasio. Se llama **"Fibra a Fi
 ## Dónde lo dejamos (9 dic 2026)
 - **Paso 13 (foto de la máquina), en curso.** Plan aprobado por Franklin el 9 dic 2026: una foto por ejercicio del catálogo (sale en todos los entrenos con ese ejercicio), solo en la tarjeta del ejercicio, móvil Android. Fotos en IndexedDB (base `gymapp-photos`, almacén `photos`, clave = id del catálogo, valor `{ blob, updatedAt }`), solo desde `storage.js`; sin cambio de versión de datos.
   - 13a hacer/elegir la foto (`<input type="file" accept="image/*">`, sin `capture` para que Android deje elegir cámara o galería), reducirla (`js/photo.js`: lado mayor 1200 px, JPEG 0.8, ~100–250 KB), cuadradito de 72 px a la derecha de la tarjeta ("📷 Foto" si no hay), verla en grande al tocarla ("atrás" del móvil la cierra con `history.pushState`, sin salir del entreno). Se pide `navigator.storage.persist()` al guardar la primera. → ✅ probado y con commit.
-  - 13b cambiar y borrar desde la foto en grande (borrar con `ui.ask`).
+  - 13b "Cambiar foto" / "Borrar foto" / "Cerrar" en la foto en grande (borrar pregunta con `ui.ask`, que va por encima de la foto: z-index 50). → ✅ probado y con commit.
   - 13c copia de seguridad: opción C aprobada: al exportar se pregunta "¿Incluir fotos?" (diciendo cuánto ocupan); al importar, si la copia trae fotos se recuperan; si no, se conservan las del móvil.
   - 13d publicar (`CACHE_VERSION` v4, CLAUDE.md, push).
 - Pasos 14, 15, 16 y 17 terminados y publicados juntos (14e, `CACHE_VERSION` v3). Opcional pendiente: pasar las demás confirmaciones del navegador (`confirm`) a `ui.ask`.
