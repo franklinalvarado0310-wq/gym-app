@@ -324,9 +324,9 @@
   // - details: músculo y equipo de cada ejercicio, según su id en el catálogo
   // - suggestions: ejercicios del catálogo para añadir (los más usados recientemente primero)
   // Datos de la pantalla "Ver ejercicio" (abierta desde un entreno).
-  // El músculo, la parte y el equipo salen del catálogo del usuario si ya lo
-  // tiene (puede haberlos cambiado); si no, de Recomendados. Los secundarios,
-  // de Recomendados; consejos, equipo necesario y animación, de guide.js.
+  // Músculos (principal y secundarios), de Recomendados si el ejercicio está
+  // allí; si es un ejercicio propio, el músculo y el equipo que le puso el
+  // usuario. Consejos, equipo necesario y vídeo, de guide.js.
   // Devuelve { name, muscle, part, secondary, equipmentText, tips, media,
   //   inWorkout, muscleForAdd }.
   async function getExerciseView(workoutId, name) {
@@ -342,8 +342,10 @@
       throw err;
     }
 
-    const muscle = entry ? entry.muscle || null : rec.muscle;
-    const part = entry ? entry.musclePart || null : rec.part;
+    // Principal: el de Recomendados (revisado a mano) si el ejercicio está
+    // allí; si es un ejercicio propio, el que el usuario le puso.
+    const muscle = rec ? rec.muscle : entry.muscle || null;
+    const part = rec ? rec.part : entry.musclePart || null;
     const equipment = entry ? entry.equipment : rec.equipment;
     // Los secundarios no repiten lo que ya es el principal.
     const secondary = (rec ? rec.secondary : [])
@@ -414,6 +416,7 @@
         muscle: item.muscle,
         part: item.part,
         equipmentText: catalogInfo.equipmentLabel(item.equipment),
+        hasVideo: window.GymApp.guide.hasVideo(item.name),
         detailsText: catalogInfo.detailsText({ muscle: item.muscle, musclePart: item.part, equipment: item.equipment })
       }));
 

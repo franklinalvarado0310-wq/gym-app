@@ -565,7 +565,8 @@ main {
 }
 .rec-add:active { background: var(--accent); color: var(--accent-text); }
 
-/* Zona de la animación (o del vídeo) */
+/* Vídeo de "Ver ejercicio" (y "▶" en Recomendados si lo tiene) */
+.video-mark { color: var(--accent); }
 .exercise-media {
   display: grid; place-items: center;
   aspect-ratio: 4 / 3;
@@ -573,7 +574,6 @@ main {
   background: var(--surface); border-radius: var(--radius);
   overflow: hidden;
 }
-.exercise-media-empty { color: var(--text-dim); border: 2px dashed var(--surface-2); background: transparent; }
 .exercise-video { width: 100%; height: 100%; object-fit: contain; background: #000; }
 
 .exercise-block { margin-bottom: 22px; }

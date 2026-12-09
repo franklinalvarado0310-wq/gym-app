@@ -576,10 +576,13 @@
       // Tocar el nombre abre "Ver ejercicio"; el "+" lo añade al entreno.
       const button = r => el('div', { class: 'rec-row' },
         el('button', {
-          class: 'suggestion', type: 'button', 'aria-label': 'Ver ejercicio: ' + r.name,
+          class: 'suggestion', type: 'button',
+          'aria-label': 'Ver ejercicio: ' + r.name + (r.hasVideo ? ' (con vídeo)' : ''),
           onclick: () => run(() => actions.onOpenExercise(r.name))
         },
-          el('span', { class: 'suggestion-name' }, r.name,
+          el('span', { class: 'suggestion-name' },
+            r.hasVideo ? el('span', { class: 'video-mark', title: 'Tiene vídeo', text: '▶ ' }) : null,
+            r.name,
             el('span', { class: 'title-link-arrow', 'aria-hidden': 'true', text: '›' })),
           r.equipmentText ? el('span', { class: 'suggestion-last', text: r.equipmentText }) : null
         ),
@@ -1011,14 +1014,14 @@
       el('h3', { class: 'block-title', text: 'Técnica' }),
       hasGuide
         ? el('ol', { class: 'tips' }, view.tips.map(t => el('li', { text: t })))
-        : el('p', { class: 'muscle-line dim', text: 'Todavía no hay animación ni consejos para este ejercicio.' })
+        : el('p', { class: 'muscle-line dim', text: 'Todavía no hay consejos para este ejercicio.' })
     );
 
     screen('exercise:' + view.name,
       el('div', { class: 'detail-nav' },
         el('a', { class: 'back-link', href: '#/', onclick: event => { event.preventDefault(); actions.onBack(); } }, '‹ Volver')),
       el('h2', { class: 'screen-title', text: view.name }),
-      exerciseMedia(view.media, view.name),
+      exerciseVideo(view.media, view.name),
       muscles,
       equipment,
       tips,
@@ -1032,24 +1035,16 @@
     );
   }
 
-  // Zona grande de arriba de "Ver ejercicio". Preparada para varios tipos:
-  //   { type: 'video', src } → vídeo en bucle, sin sonido
-  //   (en el paso 18b, también la animación dibujada)
-  //   sin nada → "Animación próximamente"
-  function exerciseMedia(media, name) {
-    const box = el('div', { class: 'exercise-media' });
-    if (media && media.type === 'video') {
-      const video = el('video', {
-        src: media.src, class: 'exercise-video', 'aria-label': 'Vídeo: ' + name,
-        muted: '', loop: '', autoplay: '', playsinline: ''
-      });
-      video.muted = true;   // sin sonido, para que el móvil deje reproducirlo solo
-      box.append(video);
-    } else {
-      box.classList.add('exercise-media-empty');
-      box.append(el('span', { text: 'Animación próximamente' }));
-    }
-    return box;
+  // Vídeo de arriba de "Ver ejercicio" (en bucle y sin sonido), si el
+  // ejercicio tiene uno en guide.js. Si no, nada: arriba queda la figura.
+  function exerciseVideo(media, name) {
+    if (!media || media.type !== 'video') return null;
+    const video = el('video', {
+      src: media.src, class: 'exercise-video', 'aria-label': 'Vídeo: ' + name,
+      muted: '', loop: '', autoplay: '', playsinline: ''
+    });
+    video.muted = true;   // sin sonido, para que el móvil deje reproducirlo solo
+    return el('div', { class: 'exercise-media' }, video);
   }
 
   // ---------- Pantalla: error ----------

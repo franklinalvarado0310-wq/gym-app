@@ -1,14 +1,15 @@
 /*
  * guide.js — fichas de "Ver ejercicio": equipo necesario, consejos de
- * técnica y la animación (o vídeo) de cada ejercicio. Solo datos.
+ * técnica y el vídeo de cada ejercicio. Solo datos.
  * Los músculos (principal y secundarios) están en library.js.
  *
  * Cada ficha va por el nombre exacto del ejercicio en Recomendados:
  *   equipment: texto del equipo necesario
  *   tips: 3 o 4 consejos cortos de técnica
- *   media: qué se enseña arriba (por ahora nada: "Animación próximamente").
- *     Preparado para:
- *       { type: 'video', src: 'videos/press-banca-con-barra.mp4' }  vídeo propio
+ *   media (opcional): vídeo grabado por Franklin, que sale arriba en bucle
+ *     y sin sonido; en Recomendados el ejercicio lleva "▶". Sin media, arriba
+ *     sale directamente la figura de los músculos. Ejemplo:
+ *       media: { type: 'video', src: 'videos/press-banca-con-barra.mp4' }
  *     (los vídeos irían en la carpeta videos/ y en APP_FILES de sw.js).
  */
 (function () {
@@ -218,5 +219,11 @@
     return BY_KEY.get(nameKey(name)) || null;
   }
 
-  window.GymApp.guide = { guideFor };
+  // ¿Tiene vídeo este ejercicio? (para el "▶" de Recomendados)
+  function hasVideo(name) {
+    const entry = guideFor(name);
+    return Boolean(entry && entry.media && entry.media.type === 'video');
+  }
+
+  window.GymApp.guide = { guideFor, hasVideo };
 })();
