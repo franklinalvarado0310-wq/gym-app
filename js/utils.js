@@ -15,6 +15,12 @@
       .trim();
   }
 
+  // Número con la palabra en singular o plural: countText(1, 'entreno', 'entrenos')
+  // -> "1 entreno"; countText(3, ...) -> "3 entrenos".
+  function countText(n, one, many) {
+    return n + ' ' + (n === 1 ? one : many);
+  }
+
   window.GymApp = window.GymApp || {};
-  window.GymApp.utils = { nameKey };
+  window.GymApp.utils = { nameKey, countText };
 })();

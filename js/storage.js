@@ -335,18 +335,65 @@
     await photoTask('readwrite', store => store.delete(exerciseId));
   }
 
+  // Todas las fotos: [{ exerciseId, blob, updatedAt }] (para la copia de seguridad).
+  async function getAllPhotos() {
+    return photoTask('readonly', store => {
+      const keys = store.getAllKeys();
+      const values = store.getAll();
+      return { get result() { return keys.result.map((key, i) => ({ exerciseId: key, ...values.result[i] })); } };
+    });
+  }
+
+  // Cuántas fotos hay y cuánto ocupan (en bytes). Si el almacén no se
+  // puede abrir, cuenta como sin fotos.
+  async function getPhotoStats() {
+    try {
+      const photos = await getAllPhotos();
+      return { count: photos.length, bytes: photos.reduce((sum, p) => sum + p.blob.size, 0) };
+    } catch (err) {
+      return { count: 0, bytes: 0 };
+    }
+  }
+
+  // Borra las fotos de ejercicios que ya no están en el catálogo
+  // (no se verían nunca y ocuparían sitio).
+  async function removeOrphanPhotos(catalogIds) {
+    const keep = new Set(catalogIds);
+    const ids = await photoTask('readonly', store => store.getAllKeys());
+    const orphans = ids.filter(id => !keep.has(id));
+    if (orphans.length) {
+      await photoTask('readwrite', store => { orphans.forEach(id => store.delete(id)); return {}; });
+    }
+  }
+
   // ---------- Copia de seguridad ----------
 
-  // Todo junto, para la copia de seguridad.
+  // Todo junto, para la copia de seguridad (sin fotos: van aparte con getAllPhotos).
   async function exportData() {
     return clone(readAll());
   }
 
   // Sustituye todos los datos por los de una copia de seguridad
   // (si la copia es de una versión antigua, se convierte).
-  async function importData(data) {
+  // photos: [{ exerciseId, blob, updatedAt }] si la copia trae fotos; sustituyen
+  // a las del móvil de esos ejercicios. Las demás fotos del móvil se conservan,
+  // salvo las de ejercicios que ya no existen en los datos importados.
+  async function importData(data, photos) {
     const checked = migrate(clone(data));
+    // Primero las fotos (todas o ninguna): si no caben, no se ha tocado nada.
+    if (photos && photos.length) {
+      askPersistence();
+      await photoTask('readwrite', store => {
+        photos.forEach(p => store.put({ blob: p.blob, updatedAt: p.updatedAt || new Date().toISOString() }, p.exerciseId));
+        return {};
+      });
+    }
     writeAll(checked);
+    try {
+      await removeOrphanPhotos(checked.exercises.map(entry => entry.id));
+    } catch (err) {
+      // Si el almacén de fotos no se puede abrir, los datos ya están importados.
+    }
   }
 
   window.GymApp.storage = {
@@ -361,6 +408,8 @@
     getPhoto,
     savePhoto,
     deletePhoto,
+    getAllPhotos,
+    getPhotoStats,
     exportData,
     importData
   };

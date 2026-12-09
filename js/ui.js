@@ -813,6 +813,12 @@
     return photoUrls.get(catalogId);
   }
 
+  // Olvida las fotos ya cargadas (tras importar una copia, pueden ser otras).
+  function forgetPhotos() {
+    photoUrls.forEach(url => { if (url) URL.revokeObjectURL(url); });
+    photoUrls.clear();
+  }
+
   // Cuadradito de la foto en la tarjeta: la foto en pequeño (tocar = verla
   // en grande) o el botón "📷 Foto" para hacerla o elegirla de la galería.
   function photoSlot({ ex, actions, run }) {
@@ -940,5 +946,5 @@
       el('a', { class: 'back-link', href: '#/' }, '‹ Volver al inicio'));
   }
 
-  window.GymApp.ui = { showHome, showList, showWorkoutForm, showWorkout, showToast, showError };
+  window.GymApp.ui = { showHome, showList, showWorkoutForm, showWorkout, showToast, showError, ask, forgetPhotos };
 })();

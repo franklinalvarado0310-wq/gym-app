@@ -14,6 +14,7 @@
   'use strict';
 
   const { storage, workouts, catalog, ui, backup, photo } = window.GymApp;
+  const { countText } = window.GymApp.utils;
 
   // Cuántas veces hemos cambiado de pantalla dentro de la app
   // (para saber si "volver atrás" nos deja dentro de la app).
@@ -203,10 +204,39 @@
 
   // ---------- Copia de seguridad (botones de abajo) ----------
 
+  // Tamaño legible: "350 KB", "4,2 MB".
+  function sizeText(bytes) {
+    if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(1).replace('.', ',') + ' MB';
+  }
+
+  function photosText(n) {
+    return countText(n, 'foto', 'fotos');
+  }
+
+  // Si hay fotos, pregunta antes si se incluyen (hacen la copia más grande).
   async function exportBackup() {
     try {
-      const result = await backup.exportToFile();
-      alert('Copia descargada: «' + result.fileName + '» (' + result.workoutCount + ' entrenos).\n\n'
+      const photos = await backup.photoInfo();
+      let withPhotos = false;
+      if (photos.count > 0) {
+        const choice = await ui.ask({
+          title: '¿Incluir fotos?',
+          message: 'Tienes ' + photosText(photos.count) + ' de máquinas. Con fotos, la copia ocupa unos '
+            + sizeText(photos.extraBytes) + ' más, pero guarda todo. Sin fotos es más pequeña; '
+            + 'si pierdes el móvil, perderías las fotos (los entrenos no).',
+          buttons: [
+            { label: 'Con fotos (+' + sizeText(photos.extraBytes) + ')', value: 'with', kind: 'primary', focus: true },
+            { label: 'Sin fotos', value: 'without' },
+            { label: 'Cancelar', value: null }
+          ]
+        });
+        if (!choice) return;
+        withPhotos = choice === 'with';
+      }
+      const result = await backup.exportToFile({ withPhotos });
+      alert('Copia descargada: «' + result.fileName + '» (' + countText(result.workoutCount, 'entreno', 'entrenos')
+        + (withPhotos ? ' y ' + photosText(result.photoCount) : '') + ').\n\n'
         + 'Guárdala en un sitio seguro fuera del móvil: Google Drive, correo, ordenador...');
     } catch (err) {
       alert('No se ha podido exportar la copia: ' + err.message);
@@ -220,15 +250,23 @@
       const info = await backup.readBackup(file);
       const current = await workouts.listWorkouts();
       const copyDate = info.exportedAt ? ' (hecha el ' + workouts.formatDate(workouts.todayISO(new Date(info.exportedAt))) + ')' : '';
+      const photoNote = info.photoCount > 0
+        ? (info.photoCount === 1
+            ? 'Trae 1 foto: sustituirá a la de ese ejercicio en el móvil.'
+            : 'Trae ' + photosText(info.photoCount) + ': sustituirán a las de esos ejercicios en el móvil.')
+        : 'No trae fotos: se conservan las que tienes en el móvil.';
       const ok = confirm(
-        'La copia' + copyDate + ' tiene ' + info.workoutCount + ' entrenos y '
-        + info.exerciseCount + ' ejercicios.\n\n'
-        + '⚠️ Sustituirá TODOS tus datos actuales (' + current.length + ' entrenos). '
+        'La copia' + copyDate + ' tiene ' + countText(info.workoutCount, 'entreno', 'entrenos') + ' y '
+        + countText(info.exerciseCount, 'ejercicio', 'ejercicios') + '.\n' + photoNote + '\n\n'
+        + '⚠️ Sustituirá TODOS tus datos actuales (' + countText(current.length, 'entreno', 'entrenos') + '). '
         + 'Lo que no esté en la copia se perderá.\n\n¿Importar?'
       );
       if (!ok) return;
-      await backup.restore(info.data);
-      alert('Copia importada: ' + info.workoutCount + ' entrenos.');
+      await backup.restore(info);
+      // Las fotos ya cargadas en pantalla pueden haber cambiado.
+      ui.forgetPhotos();
+      alert('Copia importada: ' + countText(info.workoutCount, 'entreno', 'entrenos')
+        + (info.photoCount > 0 ? ' y ' + photosText(info.photoCount) : '') + '.');
       // Se importa desde la lista: se vuelve a dibujar con los datos nuevos.
       render();
     } catch (err) {

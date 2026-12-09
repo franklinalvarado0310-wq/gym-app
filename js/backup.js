@@ -3,8 +3,12 @@
  * y recuperarlos desde ese archivo.
  *
  * El archivo es un JSON con esta forma:
- *   { app: "mis-entrenos", exportedAt: "2026-12-04T18:00:00.000Z", data: { ...todos los datos... } }
+ *   { app: "mis-entrenos", exportedAt: "2026-12-04T18:00:00.000Z",
+ *     data: { ...todos los datos... },
+ *     photos: [ { exerciseId: "x_...", updatedAt: "...",
+ *                 image: "data:image/jpeg;base64,..." } ] }   // solo "con fotos"
  * También se aceptan archivos con solo { ...datos... } por si acaso.
+ * Las fotos van como texto (base64), que ocupa ~1/3 más que la foto.
  */
 (function () {
   'use strict';
@@ -16,14 +20,50 @@
   // "Fibra a Fibra", o las copias antiguas dejarían de reconocerse.
   const APP_ID = 'mis-entrenos';
   const INVALID = 'Este archivo no es una copia de seguridad de Fibra a Fibra.';
+  const BASE64_GROWTH = 4 / 3;   // cuánto crece una foto al pasarla a texto
+
+  // ---------- Fotos ↔ texto ----------
+
+  function blobToText(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error('No se ha podido leer una foto.'));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  function textToBlob(text) {
+    const [head, base64] = text.split(',');
+    const type = head.slice(5, head.indexOf(';'));
+    const bytes = atob(base64);
+    const array = new Uint8Array(bytes.length);
+    for (let i = 0; i < bytes.length; i++) array[i] = bytes.charCodeAt(i);
+    return new Blob([array], { type });
+  }
 
   // ---------- Exportar ----------
 
-  // Descarga un archivo con todos los datos. Devuelve el nombre del archivo.
-  async function exportToFile() {
+  // Cuántas fotos hay y cuánto añadirían a la copia (en bytes), para preguntar.
+  async function photoInfo() {
+    const stats = await storage.getPhotoStats();
+    return { count: stats.count, extraBytes: Math.round(stats.bytes * BASE64_GROWTH) };
+  }
+
+  // Descarga un archivo con todos los datos (y las fotos si withPhotos).
+  // Devuelve { fileName, workoutCount, photoCount }.
+  async function exportToFile({ withPhotos = false } = {}) {
     const data = await storage.exportData();
     const content = { app: APP_ID, exportedAt: new Date().toISOString(), data };
-    const fileName = 'fibra-a-fibra-' + W.todayISO() + '.json';
+    if (withPhotos) {
+      const photos = await storage.getAllPhotos();
+      content.photos = await Promise.all(photos.map(async p => ({
+        exerciseId: p.exerciseId,
+        updatedAt: p.updatedAt,
+        image: await blobToText(p.blob)
+      })));
+    }
+    const fileName = 'fibra-a-fibra-' + W.todayISO() + (withPhotos ? '-con-fotos' : '') + '.json';
 
     const blob = new Blob([JSON.stringify(content, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -35,7 +75,7 @@
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
 
-    return { fileName, workoutCount: data.workouts.length };
+    return { fileName, workoutCount: data.workouts.length, photoCount: content.photos ? content.photos.length : 0 };
   }
 
   // ---------- Importar ----------
@@ -64,8 +104,24 @@
     });
   }
 
+  // Fotos de la copia (si las trae), ya como imágenes. Si alguna está mal, error.
+  function readPhotos(list) {
+    if (list == null) return [];
+    if (!Array.isArray(list)) throw new Error(INVALID);
+    return list.map(p => {
+      const ok = p && typeof p.exerciseId === 'string' && typeof p.image === 'string'
+        && /^data:image\/[a-z+.-]+;base64,/.test(p.image);
+      if (!ok) throw new Error(INVALID);
+      try {
+        return { exerciseId: p.exerciseId, updatedAt: p.updatedAt || null, blob: textToBlob(p.image) };
+      } catch (err) {
+        throw new Error(INVALID);
+      }
+    });
+  }
+
   // Lee el archivo y lo comprueba, SIN guardar nada todavía.
-  // Devuelve { data, exportedAt, workoutCount, exerciseCount }.
+  // Devuelve { data, photos, exportedAt, workoutCount, exerciseCount, photoCount }.
   async function readBackup(file) {
     let parsed;
     try {
@@ -73,24 +129,30 @@
     } catch (err) {
       throw new Error(INVALID);
     }
-    const data = parsed && parsed.app === APP_ID ? parsed.data : parsed;
+    const wrapped = parsed && parsed.app === APP_ID;
+    const data = wrapped ? parsed.data : parsed;
     validate(data);
+    const photos = wrapped ? readPhotos(parsed.photos) : [];
 
     const exerciseNames = new Set();
     data.workouts.forEach(w => w.exercises.forEach(ex => exerciseNames.add(ex.name.trim().toLowerCase())));
 
     return {
       data,
+      photos,
       exportedAt: parsed.exportedAt || null,
       workoutCount: data.workouts.length,
-      exerciseCount: Array.isArray(data.exercises) ? data.exercises.length : exerciseNames.size
+      exerciseCount: Array.isArray(data.exercises) ? data.exercises.length : exerciseNames.size,
+      photoCount: photos.length
     };
   }
 
-  // Sustituye todos los datos actuales por los de la copia.
-  async function restore(data) {
-    await storage.importData(data);
+  // Sustituye todos los datos actuales por los de la copia. Las fotos de la
+  // copia (si trae) sustituyen a las de esos ejercicios; si no trae, se
+  // conservan las del móvil.
+  async function restore(info) {
+    await storage.importData(info.data, info.photos);
   }
 
-  window.GymApp.backup = { exportToFile, pickFile, readBackup, restore };
+  window.GymApp.backup = { photoInfo, exportToFile, pickFile, readBackup, restore };
 })();
