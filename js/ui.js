@@ -839,9 +839,19 @@
       }
     }
 
-    // Hacer o elegir una foto (nueva, o en lugar de la que había).
+    // Hacer o elegir una foto (nueva, o en lugar de la que había): primero
+    // se pregunta si con la cámara o de la galería.
     async function choosePhoto() {
-      const file = await window.GymApp.photo.pickImage();
+      const source = await ask({
+        title: 'Foto de «' + ex.name + '»',
+        buttons: [
+          { label: '📷 Hacer foto', value: 'camera', kind: 'primary', focus: true },
+          { label: '🖼️ Galería', value: 'gallery' },
+          { label: 'Cancelar', value: null }
+        ]
+      });
+      if (!source) return;
+      const file = await window.GymApp.photo.pickImage(source);
       slot.replaceChildren(el('div', { class: 'photo-busy', text: 'Guardando…' }));
       const blob = await run(() => actions.onSavePhoto(catalogId, file));
       show(blob ? rememberPhoto(catalogId, blob) : photoUrls.get(catalogId) || null);

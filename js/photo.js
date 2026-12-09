@@ -8,14 +8,18 @@
   const MAX_SIDE = 1200;   // lado más largo de la foto guardada, en píxeles
   const QUALITY = 0.8;     // calidad JPEG (0–1): buena vista y poco peso
 
-  // Abre la ventana del móvil para elegir imagen: en Android deja hacer una
-  // foto con la cámara o cogerla de la galería. Devuelve el archivo elegido.
-  // (Si se cancela, la promesa no termina nunca: no hay nada que hacer.)
-  function pickImage() {
+  // Abre la cámara o la galería del móvil. Devuelve el archivo elegido.
+  //   source 'camera'  → abre directamente la cámara trasera
+  //   source 'gallery' → abre el selector de fotos
+  // (En Android, sin "capture" solo sale el selector de fotos, sin cámara;
+  // por eso hay dos opciones.) En el ordenador, las dos abren el selector
+  // de archivos. Si se cancela, la promesa no termina nunca: no hay nada que hacer.
+  function pickImage(source) {
     return new Promise(resolve => {
       const input = document.createElement('input');
       input.type = 'file';
       input.accept = 'image/*';
+      if (source === 'camera') input.setAttribute('capture', 'environment');
       input.addEventListener('change', () => {
         if (input.files && input.files[0]) resolve(input.files[0]);
       });
