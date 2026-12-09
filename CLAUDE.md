@@ -4,15 +4,15 @@ App web para el móvil para apuntar entrenos de gimnasio. Se llama **"Fibra a Fi
 
 - **App publicada:** https://franklinalvarado0310-wq.github.io/gym-app/
 - **Repositorio:** https://github.com/franklinalvarado0310-wq/gym-app (público, rama `main`, GitHub Pages desde `main` / raíz)
-- **Estado:** versión 1.2 publicada (7 dic 2026): pasos 1–12, 14, 15, 16 y 17 en GitHub Pages, `CACHE_VERSION` = `v3`. Falta el paso 13 (foto de la máquina).
+- **Estado:** todos los pasos (1–17) publicados en GitHub Pages; el último, el paso 13 (foto de la máquina), el 9 dic 2026, `CACHE_VERSION` = `v4`.
 
 ## Dónde lo dejamos (9 dic 2026)
-- **Paso 13 (foto de la máquina), en curso.** Plan aprobado por Franklin el 9 dic 2026: una foto por ejercicio del catálogo (sale en todos los entrenos con ese ejercicio), solo en la tarjeta del ejercicio, móvil Android. Fotos en IndexedDB (base `gymapp-photos`, almacén `photos`, clave = id del catálogo, valor `{ blob, updatedAt }`), solo desde `storage.js`; sin cambio de versión de datos.
+- **Paso 13 (foto de la máquina), terminado y publicado.** Plan aprobado por Franklin el 9 dic 2026: una foto por ejercicio del catálogo (sale en todos los entrenos con ese ejercicio), solo en la tarjeta del ejercicio, móvil Android. Fotos en IndexedDB (base `gymapp-photos`, almacén `photos`, clave = id del catálogo, valor `{ blob, updatedAt }`), solo desde `storage.js`; sin cambio de versión de datos.
   - 13a hacer/elegir la foto (`<input type="file" accept="image/*">`, sin `capture` para que Android deje elegir cámara o galería), reducirla (`js/photo.js`: lado mayor 1200 px, JPEG 0.8, ~100–250 KB), cuadradito de 72 px a la derecha de la tarjeta ("📷 Foto" si no hay), verla en grande al tocarla ("atrás" del móvil la cierra con `history.pushState`, sin salir del entreno). Se pide `navigator.storage.persist()` al guardar la primera. → ✅ probado y con commit.
   - 13b "Cambiar foto" / "Borrar foto" / "Cerrar" en la foto en grande (borrar pregunta con `ui.ask`, que va por encima de la foto: z-index 50). → ✅ probado y con commit.
-  - 13c copia de seguridad: opción C aprobada: al exportar se pregunta "¿Incluir fotos?" (diciendo cuánto ocupan); al importar, si la copia trae fotos se recuperan; si no, se conservan las del móvil.
-  - 13d publicar (`CACHE_VERSION` v4, CLAUDE.md, push).
-- Pasos 14, 15, 16 y 17 terminados y publicados juntos (14e, `CACHE_VERSION` v3). Opcional pendiente: pasar las demás confirmaciones del navegador (`confirm`) a `ui.ask`.
+  - 13c copia de seguridad: opción C aprobada: al exportar, si hay fotos, se pregunta "¿Incluir fotos?" con `ui.ask` (Con fotos (+tamaño) / Sin fotos / Cancelar; archivo `...-con-fotos.json`). Las fotos van en el campo `photos` del archivo (`{ exerciseId, updatedAt, image: "data:image/jpeg;base64,..." }`, ~1/3 más que la foto). Al importar: las fotos de la copia sustituyen a las de esos ejercicios (todas o ninguna, antes de tocar los datos); si no trae, se conservan las del móvil; se borran las fotos de ejercicios que ya no existen. Además, singular/plural en los avisos de la copia (`countText` en `utils.js`). → ✅ probado y con commit.
+  - 13d publicar (`CACHE_VERSION` v4, CLAUDE.md, push) → ✅ publicado el 9 dic 2026. Falta que Franklin pruebe en el móvil (sobre todo la cámara) cuando le llegue la actualización.
+- Pasos 14, 15, 16 y 17 terminados y publicados juntos (14e, `CACHE_VERSION` v3). No queda ningún paso del plan. Opcional pendiente: pasar las demás confirmaciones del navegador (`confirm`) a `ui.ask`.
 - **Paso 14 (divisiones de entrenamiento), terminado y publicado.** Plan aprobado por Franklin el 7 dic 2026:
   - 14a datos v4 + lista de divisiones (`SPLITS` en `catalog.js`); en la lista sale la división bajo cada entreno → ✅ probado y con commit.
   - 14b elegir división al crear/editar (músculos como botones que se encienden/apagan; la división es obligatoria al crear; elegir otra división sustituye los músculos marcados salvo los que tienen ejercicios; no se puede desmarcar un músculo con ejercicios: avisa "Quita antes sus ejercicios"). Solo se ven los músculos de la división (y los ya marcados); el resto, tras "+ Añadir otro músculo". Además: "Seleccionar" en la lista para borrar varios entrenos de una vez (confirma cuántos) → ✅ con commit; Franklin probó la primera versión, los dos añadidos (solo músculos de la división + borrar varios) **pendientes de que los pruebe**.
@@ -36,7 +36,7 @@ App web para el móvil para apuntar entrenos de gimnasio. Se llama **"Fibra a Fi
     - 15b título "Fibra a Fibra" = enlace a la portada (sin preguntar nada: los datos ya están guardados); "‹ Volver" (en el entreno, sustituye a "‹ Entrenos", y en "Ver todos") vuelve a la pantalla anterior; si no hay anterior en la app, a la portada. Si el entreno se acaba de crear con el formulario, "‹ Volver" se salta el formulario (`createdWithForm` en `app.js`); "Descartar" sigue volviendo a él. Además, Gemelos añadido a "Cuerpo completo" (pedido por Franklin). → ✅ aprobado y con commit.
   - 14e publicar todo junto (14 + 15 + 16 + 17): `CACHE_VERSION` v3, CLAUDE.md, push → ✅ publicado el 7 dic 2026.
   - Los músculos del entreno que se muestran son siempre `muscles` + los músculos de sus ejercicios (por si se cambió el músculo de un ejercicio en el catálogo).
-- Después: paso 13, foto de la máquina (cámara del móvil, imagen reducida, guardada en IndexedDB desde `storage.js`). Proponer plan y esperar aprobación antes de programar.
+- Después: paso 13, foto de la máquina → hecho y publicado el 9 dic 2026 (ver arriba).
 
 ## Nombre e icono
 - Nombre interno que NO se cambia aunque la app se llame "Fibra a Fibra": la marca de las copias de seguridad (`APP_ID = 'mis-entrenos'` en `backup.js`), el prefijo de la caché en `sw.js` y la clave de los datos en `storage.js` (`STORAGE_KEY = 'gymapp:data'`). Cambiarlos rompería las copias antiguas o borraría datos.
@@ -49,7 +49,7 @@ App web para el móvil para apuntar entrenos de gimnasio. Se llama **"Fibra a Fi
 Doble clic en `index.html`. El servidor local (`servidor-local.ps1`) también vale, pero el service worker puede servir la versión guardada hasta que se suba `CACHE_VERSION`.
 
 ## Más adelante
-Paso 13, foto de la máquina (cámara del móvil, imagen reducida, guardada en IndexedDB desde `storage.js`). Proponer plan y esperar aprobación antes de programar.
+No hay pasos pendientes en el plan. Ideas que Franklin podría pedir: varias fotos por ejercicio, pasar los `confirm` restantes a `ui.ask`.
 
 ## Qué hace
 ### Versión 1
@@ -67,7 +67,7 @@ Paso 13, foto de la máquina (cámara del móvil, imagen reducida, guardada en I
 ### Versión 1.1
 - Figura sencilla del cuerpo (frente y espalda, dibujada en SVG dentro de la app) que resalta el músculo del ejercicio: pequeña (un lado) en cada ejercicio y grande (frente + espalda) arriba del entreno con todos los músculos del día. Siempre en verde.
 - "Parte" opcional del músculo (`musclePart`; null = "Todo"): Hombros anterior/lateral/posterior, Pecho superior/medio/inferior, Espalda dorsales/espalda media. Con su dibujo de detalle de colores debajo del desplegable.
-- Foto de la máquina hecha con el móvil, guardada con el ejercicio del catálogo (reducida de tamaño; necesitará IndexedDB porque localStorage tiene poco espacio).
+- Foto de la máquina hecha con el móvil (cámara o galería), una por ejercicio del catálogo: en pequeño en la tarjeta del ejercicio, en grande al tocarla, con "Cambiar foto" y "Borrar foto". Reducida de tamaño y guardada en IndexedDB (solo en el móvil). Al exportar la copia de seguridad se elige si van las fotos.
 
 ### Versión 1.2 — divisiones de entrenamiento
 - Al crear un entreno se elige una división; trae sus músculos ya marcados y se pueden desmarcar o añadir otros. Sin nombre, el entreno se llama como su división.
@@ -105,7 +105,7 @@ Peso siempre en **kilos**.
 10. ✅ Instalable y sin internet (manifest + service worker)
 11. ✅ Publicar en GitHub Pages — **fin de la versión 1**
 12. ✅ Figura del cuerpo (versión 1.1) + nombre "Fibra a Fibra" e icono nuevo — publicado
-13. Foto de la máquina (versión 1.1) — siguiente paso
+13. ✅ Foto de la máquina (versión 1.1) — publicado
 14. ✅ Divisiones de entrenamiento (versión 1.2) — publicado
 15. ✅ Portada (divisiones como botones, últimos entrenos, "Ver todos") — publicado
 16. ✅ "Parte" para más músculos — publicado

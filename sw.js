@@ -4,10 +4,10 @@
  *
  * IMPORTANTE: cada vez que se cambie cualquier archivo de la app, hay que
  * subir CACHE_VERSION (v1 -> v2...). Si no, el móvil seguiría usando la
- * copia antigua. Los DATOS del usuario no están aquí (están en localStorage)
+ * copia antigua. Los DATOS del usuario no están aquí (están en localStorage y las fotos en IndexedDB)
  * y no se tocan al actualizar.
  */
-const CACHE_VERSION = 'v3';
+const CACHE_VERSION = 'v4';
 const CACHE_NAME = 'mis-entrenos-' + CACHE_VERSION;
 
 // Todos los archivos que necesita la app para funcionar.
