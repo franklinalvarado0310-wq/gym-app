@@ -47,6 +47,9 @@
  *   3 → cada ejercicio del catálogo tiene "musclePart" (parte del músculo;
  *       null = el músculo entero, "Todo")
  *   4 → cada entreno tiene "split" (división) y "muscles" (músculos elegidos)
+ *
+ * Las fotos de los ejercicios NO van aquí: se guardan aparte en IndexedDB
+ * (base "gymapp-photos"), con el id del ejercicio del catálogo como clave.
  */
 (function () {
   'use strict';
@@ -268,6 +271,65 @@
     return clone(entry);
   }
 
+  // ---------- Fotos de los ejercicios ----------
+  // Van aparte, en IndexedDB (localStorage tiene poco espacio para imágenes).
+  // Una foto por ejercicio del catálogo: la clave es su id ("x_...") y se
+  // guarda { blob, updatedAt }. Las fotos nunca salen del móvil.
+
+  const PHOTO_DB = 'gymapp-photos';
+  const PHOTO_STORE = 'photos';
+  let photoDbPromise = null;
+
+  function openPhotoDb() {
+    if (!photoDbPromise) {
+      photoDbPromise = new Promise((resolve, reject) => {
+        if (!window.indexedDB) { reject(new Error('Este navegador no puede guardar fotos.')); return; }
+        const request = indexedDB.open(PHOTO_DB, 1);
+        request.onupgradeneeded = () => request.result.createObjectStore(PHOTO_STORE);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(new Error('No se ha podido abrir el almacén de fotos.'));
+      });
+      // Si falla, se vuelve a intentar la próxima vez.
+      photoDbPromise.catch(() => { photoDbPromise = null; });
+    }
+    return photoDbPromise;
+  }
+
+  // Hace una operación en el almacén de fotos y espera a que quede guardada.
+  async function photoTask(mode, work) {
+    const db = await openPhotoDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(PHOTO_STORE, mode);
+      const request = work(tx.objectStore(PHOTO_STORE));
+      tx.oncomplete = () => resolve(request.result);
+      tx.onerror = () => reject(new Error('No se ha podido guardar la foto (¿móvil sin espacio?).'));
+      tx.onabort = tx.onerror;
+    });
+  }
+
+  // Pide al móvil que no borre por su cuenta lo que guarda la app
+  // (los navegadores pueden hacerlo si falta espacio). Si dice que no, da igual.
+  let persistAsked = false;
+  function askPersistence() {
+    if (persistAsked) return;
+    persistAsked = true;
+    if (navigator.storage && navigator.storage.persist) {
+      navigator.storage.persist().catch(() => {});
+    }
+  }
+
+  // Foto (Blob) de un ejercicio del catálogo, o null si no tiene.
+  async function getPhoto(exerciseId) {
+    const record = await photoTask('readonly', store => store.get(exerciseId));
+    return record ? record.blob : null;
+  }
+
+  // Guarda (o sustituye) la foto de un ejercicio del catálogo.
+  async function savePhoto(exerciseId, blob) {
+    askPersistence();
+    await photoTask('readwrite', store => store.put({ blob, updatedAt: new Date().toISOString() }, exerciseId));
+  }
+
   // ---------- Copia de seguridad ----------
 
   // Todo junto, para la copia de seguridad.
@@ -291,6 +353,8 @@
     getCatalog,
     findOrCreateCatalogExercise,
     updateCatalogExercise,
+    getPhoto,
+    savePhoto,
     exportData,
     importData
   };

@@ -6,10 +6,13 @@ App web para el móvil para apuntar entrenos de gimnasio. Se llama **"Fibra a Fi
 - **Repositorio:** https://github.com/franklinalvarado0310-wq/gym-app (público, rama `main`, GitHub Pages desde `main` / raíz)
 - **Estado:** versión 1.2 publicada (7 dic 2026): pasos 1–12, 14, 15, 16 y 17 en GitHub Pages, `CACHE_VERSION` = `v3`. Falta el paso 13 (foto de la máquina).
 
-## Dónde lo dejamos (7 dic 2026)
-- Pasos 14, 15, 16 y 17 terminados y publicados juntos (14e, `CACHE_VERSION` v3).
-- Falta que Franklin compruebe en el móvil que le llega la actualización (portada nueva, divisiones, figura nueva). En la app instalada, a veces hace falta cerrarla y abrirla dos veces con internet. Los datos no se pierden (la app los convierte sola a la versión 4).
-- Siguiente: paso 13 (foto de la máquina). Proponer plan y esperar aprobación antes de programar. Opcional pendiente: pasar las demás confirmaciones del navegador (`confirm`) a `ui.ask`.
+## Dónde lo dejamos (9 dic 2026)
+- **Paso 13 (foto de la máquina), en curso.** Plan aprobado por Franklin el 9 dic 2026: una foto por ejercicio del catálogo (sale en todos los entrenos con ese ejercicio), solo en la tarjeta del ejercicio, móvil Android. Fotos en IndexedDB (base `gymapp-photos`, almacén `photos`, clave = id del catálogo, valor `{ blob, updatedAt }`), solo desde `storage.js`; sin cambio de versión de datos.
+  - 13a hacer/elegir la foto (`<input type="file" accept="image/*">`, sin `capture` para que Android deje elegir cámara o galería), reducirla (`js/photo.js`: lado mayor 1200 px, JPEG 0.8, ~100–250 KB), cuadradito de 72 px a la derecha de la tarjeta ("📷 Foto" si no hay), verla en grande al tocarla ("atrás" del móvil la cierra con `history.pushState`, sin salir del entreno). Se pide `navigator.storage.persist()` al guardar la primera. → ✅ probado y con commit.
+  - 13b cambiar y borrar desde la foto en grande (borrar con `ui.ask`).
+  - 13c copia de seguridad: opción C aprobada: al exportar se pregunta "¿Incluir fotos?" (diciendo cuánto ocupan); al importar, si la copia trae fotos se recuperan; si no, se conservan las del móvil.
+  - 13d publicar (`CACHE_VERSION` v4, CLAUDE.md, push).
+- Pasos 14, 15, 16 y 17 terminados y publicados juntos (14e, `CACHE_VERSION` v3). Opcional pendiente: pasar las demás confirmaciones del navegador (`confirm`) a `ui.ask`.
 - **Paso 14 (divisiones de entrenamiento), terminado y publicado.** Plan aprobado por Franklin el 7 dic 2026:
   - 14a datos v4 + lista de divisiones (`SPLITS` en `catalog.js`); en la lista sale la división bajo cada entreno → ✅ probado y con commit.
   - 14b elegir división al crear/editar (músculos como botones que se encienden/apagan; la división es obligatoria al crear; elegir otra división sustituye los músculos marcados salvo los que tienen ejercicios; no se puede desmarcar un músculo con ejercicios: avisa "Quita antes sus ejercicios"). Solo se ven los músculos de la división (y los ya marcados); el resto, tras "+ Añadir otro músculo". Además: "Seleccionar" en la lista para borrar varios entrenos de una vez (confirma cuántos) → ✅ con commit; Franklin probó la primera versión, los dos añadidos (solo músculos de la división + borrar varios) **pendientes de que los pruebe**.
@@ -131,12 +134,13 @@ js/catalog.js   listas de músculos, partes, equipos y divisiones (códigos fijo
 js/library.js   ejercicios recomendados por músculo (solo datos: nombre, parte, equipo)
 js/body-paths.js  trazos SVG de la figura (de body-muscles, Apache 2.0; solo datos)
 js/body.js      figura del cuerpo (qué músculo es cada trazo y colorearlo) y dibujos de detalle de las partes
+js/photo.js     elegir una foto (cámara o galería) y reducirla de tamaño (no guarda nada)
 js/workouts.js  lógica de entrenos, ejercicios, series, sugerencias y "la última vez"
 js/ui.js        dibuja las pantallas
 js/backup.js    exportar / importar
 js/app.js       arranque y cambio de pantallas
 ```
-Los JS son scripts clásicos (no `type="module"`), para que la app se pueda abrir con doble clic (`file://`) al probar. Cada archivo se cuelga del objeto global `window.GymApp` (p. ej. `GymApp.storage`) y se cargan en orden en `index.html`: utils → storage → catalog → library → body-paths → body → workouts → ui → backup → app.
+Los JS son scripts clásicos (no `type="module"`), para que la app se pueda abrir con doble clic (`file://`) al probar. Cada archivo se cuelga del objeto global `window.GymApp` (p. ej. `GymApp.storage`) y se cargan en orden en `index.html`: utils → storage → catalog → library → body-paths → body → photo → workouts → ui → backup → app.
 
 Músculos, partes y equipos se guardan por su **código** (p. ej. `chest`, `upper`, `barbell`), nunca por el nombre visible; la figura del cuerpo usa esos códigos. Las divisiones igual (`upper`, `push`, `custom`...). Datos en la versión 4 (`schemaVersion: 4`: la 3 añadió `musclePart`; la 4 añade `split` y `muscles` a cada entreno, y los entrenos antiguos pasan a `custom` con los músculos de sus ejercicios).
 

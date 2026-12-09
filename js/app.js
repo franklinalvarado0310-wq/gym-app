@@ -13,7 +13,7 @@
 (function () {
   'use strict';
 
-  const { workouts, catalog, ui, backup } = window.GymApp;
+  const { storage, workouts, catalog, ui, backup, photo } = window.GymApp;
 
   // Cuántas veces hemos cambiado de pantalla dentro de la app
   // (para saber si "volver atrás" nos deja dentro de la app).
@@ -94,7 +94,15 @@
       onAddSet: async (exId) => { await workouts.addSet(id, exId); await redraw(); },
       onRemoveSet: async (exId, index) => { await workouts.removeSet(id, exId, index); await redraw(); },
       // Al cambiar un número no hace falta redibujar (así no se pierde el cursor).
-      onUpdateSet: (exId, index, field, raw) => workouts.updateSet(id, exId, index, field, raw)
+      onUpdateSet: (exId, index, field, raw) => workouts.updateSet(id, exId, index, field, raw),
+      // Foto del ejercicio (va con el ejercicio del catálogo, no con el entreno).
+      onLoadPhoto: (catalogId) => storage.getPhoto(catalogId),
+      // Reduce la foto elegida, la guarda y la devuelve (no hace falta redibujar).
+      onSavePhoto: async (catalogId, file) => {
+        const blob = await photo.shrink(file);
+        await storage.savePhoto(catalogId, blob);
+        return blob;
+      }
     }, options);
   }
 

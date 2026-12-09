@@ -504,3 +504,43 @@ main {
 .split-tile-ago { color: var(--text-dim); font-size: 0.8rem; line-height: 1.2; }
 .custom-btn { margin-top: 12px; min-height: 48px; font-size: 1rem; }
 .list-header a.link-btn { display: inline-flex; align-items: center; text-decoration: none; }
+
+/* ===== Foto de la máquina (en cada ejercicio) ===== */
+.photo-slot { flex: none; width: 72px; height: 72px; }
+.photo-thumb, .photo-add, .photo-busy {
+  width: 100%; height: 100%;
+  border-radius: 10px;
+}
+.photo-thumb {
+  padding: 0; border: 1px solid var(--surface-2); overflow: hidden;
+  background: var(--bg); cursor: pointer;
+}
+.photo-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.photo-add {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  padding: 0;
+  background: transparent; color: var(--text-dim);
+  border: 2px dashed var(--surface-2);
+  font: inherit; font-size: 0.85rem; font-weight: 600;
+  cursor: pointer;
+}
+.photo-add-icon { font-size: 1.4rem; line-height: 1; }
+.photo-busy {
+  display: grid; place-items: center;
+  background: var(--bg); color: var(--text-dim); font-size: 0.75rem;
+}
+
+/* Foto en grande, ocupando la pantalla */
+.photo-viewer {
+  position: fixed; inset: 0; z-index: 40;
+  display: flex; flex-direction: column; gap: 12px;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  background: #000;
+}
+.photo-viewer-title { margin: 0; font-size: 1.15rem; text-align: center; }
+.photo-viewer-img {
+  flex: 1; min-height: 0; margin: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+.photo-viewer-img img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; }
+.photo-viewer-actions { width: 100%; max-width: 420px; margin: 0 auto; }
