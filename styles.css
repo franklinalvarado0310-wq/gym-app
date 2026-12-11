@@ -439,6 +439,14 @@ button.settings-row:active, a.settings-row:active { background: var(--surface-2)
 .settings-input-wide { width: 10em; text-align: left; }
 .settings-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .settings-input-suffix { color: var(--text-dim); min-width: 1.6em; }
+/* Dos o tres botones juntos, uno encendido (kg / lb) */
+.segmented { display: flex; flex: none; padding: 3px; background: var(--bg); border-radius: 12px; border: 1px solid var(--surface-2); }
+.segmented-btn {
+  min-width: 52px; min-height: 40px; padding: 0 12px;
+  background: none; border: none; border-radius: 9px;
+  color: var(--text-dim); font: inherit; font-weight: 600; cursor: pointer;
+}
+.segmented-btn.is-on { background: var(--accent); color: var(--accent-text); }
 .settings-error:empty { display: none; }
 .settings-error { margin: 8px 4px 0; }
 

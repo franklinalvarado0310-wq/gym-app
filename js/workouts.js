@@ -10,6 +10,7 @@
   const { nameKey } = window.GymApp.utils;
   const catalogInfo = window.GymApp.catalog;
   const library = window.GymApp.library;
+  const units = window.GymApp.units;
 
   const WEEKDAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
   const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -230,6 +231,7 @@
   }
 
   // Convierte lo escrito ("62,5", "8", "") en un número válido (0 si no lo es).
+  // (Las casillas de peso se muestran con units.display, en kg o lb.)
   function parseNumber(raw, { integer = false } = {}) {
     let n = Number(String(raw).trim().replace(',', '.'));
     if (!Number.isFinite(n) || n < 0) n = 0;
@@ -305,10 +307,11 @@
   }
 
   // Series en texto: "3 series: 8 × 60 kg" o "8 × 60 kg, 6 × 62,5 kg"
+  // (en libras si el perfil está en libras).
   function formatSets(sets) {
     const valid = sets.filter(s => s.reps > 0);
     if (valid.length === 0) return '';
-    const one = s => s.kg ? s.reps + ' × ' + displayNumber(s.kg) + ' kg' : s.reps + ' reps';
+    const one = s => s.kg ? s.reps + ' × ' + units.format(s.kg) : s.reps + ' reps';
     const allSame = valid.every(s => s.reps === valid[0].reps && s.kg === valid[0].kg);
     if (allSame && valid.length > 1) return valid.length + ' series: ' + one(valid[0]);
     return valid.map(one).join(', ');
@@ -469,8 +472,10 @@
   }
 
   // field es "reps" o "kg". Devuelve el número que ha quedado guardado.
+  // El peso se escribe en las unidades del perfil y se guarda en kilos.
   function updateSet(workoutId, exerciseId, index, field, raw) {
-    const value = parseNumber(raw, { integer: field === 'reps' });
+    const typed = parseNumber(raw, { integer: field === 'reps' });
+    const value = field === 'kg' ? units.toKg(typed) : typed;
     return changeWorkout(workoutId, w => {
       const set = findExercise(w, exerciseId).sets[index];
       if (set) set[field] = value;

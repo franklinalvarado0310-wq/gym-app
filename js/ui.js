@@ -8,6 +8,7 @@
 
   const W = window.GymApp.workouts;
   const C = window.GymApp.catalog;
+  const U = window.GymApp.units;
 
   // Pequeña ayuda para crear elementos de la página.
   // Usa textContent, así un nombre raro nunca se interpreta como código.
@@ -764,13 +765,14 @@
     const details = detailsBlock({ ex, info, openDetails, actions, run, onDetailsChanged });
     const rows = ex.sets.map((set, index) => {
       const repsInput = numberInput(set.reps, 'numeric', 'Repeticiones de la serie ' + (index + 1));
-      const kgInput = numberInput(set.kg, 'decimal', 'Kilos de la serie ' + (index + 1));
+      // El peso se guarda en kilos y se ve en las unidades del perfil (kg o lb).
+      const kgInput = numberInput(set.kg, 'decimal', 'Peso de la serie ' + (index + 1) + ' en ' + U.get(), U.display);
 
       // Al terminar de escribir, se guarda y se muestra el número "limpio".
       [[repsInput, 'reps'], [kgInput, 'kg']].forEach(([input, field]) => {
         input.addEventListener('change', async () => {
           const saved = await run(() => actions.onUpdateSet(ex.id, index, field, input.value));
-          if (saved !== undefined) input.value = W.displayNumber(saved);
+          if (saved !== undefined) input.value = field === 'kg' ? U.display(saved) : W.displayNumber(saved);
         });
       });
 
@@ -820,7 +822,7 @@
       ex.sets.length
         ? el('div', { class: 'set-row set-head' },
             el('span', { text: 'Serie' }), el('span', { text: 'Reps' }),
-            el('span', { text: 'Kg' }), el('span'))
+            el('span', { text: U.columnLabel() }), el('span'))
         : null,
       rows,
       el('button', {
@@ -972,10 +974,11 @@
     overlay.querySelector('.photo-viewer-close').focus();
   }
 
-  function numberInput(value, mode, label) {
+  // show: cómo se escribe el número en la casilla (por defecto, tal cual con coma).
+  function numberInput(value, mode, label, show = W.displayNumber) {
     return el('input', {
       type: 'text', inputmode: mode, class: 'num-input',
-      value: W.displayNumber(value), placeholder: '0', 'aria-label': label
+      value: show(value), placeholder: '0', 'aria-label': label
     });
   }
 
@@ -1056,7 +1059,8 @@
 
   // ---------- Pantalla: ajustes ----------
   // info: { version, healthNotice, backup, profile } (backup: ver backup.backupStatus).
-  // actions: onBack, onSaveProfile(field, raw), onExport, onImport, onFeedback.
+  // actions: onBack, onSaveProfile(field, raw), onSetUnits(units), onExport,
+  //   onImport, onFeedback.
   function showSettings(info, actions) {
     const P = window.GymApp.profile;
 
@@ -1115,6 +1119,22 @@
       return el('div', { class: 'settings-row' }, content);
     }
 
+    // Unidades de peso: dos botones, kg y lb (el elegido, encendido).
+    function unitsRow() {
+      const current = info.profile.units;
+      const option = (value, label) => el('button', {
+        class: 'segmented-btn' + (value === current ? ' is-on' : ''), type: 'button',
+        'aria-pressed': String(value === current), 'aria-label': label,
+        onclick: () => { if (value !== current) actions.onSetUnits(value); }
+      }, value);
+      return el('div', { class: 'settings-row settings-field' },
+        el('span', { class: 'settings-row-text' },
+          el('span', { class: 'settings-row-label', text: 'Unidades de peso' }),
+          el('span', { class: 'settings-row-sub', text: 'Tus datos no cambian al pasar de una a otra' })),
+        el('span', { class: 'segmented', role: 'group', 'aria-label': 'Unidades de peso' },
+          option('kg', 'Kilos'), option('lb', 'Libras')));
+    }
+
     function group(title, ...rows) {
       return el('section', { class: 'settings-group' },
         el('h3', { class: 'section-title', text: title }),
@@ -1127,7 +1147,8 @@
       group('Perfil',
         field({ label: 'Nombre', key: 'name', placeholder: 'Tu nombre', maxlength: '40' }),
         field({ label: 'Peso corporal', key: 'bodyWeight', suffix: info.profile.units, inputmode: 'decimal', placeholder: '0' }),
-        field({ label: 'Altura', key: 'height', suffix: 'cm', inputmode: 'numeric', placeholder: '0' })),
+        field({ label: 'Altura', key: 'height', suffix: 'cm', inputmode: 'numeric', placeholder: '0' }),
+        unitsRow()),
       profileError,
       group('Copia de seguridad',
         row({

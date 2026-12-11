@@ -17,6 +17,7 @@ const APP_FILES = [
   './styles.css',
   './manifest.json',
   './js/utils.js',
+  './js/units.js',
   './js/storage.js',
   './js/catalog.js',
   './js/library.js',

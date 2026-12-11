@@ -15,7 +15,7 @@
 (function () {
   'use strict';
 
-  const { storage, workouts, catalog, ui, backup, photo, profile } = window.GymApp;
+  const { storage, workouts, catalog, ui, backup, photo, profile, units } = window.GymApp;
   const { countText } = window.GymApp.utils;
 
   // Versión que se ve en Ajustes. Subirla al publicar cambios visibles.
@@ -214,6 +214,13 @@
         if (field === 'bodyWeight') return profile.setBodyWeight(raw);
         return profile.setHeight(raw);
       },
+      // Cambia kg/lb y vuelve a dibujar Ajustes (el peso corporal cambia de unidad).
+      onSetUnits: async (value) => {
+        const saved = await profile.setUnits(value);
+        units.set(saved.units);
+        await showSettings();
+        ui.showToast(saved.units === 'lb' ? 'Pesos en libras' : 'Pesos en kilos');
+      },
       onExport: exportBackup,
       onImport: importBackup,
       onFeedback: sendFeedback
@@ -248,6 +255,8 @@
     try {
       // Antes de dibujar, para que la lista ya no lo muestre.
       await leaveEmptyWorkout(match ? decodeURIComponent(match[1]) : null);
+      // Pesos en kg o lb, según el perfil (por si ha cambiado, p. ej. al importar).
+      units.set((await profile.getProfile()).units);
       if (path === '/nuevo' || path === '/nuevo/personalizado') {
         showNewWorkout(path === '/nuevo' ? null : 'custom');
       } else if (path === '/entrenos') {

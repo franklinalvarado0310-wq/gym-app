@@ -12,7 +12,8 @@ App web para el móvil para apuntar entrenos de gimnasio. Se llama **"Fibra a Fi
   - 19b última copia: al exportar se guarda `lastBackupAt` en los ajustes del móvil (`storage.getDeviceSettings` / `setDeviceSetting`, clave `gymapp:device`, aparte de los datos); `backup.backupStatus(workouts)` calcula los días (desde la última copia o, si nunca, desde el `createdAt` del primer entreno). Portada: franja amarilla arriba ("Hace 20 días que no haces copia de seguridad." / "Aún no has hecho ninguna…" + "Hacer copia ahora") si hay entrenos y más de 14 días; Ajustes: fila "Última copia" ("Hace 3 días" / "Nunca", en amarillo si toca). Tras exportar se redibuja la pantalla → ✅ probado y con commit.
   - 19c perfil: datos v5 (`profile: { name, bodyWeightKg, heightCm, units }`, migración que añade un perfil vacío; `cleanProfile` en `storage.js`; al importar una copia sin perfil, anterior a la v5, se conserva el del móvil). `js/profile.js` comprueba y guarda (peso 20–400 kg, guardado siempre en kg y ya preparado para lb; altura 80–250 cm, entera; coma decimal). Ajustes: grupo "Perfil" arriba con casillas que se guardan al salir de ellas o con Intro (aviso "Guardado"; si no vale, vuelve a lo guardado y sale el aviso en rojo debajo). Portada: "Hola, Franklin" arriba si hay nombre. `profile.js` y `privacidad.html` ya están en `APP_FILES` → ✅ probado y con commit.
   - Nota de pruebas: en el Edge sin ventana (headless) que uso para probar, el almacén de fotos (IndexedDB) no responde con `file://`; para probar importaciones, desactivar `indexedDB` en la página de prueba.
-  - 19d kg/lb · 19e tema claro · 19f borrar todo (y añadirlo al apartado "Borrar tus datos" de `privacidad.html`) · 19g bienvenida · 19h publicar (`CACHE_VERSION` v7).
+  - 19d kg/lb: `js/units.js` (unidades actuales; `app.js` hace `units.set(perfil.units)` antes de dibujar cada pantalla). Se guarda siempre en kg: lo escrito en lb se pasa a kg con 6 decimales (135 lb → 61,23497 kg). Se muestra en kg con 2 decimales como mucho; en lb con 1 decimal (60 kg = 132,3 lb, pedido por Franklin), salvo lo escrito en lb, que sale tal cual (100,25 lb): se reconoce porque al volver a lb da un número de 2 decimales casi exacto (diferencia < 0,000002; entre 2.400 pesos en kg habituales, solo 4 salen por casualidad con 2 decimales, sin ser un error). Cambia: casillas de peso de las series y su columna ("Kg"/"Lb"), "Última vez" y sugerencias ("8 × 132,3 lb"), peso corporal (`displayIn` / `toKgIn`). Ajustes: fila "Unidades de peso" con botones kg / lb (redibuja Ajustes, aviso "Pesos en libras"/"Pesos en kilos") → ✅ probado y con commit.
+  - 19e tema claro · 19f borrar todo (y añadirlo al apartado "Borrar tus datos" de `privacidad.html`) · 19g bienvenida · 19h publicar (`CACHE_VERSION` v7).
 - **Resumen para retomar:** paso 18 **publicado** el 11 dic 2026 (`CACHE_VERSION` v6) tal cual: ficha "Ver ejercicio" sin animaciones, con la figura de músculos grande arriba y el hueco para vídeos y "▶" en Recomendados ya preparados (ningún ejercicio tiene vídeo). Pendiente (cuando Franklin quiera):
   1. Decidir de dónde salen los vídeos: posible licencia de Gym Visual o vídeos grabados por Franklin.
   2. Decidir cómo se cargan: dentro de la app, comprimidos, o bajo demanda (descargar solo el que se abre).
@@ -103,7 +104,7 @@ Pendiente de decidir: los vídeos de "Ver ejercicio" (paso 18c). Ideas que Frank
 | Cuerpo completo | Pecho, Espalda, Hombros, Bíceps, Tríceps, Cuádriceps, Isquiotibiales, Glúteos, Gemelos, Abdominales |
 | Personalizado (`custom`) | ninguno |
 
-Peso siempre en **kilos**.
+Peso guardado siempre en **kilos**; en Ajustes se puede elegir verlo y escribirlo en libras (`js/units.js` convierte).
 
 **Músculos:** Pecho, Espalda, Trapecio, Hombros, Bíceps, Tríceps, Antebrazos, Abdominales, Lumbares, Glúteos, Cuádriceps, Isquiotibiales, Gemelos, Aductores, Abductores.
 
@@ -148,6 +149,7 @@ creditos.html   pantalla "Créditos" (origen y licencia de los dibujos de la fig
 privacidad.html política de privacidad (página fija, se abre desde Ajustes)
 licencias/      copia literal de LICENSE y NOTICE de body-muscles
 js/utils.js     pequeñas ayudas compartidas (comparar nombres, etc.)
+js/units.js     kilos o libras: convertir y escribir los pesos (se guardan siempre en kg)
 js/storage.js   ÚNICO módulo que lee/escribe datos
 js/catalog.js   listas de músculos, partes, equipos y divisiones (códigos fijos + nombre visible) y cambiarlos
 js/library.js   ejercicios recomendados por músculo (solo datos: nombre, parte, equipo, secundarios)
@@ -161,7 +163,7 @@ js/ui.js        dibuja las pantallas
 js/backup.js    exportar / importar
 js/app.js       arranque y cambio de pantallas
 ```
-Los JS son scripts clásicos (no `type="module"`), para que la app se pueda abrir con doble clic (`file://`) al probar. Cada archivo se cuelga del objeto global `window.GymApp` (p. ej. `GymApp.storage`) y se cargan en orden en `index.html`: utils → storage → catalog → library → guide → body-paths → body → photo → workouts → profile → ui → backup → app.
+Los JS son scripts clásicos (no `type="module"`), para que la app se pueda abrir con doble clic (`file://`) al probar. Cada archivo se cuelga del objeto global `window.GymApp` (p. ej. `GymApp.storage`) y se cargan en orden en `index.html`: utils → units → storage → catalog → library → guide → body-paths → body → photo → workouts → profile → ui → backup → app.
 
 Músculos, partes y equipos se guardan por su **código** (p. ej. `chest`, `upper`, `barbell`), nunca por el nombre visible; la figura del cuerpo usa esos códigos. Las divisiones igual (`upper`, `push`, `custom`...). Datos en la versión 5 (`schemaVersion: 5`: la 3 añadió `musclePart`; la 4 añade `split` y `muscles` a cada entreno, y los entrenos antiguos pasan a `custom` con los músculos de sus ejercicios; la 5 añade `profile`, el perfil de Ajustes, que viaja en la copia). Los ajustes de cada móvil (fecha de la última copia; más adelante tema y bienvenida vista) van aparte, en la clave `gymapp:device`, y no viajan en la copia.
 
