@@ -107,6 +107,13 @@
       onRemoveExercise: async (exId) => { await workouts.removeExercise(id, exId); await redraw(); },
       onAddSet: async (exId) => { await workouts.addSet(id, exId); await redraw(); },
       onRemoveSet: async (exId, index) => { await workouts.removeSet(id, exId, index); await redraw(); },
+      // ✓ de una serie. Al marcarla, el descanso empieza al momento (sin
+      // panel) con el último tiempo de ese ejercicio. Desmarcar no hace más.
+      onToggleSetDone: async (exId, index, catalogId) => {
+        const done = await workouts.toggleSetDone(id, exId, index);
+        if (done && timer.getSettings().restAuto) timer.start(await timer.secondsFor(catalogId));
+        return done;
+      },
       // Al cambiar un número no hace falta redibujar (así no se pierde el cursor).
       onUpdateSet: (exId, index, field, raw) => workouts.updateSet(id, exId, index, field, raw),
       // Foto del ejercicio (va con el ejercicio del catálogo, no con el entreno).

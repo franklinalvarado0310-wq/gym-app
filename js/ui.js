@@ -364,7 +364,8 @@
   //          onUpdateDetails(catalogId, { muscle | equipment }), onRepeat(),
   //          onDiscard(), onHome({ discard }), onBack(),
   //          onLoadPhoto(catalogId), onSavePhoto(catalogId, file), onDeletePhoto(catalogId),
-  //          onOpenExercise(name), onStartRest(catalogId, name)
+  //          onOpenExercise(name), onStartRest(catalogId, name),
+  //          onToggleSetDone(exId, index, catalogId) → true si queda marcada
   function showWorkout(view, actions, options = {}) {
     const { workout, lastTimes, details, suggestions, recommended, sections } = view;
 
@@ -895,15 +896,31 @@
         });
       });
 
-      return el('div', { class: 'set-row' },
+      // ✓ = serie hecha (la fila se pone verde). Al marcarla puede empezar
+      // el descanso (lo decide app.js). Se cambia aquí mismo, sin redibujar.
+      const row = el('div', { class: 'set-row' + (set.done ? ' is-done' : '') });
+      const doneBtn = el('button', {
+        class: 'icon-btn set-done-btn', type: 'button',
+        'aria-label': 'Serie ' + (index + 1) + ' hecha', 'aria-pressed': String(!!set.done),
+        onclick: async () => {
+          const done = await run(() => actions.onToggleSetDone(ex.id, index, ex.exerciseId));
+          if (done === undefined) return;
+          row.classList.toggle('is-done', done);
+          doneBtn.setAttribute('aria-pressed', String(done));
+        }
+      }, '✓');
+
+      row.append(
         el('span', { class: 'set-num', text: String(index + 1) }),
         repsInput,
         kgInput,
+        doneBtn,
         el('button', {
           class: 'icon-btn', type: 'button', 'aria-label': 'Quitar serie ' + (index + 1),
           onclick: () => run(() => actions.onRemoveSet(ex.id, index))
         }, '✕')
       );
+      return row;
     });
 
     return el('section', { class: 'card exercise' },
@@ -947,7 +964,7 @@
       ex.sets.length
         ? el('div', { class: 'set-row set-head' },
             el('span', { text: 'Serie' }), el('span', { text: 'Reps' }),
-            el('span', { text: U.columnLabel() }), el('span'))
+            el('span', { text: U.columnLabel() }), el('span'), el('span'))
         : null,
       rows,
       el('button', {

@@ -471,6 +471,18 @@
     });
   }
 
+  // Marca o desmarca una serie como hecha (el ✓). Devuelve true si ha
+  // quedado marcada.
+  function toggleSetDone(workoutId, exerciseId, index) {
+    return changeWorkout(workoutId, w => {
+      const set = findExercise(w, exerciseId).sets[index];
+      if (!set) return false;
+      if (set.done) delete set.done;
+      else set.done = true;
+      return !!set.done;
+    });
+  }
+
   // field es "reps" o "kg". Devuelve el número que ha quedado guardado.
   // El peso se escribe en las unidades del perfil y se guarda en kilos.
   function updateSet(workoutId, exerciseId, index, field, raw) {
@@ -510,6 +522,7 @@
     removeExercise,
     addSet,
     removeSet,
+    toggleSetDone,
     updateSet
   };
 })();

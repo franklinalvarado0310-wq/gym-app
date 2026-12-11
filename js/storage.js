@@ -39,7 +39,7 @@
  *         { id: "e_...",
  *           exerciseId: "x_...",       // a qué ejercicio del catálogo corresponde
  *           name: "Sentadilla",
- *           sets: [ { reps: 8, kg: 60 }, ... ] }
+ *           sets: [ { reps: 8, kg: 60, done: true }, ... ] }   // done: opcional, serie hecha (✓)
  *       ],
  *       createdAt: "...",
  *       updatedAt: "..."
@@ -233,7 +233,12 @@
       id: ex.id || newId('e'),
       exerciseId: ex.exerciseId || null,
       name: ex.name,
-      sets: (ex.sets || []).map(s => ({ reps: Number(s.reps) || 0, kg: Number(s.kg) || 0 }))
+      // done (serie hecha, el ✓) solo se guarda si está marcada.
+      sets: (ex.sets || []).map(s => {
+        const set = { reps: Number(s.reps) || 0, kg: Number(s.kg) || 0 };
+        if (s.done === true) set.done = true;
+        return set;
+      })
     }));
     w.updatedAt = now;
 

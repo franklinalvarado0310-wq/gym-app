@@ -253,11 +253,11 @@ main {
 .exercise-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .exercise-head .card-title { margin: 0; }
 
-/* Fila de una serie: número | reps | kg | quitar */
+/* Fila de una serie: número | reps | kg | hecha (✓) | quitar */
 .set-row {
   display: grid;
-  grid-template-columns: 44px 1fr 1fr 48px;
-  gap: 8px;
+  grid-template-columns: 40px 1fr 1fr 48px 36px;
+  gap: 4px;
   align-items: center;
 }
 .set-head { color: var(--text-dim); font-size: 0.85rem; }
@@ -770,3 +770,13 @@ body.has-rest-bar .toast { bottom: calc(16px + var(--rest-bar-h) + env(safe-area
 .rest-btn:disabled { opacity: 0.4; cursor: default; }
 .rest-pick-presets { margin-bottom: 20px; }
 .rest-pick-presets .segmented-btn { flex: 1; min-height: 48px; }
+/* ✓ de cada serie: gris sin marcar; verde relleno al marcarla, y la fila en verde suave */
+.set-row .icon-btn:last-child { width: 36px; }
+.set-row .num-input { padding: 0 4px; }
+.set-done-btn {
+  border: 2px solid var(--surface-2); color: var(--text-dim);
+  font-size: 1.3rem; font-weight: 700;
+}
+.set-row.is-done .set-done-btn { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.set-row.is-done { border-radius: 12px; background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.set-row.is-done .set-num { color: var(--accent); }
