@@ -14,6 +14,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Fibra a Fibra">
   <link rel="stylesheet" href="styles.css">
+  <!-- Primero, el tema (oscuro o claro), antes de dibujar nada -->
+  <script src="js/utils.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/theme.js"></script>
 </head>
 <body>
   <header class="topbar">
@@ -41,10 +45,8 @@
   <!-- Aquí app.js dibuja la pantalla que toque -->
   <main id="app"></main>
 
-  <!-- Código de la app (el orden importa) -->
-  <script src="js/utils.js"></script>
+  <!-- Código de la app (el orden importa; utils, storage y theme ya van arriba) -->
   <script src="js/units.js"></script>
-  <script src="js/storage.js"></script>
   <script src="js/catalog.js"></script>
   <script src="js/library.js"></script>
   <script src="js/guide.js"></script>

@@ -1058,9 +1058,10 @@
   }
 
   // ---------- Pantalla: ajustes ----------
-  // info: { version, healthNotice, backup, profile } (backup: ver backup.backupStatus).
-  // actions: onBack, onSaveProfile(field, raw), onSetUnits(units), onExport,
-  //   onImport, onFeedback.
+  // info: { version, healthNotice, backup, profile, theme } (backup: ver
+  //   backup.backupStatus; theme: "dark", "light" o "auto").
+  // actions: onBack, onSaveProfile(field, raw), onSetUnits(units),
+  //   onSetTheme(theme), onExport, onImport, onFeedback.
   function showSettings(info, actions) {
     const P = window.GymApp.profile;
 
@@ -1119,20 +1120,40 @@
       return el('div', { class: 'settings-row' }, content);
     }
 
-    // Unidades de peso: dos botones, kg y lb (el elegido, encendido).
-    function unitsRow() {
-      const current = info.profile.units;
-      const option = (value, label) => el('button', {
-        class: 'segmented-btn' + (value === current ? ' is-on' : ''), type: 'button',
-        'aria-pressed': String(value === current), 'aria-label': label,
-        onclick: () => { if (value !== current) actions.onSetUnits(value); }
-      }, value);
-      return el('div', { class: 'settings-row settings-field' },
+    // Fila con botones juntos, uno encendido (kg / lb; oscuro / claro...).
+    // options: [{ value, text, label }] (label: nombre completo para lectores
+    // de pantalla). wide: los botones van debajo, a todo lo ancho.
+    function choiceRow({ label, sub, options, current, onPick, wide = false }) {
+      const buttons = options.map(o => el('button', {
+        class: 'segmented-btn' + (o.value === current ? ' is-on' : ''), type: 'button',
+        'aria-pressed': String(o.value === current), 'aria-label': o.label || o.text,
+        onclick: () => { if (o.value !== current) onPick(o.value); }
+      }, o.text));
+      return el('div', { class: 'settings-row settings-choice' + (wide ? ' settings-choice-wide' : '') },
         el('span', { class: 'settings-row-text' },
-          el('span', { class: 'settings-row-label', text: 'Unidades de peso' }),
-          el('span', { class: 'settings-row-sub', text: 'Tus datos no cambian al pasar de una a otra' })),
-        el('span', { class: 'segmented', role: 'group', 'aria-label': 'Unidades de peso' },
-          option('kg', 'Kilos'), option('lb', 'Libras')));
+          el('span', { class: 'settings-row-label', text: label }),
+          sub ? el('span', { class: 'settings-row-sub', text: sub }) : null),
+        el('span', { class: 'segmented', role: 'group', 'aria-label': label }, buttons));
+    }
+
+    function unitsRow() {
+      return choiceRow({
+        label: 'Unidades de peso', sub: 'Tus datos no cambian al pasar de una a otra',
+        options: [{ value: 'kg', text: 'kg', label: 'Kilos' }, { value: 'lb', text: 'lb', label: 'Libras' }],
+        current: info.profile.units, onPick: actions.onSetUnits
+      });
+    }
+
+    function themeRow() {
+      return choiceRow({
+        label: 'Tema', wide: true,
+        options: [
+          { value: 'dark', text: 'Oscuro' },
+          { value: 'light', text: 'Claro' },
+          { value: 'auto', text: 'Como el móvil' }
+        ],
+        current: info.theme, onPick: actions.onSetTheme
+      });
     }
 
     function group(title, ...rows) {
@@ -1150,6 +1171,7 @@
         field({ label: 'Altura', key: 'height', suffix: 'cm', inputmode: 'numeric', placeholder: '0' }),
         unitsRow()),
       profileError,
+      group('Apariencia', themeRow()),
       group('Copia de seguridad',
         row({
           label: 'Última copia',

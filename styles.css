@@ -1,17 +1,53 @@
-/* ===== Colores y medidas (modo oscuro) ===== */
+/* ===== Colores y medidas =====
+   Tema oscuro (el de siempre). El tema claro cambia solo los colores, más
+   abajo; theme.js pone data-theme="light" o "dark" en <html>. */
 :root {
+  --scheme: dark;       /* para los controles del navegador (calendario, desplegables) */
   --bg: #121417;
   --surface: #1e2227;
   --surface-2: #2a2f36;
   --text: #f1f3f5;
   --text-dim: #9aa3ad;
   --accent: #3ddc84;
-  --planned: #23824f;   /* verde apagado de la figura (músculos sin ejercicios) */
   --accent-text: #0b1a10;
   --danger: #ff5c5c;
   --warning: #f5c542;   /* amarillo de aviso (p. ej. "hace tiempo que no haces copia") */
+  --note: #ffd166;      /* notas amarillas de los formularios */
+  /* Figura del cuerpo */
+  --zone: #3d444d;      /* músculo sin marcar */
+  --figure-on: #3ddc84; /* músculo con ejercicios */
+  --planned: #23824f;   /* verde apagado (músculos sin ejercicios) */
+  /* Partes en los dibujos de detalle: apagado (las demás) y fuerte (la elegida) */
+  --part-1: #30634d;    /* verde: anterior / superior / dorsales */
+  --part-2: #675c3a;    /* amarillo: lateral / medio / espalda media */
+  --part-3: #355272;    /* azul: posterior / inferior */
+  --part-2-on: #f5c542;
+  --part-3-on: #4da3ff;
   --radius: 14px;
   --tap: 56px; /* altura mínima de los botones, cómoda para el dedo */
+}
+
+/* Tema claro: fondo casi blanco; verdes más oscuros para que se lean bien */
+:root[data-theme="light"] {
+  --scheme: light;
+  --bg: #f2f4f7;
+  --surface: #ffffff;
+  --surface-2: #e3e7ec;
+  --text: #14171b;
+  --text-dim: #5b6570;
+  --accent: #12884a;
+  --accent-text: #ffffff;
+  --danger: #d32f2f;
+  --warning: #b7791f;
+  --note: #9a6700;
+  --zone: #c6ccd3;
+  --figure-on: #1fb562;
+  --planned: #a3dfbb;
+  --part-1: #bfe3cd;
+  --part-2: #efe0b0;
+  --part-3: #c3d6ee;
+  --part-2-on: #e0a800;
+  --part-3-on: #2f80e0;
 }
 
 * { box-sizing: border-box; }
@@ -124,7 +160,7 @@ main {
   border: 1px solid var(--surface-2);
   border-radius: var(--radius);
   font: inherit;
-  color-scheme: dark;
+  color-scheme: var(--scheme);
 }
 .field textarea { resize: vertical; }
 .field input:focus,
@@ -132,7 +168,7 @@ main {
 
 .form-error { color: var(--danger); margin: 0; }
 .form-error:empty { display: none; }
-.form-note { color: #ffd166; margin: -8px 0 0; font-size: 0.95rem; }
+.form-note { color: var(--note); margin: -8px 0 0; font-size: 0.95rem; }
 .form-note:empty { display: none; }
 
 /* Botones redondeados que se encienden y apagan (división y músculos) */
@@ -319,8 +355,8 @@ main {
 /* Puntito con el color de la parte (como en los dibujos de detalle) */
 .rec-group-title::before { content: ''; width: 12px; height: 12px; border-radius: 50%; background: var(--text-dim); }
 .rec-color-1::before { background: var(--accent); }
-.rec-color-2::before { background: #f5c542; }
-.rec-color-3::before { background: #4da3ff; }
+.rec-color-2::before { background: var(--part-2-on); }
+.rec-color-3::before { background: var(--part-3-on); }
 .rec-group .suggestions { margin-top: 8px; }
 
 /* Aviso corto abajo ("Fondos se ha guardado en Tríceps") */
@@ -368,7 +404,7 @@ main {
   border: 1px solid var(--surface-2);
   border-radius: var(--radius);
   font: inherit;
-  color-scheme: dark;
+  color-scheme: var(--scheme);
 }
 .select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 
@@ -439,7 +475,12 @@ button.settings-row:active, a.settings-row:active { background: var(--surface-2)
 .settings-input-wide { width: 10em; text-align: left; }
 .settings-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .settings-input-suffix { color: var(--text-dim); min-width: 1.6em; }
-/* Dos o tres botones juntos, uno encendido (kg / lb) */
+/* Filas con botones juntos (kg / lb; tema) */
+.settings-choice { justify-content: space-between; }
+.settings-choice-wide { flex-direction: column; align-items: stretch; gap: 10px; }
+.settings-choice-wide .segmented { width: 100%; }
+.settings-choice-wide .segmented-btn { flex: 1; padding: 0 6px; }
+/* Dos o tres botones juntos, uno encendido */
 .segmented { display: flex; flex: none; padding: 3px; background: var(--bg); border-radius: 12px; border: 1px solid var(--surface-2); }
 .segmented-btn {
   min-width: 52px; min-height: 40px; padding: 0 12px;
@@ -469,10 +510,10 @@ button.settings-row:active, a.settings-row:active { background: var(--surface-2)
 .body-figure { display: flex; justify-content: center; gap: 20px; }
 .body-svg { display: block; width: auto; }
 .body-base { fill: var(--surface-2); }
-.body-zone { fill: #3d444d; stroke: var(--bg); stroke-width: 0.8; }
-.body-zone.is-on { fill: var(--accent); }
+.body-zone { fill: var(--zone); stroke: var(--bg); stroke-width: 0.8; }
+.body-zone.is-on { fill: var(--figure-on); }
 /* Verde apagado: elegido para el entreno pero aún sin ejercicios. Tiene que
-   distinguirse bien del gris (#3d444d) y del verde fuerte. */
+   distinguirse bien del gris (--zone) y del verde fuerte. */
 .body-zone.is-planned { fill: var(--planned); }
 .body-side { display: grid; justify-items: center; gap: 4px; }
 .body-caption { color: var(--text-dim); font-size: 0.75rem; line-height: 1; }
@@ -491,12 +532,12 @@ button.settings-row:active, a.settings-row:active { background: var(--surface-2)
    Los apagados son el mismo tono mezclado con el gris (opacos, para que
    no se vea lo de debajo). */
 .part-zone { stroke: var(--bg); stroke-width: 0.12; }
-.part-color-1 { fill: #30634d; }                   /* verde: anterior / superior / dorsales */
-.part-color-2 { fill: #675c3a; }                   /* amarillo: lateral / medio / espalda media */
-.part-color-3 { fill: #355272; }                   /* azul: posterior / inferior */
-.part-color-1.is-on { fill: var(--accent); }
-.part-color-2.is-on { fill: #f5c542; }
-.part-color-3.is-on { fill: #4da3ff; }
+.part-color-1 { fill: var(--part-1); }
+.part-color-2 { fill: var(--part-2); }
+.part-color-3 { fill: var(--part-3); }
+.part-color-1.is-on { fill: var(--figure-on); }
+.part-color-2.is-on { fill: var(--part-2-on); }
+.part-color-3.is-on { fill: var(--part-3-on); }
 /* Figura resumen arriba de un entreno */
 .workout-summary {
   margin-top: 14px;
@@ -537,7 +578,7 @@ button.settings-row:active, a.settings-row:active { background: var(--surface-2)
 }
 .legend-dot { width: 12px; height: 12px; border-radius: 3px; }
 .legend-dot.legend-planned { margin-left: 12px; background: var(--planned); }
-.legend-dot.legend-on { background: var(--accent); }
+.legend-dot.legend-on { background: var(--figure-on); }
 
 /* ===== Portada: botones de división (ui.js, showHome) ===== */
 .home-title { margin: 4px 0 12px; }

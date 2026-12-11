@@ -9,13 +9,13 @@
  *   #/entreno/<id>         detalle de un entreno
  *   #/entreno/<id>/editar  editar fecha, división, músculos, nombre y notas
  *   #/entreno/<id>/ejercicio/<nombre>  ver ejercicio (vídeo, músculos, consejos)
- *   #/ajustes              ajustes (perfil, copia de seguridad, acerca de...)
+ *   #/ajustes              ajustes (perfil, apariencia, copia de seguridad, acerca de...)
  * Así funciona el botón "atrás" del móvil.
  */
 (function () {
   'use strict';
 
-  const { storage, workouts, catalog, ui, backup, photo, profile, units } = window.GymApp;
+  const { storage, workouts, catalog, ui, backup, photo, profile, units, theme } = window.GymApp;
   const { countText } = window.GymApp.utils;
 
   // Versión que se ve en Ajustes. Subirla al publicar cambios visibles.
@@ -205,7 +205,15 @@
   async function showSettings() {
     const backupInfo = await backup.backupStatus(await workouts.listWorkouts());
     const me = await profile.getProfile();
-    ui.showSettings({ version: APP_VERSION, healthNotice: HEALTH_NOTICE, backup: backupInfo, profile: me }, {
+    const settingsInfo = {
+      version: APP_VERSION, healthNotice: HEALTH_NOTICE, backup: backupInfo, profile: me, theme: theme.getTheme()
+    };
+    ui.showSettings(settingsInfo, {
+      // El tema cambia al momento; se vuelve a dibujar Ajustes para encender el botón.
+      onSetTheme: async (value) => {
+        await theme.setTheme(value);
+        await showSettings();
+      },
       onBack: () => goBackOr('/'),
       // field: "name", "bodyWeight" o "height". Devuelve el perfil guardado
       // (o lanza un error con el aviso, p. ej. "Escribe una altura entre...").
