@@ -9,6 +9,7 @@
   --planned: #23824f;   /* verde apagado de la figura (músculos sin ejercicios) */
   --accent-text: #0b1a10;
   --danger: #ff5c5c;
+  --warning: #f5c542;   /* amarillo de aviso (p. ej. "hace tiempo que no haces copia") */
   --radius: 14px;
   --tap: 56px; /* altura mínima de los botones, cómoda para el dedo */
 }
@@ -425,6 +426,16 @@ button.settings-row:active, a.settings-row:active { background: var(--surface-2)
 .settings-row-label { font-weight: 600; }
 .settings-row-sub { color: var(--text-dim); font-size: 0.9rem; }
 .settings-row-value { color: var(--text-dim); }
+.settings-row-value.warn { color: var(--warning); font-weight: 600; }
+
+/* Aviso de la portada: hace tiempo que no se hace copia de seguridad */
+.backup-banner {
+  margin-bottom: 8px; padding: 14px 16px;
+  background: var(--surface); border-radius: var(--radius);
+  border-left: 4px solid var(--warning);
+}
+.backup-banner-text { margin: 0 0 12px; color: var(--text-dim); font-size: 0.95rem; line-height: 1.45; }
+.backup-banner-text strong { display: block; color: var(--text); font-size: 1rem; margin-bottom: 2px; }
 .settings-row-arrow { color: var(--text-dim); font-size: 1.5rem; line-height: 1; }
 .settings-note { padding: 14px 18px; color: var(--text-dim); font-size: 0.9rem; line-height: 1.5; }
 .settings-note strong { color: var(--text); }

@@ -50,6 +50,8 @@
  *
  * Las fotos de los ejercicios NO van aquí: se guardan aparte en IndexedDB
  * (base "gymapp-photos"), con el id del ejercicio del catálogo como clave.
+ * Los ajustes de este móvil (fecha de la última copia...) tampoco: van en
+ * la clave "gymapp:device" (ver "Ajustes de este móvil", abajo).
  */
 (function () {
   'use strict';
@@ -396,7 +398,35 @@
     }
   }
 
+  // ---------- Ajustes de este móvil ----------
+  // Cosas de cada móvil que NO van en la copia de seguridad: fecha de la
+  // última copia exportada (lastBackupAt) y, más adelante, tema y
+  // bienvenida vista. Van en una clave aparte de los datos.
+  const DEVICE_KEY = 'gymapp:device';
+
+  function readDevice() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(DEVICE_KEY));
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (err) {
+      return {};   // si estuviera estropeado, se empieza de cero (no son datos de entrenos)
+    }
+  }
+
+  async function getDeviceSettings() {
+    return readDevice();
+  }
+
+  async function setDeviceSetting(key, value) {
+    const settings = readDevice();
+    settings[key] = value;
+    localStorage.setItem(DEVICE_KEY, JSON.stringify(settings));
+    return clone(settings);
+  }
+
   window.GymApp.storage = {
+    getDeviceSettings,
+    setDeviceSetting,
     getAllWorkouts,
     getWorkout,
     saveWorkout,

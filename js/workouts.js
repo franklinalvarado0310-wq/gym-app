@@ -487,6 +487,8 @@
     displayNumber,
     listWorkouts,
     startToday,
+    daysAgo,
+    agoText,
     lastTrainedBySplit,
     getWorkout,
     getWorkoutView,

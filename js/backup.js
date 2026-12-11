@@ -75,7 +75,37 @@
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
 
+    // Se apunta cuándo se hizo, para el aviso "hace X días que no haces copia".
+    await storage.setDeviceSetting('lastBackupAt', content.exportedAt);
+
     return { fileName, workoutCount: data.workouts.length, photoCount: content.photos ? content.photos.length : 0 };
+  }
+
+  // ---------- ¿Toca hacer copia? ----------
+
+  // Días sin copia a partir de los que se avisa en la portada (más de 2 semanas).
+  const REMIND_AFTER_DAYS = 14;
+
+  // workouts: todos los entrenos. Devuelve
+  //   { lastText: "Hace 5 días" o null si nunca, days, overdue }
+  // days: días desde la última copia; si nunca se hizo, desde el primer
+  // entreno apuntado. overdue: hay entrenos y han pasado más de 14 días.
+  async function backupStatus(workouts) {
+    const { lastBackupAt } = await storage.getDeviceSettings();
+    const last = lastBackupAt ? W.todayISO(new Date(lastBackupAt)) : null;
+    let since = last;
+    if (!since && workouts.length) {
+      // Cuándo se apuntó el primer entreno (o su fecha, si no se sabe).
+      since = workouts
+        .map(w => (w.createdAt ? W.todayISO(new Date(w.createdAt)) : w.date))
+        .reduce((a, b) => (a < b ? a : b));
+    }
+    const days = since ? Math.max(0, W.daysAgo(since)) : 0;
+    return {
+      lastText: last ? W.agoText(last) : null,
+      days,
+      overdue: workouts.length > 0 && days > REMIND_AFTER_DAYS
+    };
   }
 
   // ---------- Importar ----------
@@ -154,5 +184,5 @@
     await storage.importData(info.data, info.photos);
   }
 
-  window.GymApp.backup = { photoInfo, exportToFile, pickFile, readBackup, restore };
+  window.GymApp.backup = { photoInfo, exportToFile, backupStatus, pickFile, readBackup, restore };
 })();

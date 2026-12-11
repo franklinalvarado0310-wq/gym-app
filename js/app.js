@@ -174,7 +174,9 @@
   // vuelve aquí (es la pantalla anterior en el historial).
   async function showHome() {
     const list = await workouts.listWorkouts();
-    ui.showHome({ recent: list, lastBySplit: workouts.lastTrainedBySplit(list) }, {
+    const backupInfo = await backup.backupStatus(list);
+    ui.showHome({ recent: list, lastBySplit: workouts.lastTrainedBySplit(list), backup: backupInfo }, {
+      onBackup: exportBackup,
       onStartSplit: async (code) => {
         try {
           const workout = await workouts.startToday(code);
@@ -199,8 +201,9 @@
     });
   }
 
-  function showSettings() {
-    ui.showSettings({ version: APP_VERSION, healthNotice: HEALTH_NOTICE }, {
+  async function showSettings() {
+    const backupInfo = await backup.backupStatus(await workouts.listWorkouts());
+    ui.showSettings({ version: APP_VERSION, healthNotice: HEALTH_NOTICE, backup: backupInfo }, {
       onBack: () => goBackOr('/'),
       onExport: exportBackup,
       onImport: importBackup,
@@ -241,7 +244,7 @@
       } else if (path === '/entrenos') {
         await showList();
       } else if (path === '/ajustes') {
-        showSettings();
+        await showSettings();
       } else if (match) {
         const id = decodeURIComponent(match[1]);
         if (match[3]) await showExercise(id, decodeURIComponent(match[3]));
@@ -293,6 +296,9 @@
       alert('Copia descargada: «' + result.fileName + '» (' + countText(result.workoutCount, 'entreno', 'entrenos')
         + (withPhotos ? ' y ' + photosText(result.photoCount) : '') + ').\n\n'
         + 'Guárdala en un sitio seguro fuera del móvil: Google Drive, correo, ordenador...');
+      // Se vuelve a dibujar la pantalla: así se actualiza "Última copia" y
+      // desaparece el aviso de la portada.
+      render();
     } catch (err) {
       alert('No se ha podido exportar la copia: ' + err.message);
     }

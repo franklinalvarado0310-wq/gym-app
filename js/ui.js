@@ -123,7 +123,9 @@
   // lastBySplit: { código de división: "Hace 3 días" } (ver workouts.lastTrainedBySplit).
   // onStartSplit(code): abre el entreno de hoy de esa división.
   // onCustom(): abre el formulario con "Personalizado" elegido.
-  function showHome({ recent, lastBySplit }, { onStartSplit, onCustom }) {
+  // backup: estado de la copia (ver backup.backupStatus); si toca hacer una,
+  //   sale arriba un aviso con "Hacer copia ahora" (onBackup).
+  function showHome({ recent, lastBySplit, backup }, { onStartSplit, onCustom, onBackup }) {
     const B = window.GymApp.body;
 
     // Botón grande de una división: figura (frente y espalda), nombre y
@@ -141,6 +143,7 @@
 
     const shown = recent.slice(0, 3);
     screen('home',
+      backup.overdue ? backupBanner(backup, onBackup) : null,
       el('h2', { class: 'section-title home-title', text: 'Entrenar hoy' }),
       el('div', { class: 'split-grid' }, C.SPLITS.filter(s => s.code !== 'custom').map(splitTile)),
       el('button', { class: 'btn btn-secondary btn-block custom-btn', type: 'button', onclick: onCustom }, 'Personalizado'),
@@ -156,6 +159,18 @@
               el('div', { class: 'card-sub', text: W.listSubtitle(w) }))))),
       el('p', { class: 'credits-link' }, el('a', { href: 'creditos.html' }, 'Créditos'))
     );
+  }
+
+  // Aviso de la portada cuando hace más de 2 semanas que no se hace copia.
+  function backupBanner(backup, onBackup) {
+    const text = backup.lastText
+      ? 'Hace ' + backup.days + ' días que no haces copia de seguridad.'
+      : 'Aún no has hecho ninguna copia de seguridad.';
+    return el('section', { class: 'backup-banner', role: 'status' },
+      el('p', { class: 'backup-banner-text' },
+        el('strong', { text: text }),
+        ' Si pierdes o cambias de móvil, perderías tus entrenos.'),
+      el('button', { class: 'btn btn-secondary btn-block', type: 'button', onclick: onBackup }, 'Hacer copia ahora'));
   }
 
   // ---------- Elegir división y músculos (dentro del formulario) ----------
@@ -1038,18 +1053,19 @@
   }
 
   // ---------- Pantalla: ajustes ----------
-  // info: { version, healthNotice }.
+  // info: { version, healthNotice, backup } (backup: ver backup.backupStatus).
   // actions: onBack, onExport, onImport, onFeedback.
   function showSettings(info, actions) {
     // Fila de un grupo: título, texto pequeño debajo y "›" si lleva a algo.
     // Con href es un enlace; con onclick, un botón; sin nada, solo texto
     // (value sale a la derecha, p. ej. la versión).
-    function row({ label, sub, value, href, onclick }) {
+    // warn: el valor sale en color de aviso.
+    function row({ label, sub, value, warn, href, onclick }) {
       const content = [
         el('span', { class: 'settings-row-text' },
           el('span', { class: 'settings-row-label', text: label }),
           sub ? el('span', { class: 'settings-row-sub', text: sub }) : null),
-        value ? el('span', { class: 'settings-row-value', text: value }) : null,
+        value ? el('span', { class: 'settings-row-value' + (warn ? ' warn' : ''), text: value }) : null,
         href || onclick ? el('span', { class: 'settings-row-arrow', 'aria-hidden': 'true', text: '›' }) : null
       ];
       if (href) return el('a', { class: 'settings-row', href }, content);
@@ -1067,6 +1083,12 @@
       el('a', { class: 'back-link', href: '#/', onclick: event => { event.preventDefault(); actions.onBack(); } }, '‹ Volver'),
       el('h2', { class: 'screen-title', text: 'Ajustes' }),
       group('Copia de seguridad',
+        row({
+          label: 'Última copia',
+          sub: info.backup.overdue ? 'Conviene hacer una cada 2 semanas' : null,
+          value: info.backup.lastText || 'Nunca',
+          warn: info.backup.overdue
+        }),
         row({ label: 'Exportar copia', sub: 'Guarda todos tus entrenos en un archivo', onclick: actions.onExport }),
         row({ label: 'Importar copia', sub: 'Recupera tus datos desde un archivo', onclick: actions.onImport })),
       group('Ayuda',
