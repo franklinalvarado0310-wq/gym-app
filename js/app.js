@@ -15,11 +15,11 @@
 (function () {
   'use strict';
 
-  const { storage, workouts, catalog, ui, backup, photo, profile, units, theme, timer } = window.GymApp;
+  const { storage, workouts, catalog, ui, backup, photo, profile, units, theme, timer, notify } = window.GymApp;
   const { countText } = window.GymApp.utils;
 
   // Versión que se ve en Ajustes. Subirla al publicar cambios visibles.
-  const APP_VERSION = '1.4.1';
+  const APP_VERSION = '1.4.2';
 
   // Correo al que llega "Enviar opinión". Vacío = aún sin poner: el botón
   // avisa de que no está disponible. (Será público: sale en la app y en GitHub.)
@@ -228,13 +228,17 @@
     const settingsInfo = {
       version: APP_VERSION, healthNotice: HEALTH_NOTICE, backup: backupInfo, profile: me, theme: theme.getTheme(),
       rest: timer.getSettings(),
-      restLimits: { min: timer.MIN_SECONDS, max: timer.MAX_SECONDS, step: timer.STEP }
+      restLimits: { min: timer.MIN_SECONDS, max: timer.MAX_SECONDS, step: timer.STEP },
+      notifyPermission: notify.permission()
     };
     ui.showSettings(settingsInfo, {
-      // Ajustes del descanso. Los Sí / No vuelven a dibujar Ajustes para
-      // encender el botón; al activar el sonido, se oye una vez.
       onTestVibration: testVibration,
+      onTestNotification: async () => { await testNotification(); await showSettings(); },
+      // Ajustes del descanso. Los Sí / No vuelven a dibujar Ajustes para
+      // encender el botón; al activar el sonido, se oye una vez; al activar
+      // el aviso, el móvil pide permiso (si aún no lo había pedido).
       onSetRest: async (key, value, { redraw = false } = {}) => {
+        if (key === 'restNotify' && value) await notify.askPermission();
         const saved = await timer.setSetting(key, value);
         if (key === 'restSound' && value) timer.testSound();
         if (redraw) {
@@ -310,6 +314,57 @@
           + '(o «Toque») no esté a cero. Chrome usa esa vibración.\n'
           + '• Que el ahorro de batería no apague la vibración.\n'
           + 'Mientras tanto, activa «Sonido al terminar».',
+        buttons: ok
+      });
+    }
+  }
+
+  // "Probar aviso" (Ajustes › Descanso): pide permiso si hace falta, muestra
+  // el aviso del final y explica qué hacer si no llega o no vibra.
+  async function testNotification() {
+    const ok = [{ label: 'Entendido', value: true, kind: 'primary' }];
+    if (notify.permission() === 'unsupported') {
+      await ui.ask({
+        title: 'Aquí no se pueden mostrar avisos',
+        message: 'Los avisos solo funcionan en la app instalada en el móvil (no al abrirla en el ordenador con doble clic).',
+        buttons: ok
+      });
+      return;
+    }
+    if (await notify.askPermission() !== 'granted') {
+      await ui.ask({
+        title: 'Los avisos están bloqueados',
+        message: 'Para permitirlos:\n'
+          + '1. Mantén pulsado el icono de Fibra a Fibra y toca «Información de la aplicación» (ⓘ).\n'
+          + '2. Entra en «Notificaciones» y actívalas.\n'
+          + '3. Vuelve aquí y toca otra vez «Probar aviso».',
+        buttons: ok
+      });
+      return;
+    }
+    if (!await notify.show('Descanso terminado', 'Así te avisará la app al terminar el descanso.')) {
+      await ui.ask({
+        title: 'No se ha podido mostrar el aviso',
+        message: 'Cierra la app del todo, ábrela con internet y vuelve a probar.',
+        buttons: ok
+      });
+      return;
+    }
+    const worked = await ui.ask({
+      title: '¿Ha llegado el aviso y ha vibrado?',
+      message: 'Lo verás arriba, en la barra de notificaciones del móvil.',
+      buttons: [
+        { label: 'Sí, ha vibrado', value: true, kind: 'primary' },
+        { label: 'No', value: false }
+      ]
+    });
+    if (worked === false) {
+      await ui.ask({
+        title: 'Revisa los avisos en el móvil',
+        message: '• Ajustes del móvil › Notificaciones › Fibra a Fibra: que estén activadas y que la categoría '
+          + 'de avisos tenga sonido y vibración (o «Alerta»).\n'
+          + '• En silencio total o en «No molestar» el móvil no vibra.\n'
+          + '• Mientras tanto, activa «Sonido al terminar».',
         buttons: ok
       });
     }

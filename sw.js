@@ -7,7 +7,7 @@
  * copia antigua. Los DATOS del usuario no están aquí (están en localStorage y las fotos en IndexedDB)
  * y no se tocan al actualizar.
  */
-const CACHE_VERSION = 'v9';
+const CACHE_VERSION = 'v10';
 const CACHE_NAME = 'mis-entrenos-' + CACHE_VERSION;
 
 // Todos los archivos que necesita la app para funcionar.
@@ -27,6 +27,7 @@ const APP_FILES = [
   './js/body.js',
   './js/photo.js',
   './js/workouts.js',
+  './js/notify.js',
   './js/timer.js',
   './js/profile.js',
   './js/ui.js',
@@ -79,6 +80,19 @@ self.addEventListener('fetch', event => {
         if (request.mode === 'navigate') return caches.match('./index.html');
         return Response.error();
       });
+    })
+  );
+});
+
+// Al tocar el aviso "Descanso terminado": se cierra y se abre la app
+// (si ya está abierta, se trae delante).
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windows => {
+      const open = windows.find(w => 'focus' in w);
+      if (open) return open.focus();
+      return self.clients.openWindow('./');
     })
   );
 });

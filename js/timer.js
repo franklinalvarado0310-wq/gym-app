@@ -15,6 +15,7 @@
   'use strict';
 
   const storage = window.GymApp.storage;
+  const systemNotice = window.GymApp.notify;   // avisos del sistema (notify.js)
 
   const DEFAULT_SECONDS = 90;
   const MIN_SECONDS = 15;
@@ -23,10 +24,11 @@
   const PRESETS = [60, 90, 120, 180];   // tiempos rápidos del panel de ⏱
   const DONE_SHOW_MS = 10000;      // el aviso "terminado" se quita solo a los 10 s
   const LATE_MS = 3000;            // si se ve el final más tarde que esto, el móvil estaba "dormido"
+  const NOTICE_LATE_MS = 120000;   // con la app en segundo plano, el aviso del sistema aún sale si llega con menos de 2 min de retraso
   const FORGET_AFTER_MS = 5 * 60 * 1000;  // al abrir la app, un descanso acabado hace más de 5 min ya no se enseña
 
   // Ajustes por defecto (se cambian en Ajustes › Descanso).
-  const DEFAULTS = { restSeconds: DEFAULT_SECONDS, restAuto: true, restSound: false, restWakeLock: true };
+  const DEFAULTS = { restSeconds: DEFAULT_SECONDS, restAuto: true, restSound: false, restWakeLock: true, restNotify: true };
 
   let settings = { ...DEFAULTS };
   let endsAt = null;       // hora (ms) a la que acaba el descanso
@@ -49,7 +51,8 @@
       restSeconds: Number.isFinite(s) && s > 0 ? clampSeconds(s) : DEFAULT_SECONDS,
       restAuto: device.restAuto !== false,
       restSound: device.restSound === true,
-      restWakeLock: device.restWakeLock !== false
+      restWakeLock: device.restWakeLock !== false,
+      restNotify: device.restNotify !== false
     };
   }
 
@@ -98,8 +101,8 @@
 
   function tick() {
     const now = Date.now();
-    if (endsAt && now >= endsAt) finish(now - endsAt > LATE_MS);
-    else if (doneAt && now - shownAt >= DONE_SHOW_MS) dismiss();
+    if (endsAt && now >= endsAt) finish(now - endsAt);
+    else if (doneAt && now - shownAt >= DONE_SHOW_MS) dismiss({ keepNotice: true });
     else notify();
   }
 
@@ -118,6 +121,9 @@
   // Siempre se llama al tocar un botón: es el momento de preparar el sonido.
   function start(seconds = settings.restSeconds) {
     prepareSound();
+    // La primera vez, el móvil pregunta si deja mostrar avisos (tiene que ser al tocar).
+    if (settings.restNotify) systemNotice.askPermission();
+    systemNotice.close();
     total = seconds;
     endsAt = Date.now() + seconds * 1000;
     doneAt = null;
@@ -132,7 +138,7 @@
     if (!endsAt) return;
     endsAt += delta * 1000;
     if (delta > 0) total += delta;
-    if (endsAt <= Date.now()) { finish(false); return; }
+    if (endsAt <= Date.now()) { finish(0); return; }
     save();
     notify();
   }
@@ -144,19 +150,25 @@
     save();
     stopTicker();
     letScreenOff();
+    systemNotice.close();
     notify();
   }
 
-  // Quita el aviso "terminado".
-  function dismiss() {
+  // Quita el aviso "terminado". keepNotice: deja el aviso del sistema (al
+  // quitarse solo a los 10 s, por si el usuario está en otra app).
+  function dismiss({ keepNotice = false } = {}) {
     doneAt = null;
+    if (!keepNotice) systemNotice.close();
     stopTicker();
     notify();
   }
 
-  // late: terminó mientras la app estaba dormida (entonces no vibra ni suena:
-  // el aviso solo tiene sentido en el momento).
-  function finish(isLate) {
+  // lateMs: cuánto tarde se ha visto el final. Si el móvil estaba dormido
+  // (más de 3 s), no vibra ni suena: el aviso solo tiene sentido en el momento.
+  // Con la app en segundo plano (otra app abierta), el aviso del sistema sí
+  // sale si llega con menos de 2 min de retraso.
+  function finish(lateMs) {
+    const isLate = lateMs > LATE_MS;
     doneAt = endsAt || Date.now();
     endsAt = null;
     late = isLate;
@@ -166,6 +178,9 @@
     if (!isLate) {
       vibrate();
       if (settings.restSound) beep();
+    }
+    if (settings.restNotify && (!isLate || (document.hidden && lateMs < NOTICE_LATE_MS))) {
+      systemNotice.show('Descanso terminado', '¡A por la siguiente serie!');
     }
     startTicker();
     notify();
@@ -280,7 +295,7 @@
       startTicker();
     } else if (now - savedEnd < FORGET_AFTER_MS) {
       endsAt = savedEnd;
-      finish(true);
+      finish(now - savedEnd);
     } else {
       save();   // muy antiguo: se olvida
     }
