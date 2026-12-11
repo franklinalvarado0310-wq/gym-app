@@ -17,24 +17,29 @@
 </head>
 <body>
   <header class="topbar">
-    <!-- El título lleva a la portada -->
-    <h1><a class="brand" href="#/">
-      <!-- Icono pequeño: misma forma que el de la app, con menos líneas y más gruesas -->
-      <svg class="brand-icon" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" aria-hidden="true">
-        <path d="M50 12 C18 34 18 66 50 88"/><path d="M50 12 C40 34 40 66 50 88"/>
-        <path d="M50 12 C60 34 60 66 50 88"/><path d="M50 12 C82 34 82 66 50 88"/>
-      </svg>
-      Fibra a Fibra
-    </a></h1>
+    <div class="topbar-inner">
+      <!-- El título lleva a la portada -->
+      <h1><a class="brand" href="#/">
+        <!-- Icono pequeño: misma forma que el de la app, con menos líneas y más gruesas -->
+        <svg class="brand-icon" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" aria-hidden="true">
+          <path d="M50 12 C18 34 18 66 50 88"/><path d="M50 12 C40 34 40 66 50 88"/>
+          <path d="M50 12 C60 34 60 66 50 88"/><path d="M50 12 C82 34 82 66 50 88"/>
+        </svg>
+        Fibra a Fibra
+      </a></h1>
+      <!-- Ajustes (perfil, copia de seguridad, acerca de...) -->
+      <a class="settings-btn" href="#/ajustes" aria-label="Ajustes" title="Ajustes">
+        <!-- Rueda dentada: 8 dientes (círculo discontinuo) y un aro con agujero -->
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" stroke-width="3" stroke-dasharray="3.534 3.534"/>
+          <circle cx="12" cy="12" r="5.5" stroke-width="4.4"/>
+        </svg>
+      </a>
+    </div>
   </header>
 
   <!-- Aquí app.js dibuja la pantalla que toque -->
   <main id="app"></main>
-
-  <footer class="bottombar" id="bottombar">
-    <button class="btn btn-secondary" type="button" id="btn-export">Exportar copia</button>
-    <button class="btn btn-secondary" type="button" id="btn-import">Importar copia</button>
-  </footer>
 
   <!-- Código de la app (el orden importa) -->
   <script src="js/utils.js"></script>

@@ -8,7 +8,8 @@
  *   #/nuevo/personalizado  nuevo entreno con "Personalizado" ya elegido
  *   #/entreno/<id>         detalle de un entreno
  *   #/entreno/<id>/editar  editar fecha, división, músculos, nombre y notas
- *   #/entreno/<id>/ejercicio/<nombre>  ver ejercicio (animación, músculos, consejos)
+ *   #/entreno/<id>/ejercicio/<nombre>  ver ejercicio (vídeo, músculos, consejos)
+ *   #/ajustes              ajustes (copia de seguridad, acerca de...)
  * Así funciona el botón "atrás" del móvil.
  */
 (function () {
@@ -16,6 +17,17 @@
 
   const { storage, workouts, catalog, ui, backup, photo } = window.GymApp;
   const { countText } = window.GymApp.utils;
+
+  // Versión que se ve en Ajustes. Subirla al publicar cambios visibles.
+  const APP_VERSION = '1.3';
+
+  // Correo al que llega "Enviar opinión". Vacío = aún sin poner: el botón
+  // avisa de que no está disponible. (Será público: sale en la app y en GitHub.)
+  const FEEDBACK_EMAIL = '';
+
+  const HEALTH_NOTICE = 'Fibra a Fibra sirve para apuntar tus entrenos; no da consejo médico. '
+    + 'Consulta a un profesional de la salud antes de empezar un programa de ejercicio, '
+    + 'y deja de entrenar si notas dolor, mareo o algo raro.';
 
   // Cuántas veces hemos cambiado de pantalla dentro de la app
   // (para saber si "volver atrás" nos deja dentro de la app).
@@ -187,6 +199,27 @@
     });
   }
 
+  function showSettings() {
+    ui.showSettings({ version: APP_VERSION, healthNotice: HEALTH_NOTICE }, {
+      onBack: () => goBackOr('/'),
+      onExport: exportBackup,
+      onImport: importBackup,
+      onFeedback: sendFeedback
+    });
+  }
+
+  // Abre la aplicación de correo con el asunto y la versión ya escritos.
+  function sendFeedback() {
+    if (!FEEDBACK_EMAIL) {
+      ui.showToast('El correo para opiniones aún no está disponible');
+      return;
+    }
+    const subject = 'Opinión sobre Fibra a Fibra';
+    const body = '\n\n\n— Fibra a Fibra ' + APP_VERSION;
+    location.href = 'mailto:' + FEEDBACK_EMAIL
+      + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+  }
+
   // Entreno que se está viendo (o editando). Al salir de él a otra
   // pantalla, si no tiene ningún ejercicio, se borra solo.
   let openWorkoutId = null;
@@ -207,6 +240,8 @@
         showNewWorkout(path === '/nuevo' ? null : 'custom');
       } else if (path === '/entrenos') {
         await showList();
+      } else if (path === '/ajustes') {
+        showSettings();
       } else if (match) {
         const id = decodeURIComponent(match[1]);
         if (match[3]) await showExercise(id, decodeURIComponent(match[3]));
@@ -222,7 +257,7 @@
     }
   }
 
-  // ---------- Copia de seguridad (botones de abajo) ----------
+  // ---------- Copia de seguridad (en Ajustes) ----------
 
   // Tamaño legible: "350 KB", "4,2 MB".
   function sizeText(bytes) {
@@ -287,15 +322,12 @@
       ui.forgetPhotos();
       alert('Copia importada: ' + countText(info.workoutCount, 'entreno', 'entrenos')
         + (info.photoCount > 0 ? ' y ' + photosText(info.photoCount) : '') + '.');
-      // Se importa desde la lista: se vuelve a dibujar con los datos nuevos.
+      // Se vuelve a dibujar la pantalla con los datos nuevos.
       render();
     } catch (err) {
       alert('No se ha podido importar: ' + err.message);
     }
   }
-
-  document.getElementById('btn-export').addEventListener('click', exportBackup);
-  document.getElementById('btn-import').addEventListener('click', importBackup);
 
   // ---------- Funcionar sin internet ----------
   // Solo cuando la app se abre desde una web (http/https), no con doble clic.

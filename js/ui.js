@@ -42,10 +42,6 @@
     currentScreen = key;
   }
 
-  function setFooterVisible(visible) {
-    document.getElementById('bottombar').hidden = !visible;
-  }
-
   // ---------- Pantalla: lista de entrenos ----------
   // onDeleteMany(ids): borra varios entrenos (modo "Seleccionar").
   // onBack(): vuelve a la pantalla anterior (normalmente la portada).
@@ -89,8 +85,6 @@
     }
 
     function render() {
-      // La barra de copias de seguridad se esconde mientras se selecciona.
-      setFooterVisible(!selecting);
 
       const content = workouts.length === 0
         ? el('p', { class: 'empty-hint', text: 'Aún no tienes entrenos. Pulsa «Nuevo entreno» para empezar.' })
@@ -130,7 +124,6 @@
   // onStartSplit(code): abre el entreno de hoy de esa división.
   // onCustom(): abre el formulario con "Personalizado" elegido.
   function showHome({ recent, lastBySplit }, { onStartSplit, onCustom }) {
-    setFooterVisible(false);
     const B = window.GymApp.body;
 
     // Botón grande de una división: figura (frente y espalda), nombre y
@@ -268,7 +261,6 @@
   // onDelete solo se pasa al editar (muestra el botón "Borrar entreno").
   // presetSplit (al crear): división ya elegida (p. ej. "custom" desde la portada).
   function showWorkoutForm({ workout, lockedMuscles, presetSplit, onSave, onCancel, onDelete }) {
-    setFooterVisible(false);
     const editing = Boolean(workout);
 
     const dateInput = el('input', { type: 'date', id: 'f-date', required: '', value: editing ? workout.date : W.todayISO() });
@@ -357,7 +349,6 @@
   //          onOpenExercise(name)
   function showWorkout(view, actions, options = {}) {
     const { workout, lastTimes, details, suggestions, recommended, sections } = view;
-    setFooterVisible(false);
 
     // Sección abierta: lo que eligió el usuario; si no, abierta si tiene ejercicios.
     if (!openSections.has(workout.id)) openSections.set(workout.id, new Map());
@@ -975,7 +966,6 @@
   // view: ver workouts.getExerciseView.
   // actions: onBack(), onAdd() (añadirlo al entreno del que se viene).
   function showExercise(view, actions) {
-    setFooterVisible(false);
     const B = window.GymApp.body;
     const errorBox = el('p', { class: 'form-error', role: 'alert' });
     async function run(task) {
@@ -1047,13 +1037,55 @@
     return el('div', { class: 'exercise-media' }, video);
   }
 
+  // ---------- Pantalla: ajustes ----------
+  // info: { version, healthNotice }.
+  // actions: onBack, onExport, onImport, onFeedback.
+  function showSettings(info, actions) {
+    // Fila de un grupo: título, texto pequeño debajo y "›" si lleva a algo.
+    // Con href es un enlace; con onclick, un botón; sin nada, solo texto
+    // (value sale a la derecha, p. ej. la versión).
+    function row({ label, sub, value, href, onclick }) {
+      const content = [
+        el('span', { class: 'settings-row-text' },
+          el('span', { class: 'settings-row-label', text: label }),
+          sub ? el('span', { class: 'settings-row-sub', text: sub }) : null),
+        value ? el('span', { class: 'settings-row-value', text: value }) : null,
+        href || onclick ? el('span', { class: 'settings-row-arrow', 'aria-hidden': 'true', text: '›' }) : null
+      ];
+      if (href) return el('a', { class: 'settings-row', href }, content);
+      if (onclick) return el('button', { class: 'settings-row', type: 'button', onclick }, content);
+      return el('div', { class: 'settings-row' }, content);
+    }
+
+    function group(title, ...rows) {
+      return el('section', { class: 'settings-group' },
+        el('h3', { class: 'section-title', text: title }),
+        el('div', { class: 'settings-card' }, rows));
+    }
+
+    screen('settings',
+      el('a', { class: 'back-link', href: '#/', onclick: event => { event.preventDefault(); actions.onBack(); } }, '‹ Volver'),
+      el('h2', { class: 'screen-title', text: 'Ajustes' }),
+      group('Copia de seguridad',
+        row({ label: 'Exportar copia', sub: 'Guarda todos tus entrenos en un archivo', onclick: actions.onExport }),
+        row({ label: 'Importar copia', sub: 'Recupera tus datos desde un archivo', onclick: actions.onImport })),
+      group('Ayuda',
+        row({ label: 'Enviar opinión', sub: 'Cuéntanos ideas o fallos por correo', onclick: actions.onFeedback })),
+      group('Acerca de',
+        row({ label: 'Versión', value: info.version }),
+        row({ label: 'Política de privacidad', sub: 'Tus datos se guardan solo en este móvil', href: 'privacidad.html' }),
+        row({ label: 'Créditos', sub: 'Origen y licencia de los dibujos', href: 'creditos.html' }),
+        el('div', { class: 'settings-note' },
+          el('strong', { text: 'Aviso de salud. ' }), info.healthNotice))
+    );
+  }
+
   // ---------- Pantalla: error ----------
   function showError(message) {
-    setFooterVisible(false);
     screen('error',
       el('p', { class: 'form-error', text: 'Ha ocurrido un problema: ' + message }),
       el('a', { class: 'back-link', href: '#/' }, '‹ Volver al inicio'));
   }
 
-  window.GymApp.ui = { showHome, showList, showWorkoutForm, showWorkout, showExercise, showToast, showError, ask, forgetPhotos };
+  window.GymApp.ui = { showHome, showList, showWorkoutForm, showWorkout, showExercise, showSettings, showToast, showError, ask, forgetPhotos };
 })();

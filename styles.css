@@ -43,6 +43,16 @@ body {
 }
 /* Mismo ancho que el contenido, para que el título quede alineado con él */
 .topbar h1 { max-width: 600px; margin: 0 auto; font-size: 1.5rem; }
+/* En la app: título a la izquierda y ⚙️ a la derecha */
+.topbar-inner { max-width: 600px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.topbar-inner h1 { margin: 0; }
+.settings-btn {
+  display: grid; place-items: center; flex: none;
+  width: 44px; height: 44px; border-radius: 50%;
+  color: var(--text); text-decoration: none;
+}
+.settings-btn svg { width: 26px; height: 26px; }
+.settings-btn:active { background: var(--surface-2); }
 /* Título con el icono pequeño de la app a la izquierda */
 .brand { display: flex; align-items: center; gap: 10px; width: fit-content; color: inherit; text-decoration: none; }
 .brand-icon { width: 1.4em; height: 1.4em; flex: none; color: var(--accent); }
@@ -398,19 +408,26 @@ main {
 .suggestion-last { color: var(--text-dim); font-size: 0.85rem; }
 .inline-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
 
-/* ===== Barra inferior ===== */
-.bottombar {
-  position: sticky;
-  bottom: 0;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  padding: 12px 20px calc(12px + env(safe-area-inset-bottom));
-  background: var(--bg);
-  border-top: 1px solid var(--surface-2);
+/* ===== Ajustes ===== */
+.settings-group .section-title { margin: 24px 0 8px; }
+/* Cada grupo es una tarjeta con filas separadas por una línea fina */
+.settings-card { background: var(--surface); border-radius: var(--radius); overflow: hidden; }
+.settings-row {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  min-height: var(--tap); padding: 12px 18px;
+  background: none; border: none; color: inherit; font: inherit; text-align: left; text-decoration: none;
 }
-/* Los dos botones de abajo, siempre en una sola línea aunque el móvil sea estrecho */
-.bottombar .btn { padding: 0 8px; white-space: nowrap; font-size: 1rem; }
+.settings-row + .settings-row,
+.settings-row + .settings-note { border-top: 1px solid var(--surface-2); }
+button.settings-row, a.settings-row { cursor: pointer; }
+button.settings-row:active, a.settings-row:active { background: var(--surface-2); }
+.settings-row-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.settings-row-label { font-weight: 600; }
+.settings-row-sub { color: var(--text-dim); font-size: 0.9rem; }
+.settings-row-value { color: var(--text-dim); }
+.settings-row-arrow { color: var(--text-dim); font-size: 1.5rem; line-height: 1; }
+.settings-note { padding: 14px 18px; color: var(--text-dim); font-size: 0.9rem; line-height: 1.5; }
+.settings-note strong { color: var(--text); }
 
 /* ===== Figura del cuerpo (body.js) ===== */
 .body-figure { display: flex; justify-content: center; gap: 20px; }
