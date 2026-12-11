@@ -1061,7 +1061,7 @@
   // info: { version, healthNotice, backup, profile, theme } (backup: ver
   //   backup.backupStatus; theme: "dark", "light" o "auto").
   // actions: onBack, onSaveProfile(field, raw), onSetUnits(units),
-  //   onSetTheme(theme), onExport, onImport, onFeedback.
+  //   onSetTheme(theme), onExport, onImport, onDeleteAll, onFeedback.
   function showSettings(info, actions) {
     const P = window.GymApp.profile;
 
@@ -1106,11 +1106,11 @@
     // Fila de un grupo: título, texto pequeño debajo y "›" si lleva a algo.
     // Con href es un enlace; con onclick, un botón; sin nada, solo texto
     // (value sale a la derecha, p. ej. la versión).
-    // warn: el valor sale en color de aviso.
-    function row({ label, sub, value, warn, href, onclick }) {
+    // warn: el valor sale en color de aviso; danger: el título sale en rojo.
+    function row({ label, sub, value, warn, danger, href, onclick }) {
       const content = [
         el('span', { class: 'settings-row-text' },
-          el('span', { class: 'settings-row-label', text: label }),
+          el('span', { class: 'settings-row-label' + (danger ? ' danger' : ''), text: label }),
           sub ? el('span', { class: 'settings-row-sub', text: sub }) : null),
         value ? el('span', { class: 'settings-row-value' + (warn ? ' warn' : ''), text: value }) : null,
         href || onclick ? el('span', { class: 'settings-row-arrow', 'aria-hidden': 'true', text: '›' }) : null
@@ -1181,6 +1181,11 @@
         }),
         row({ label: 'Exportar copia', sub: 'Guarda todos tus entrenos en un archivo', onclick: actions.onExport }),
         row({ label: 'Importar copia', sub: 'Recupera tus datos desde un archivo', onclick: actions.onImport })),
+      group('Tus datos',
+        row({
+          label: 'Borrar todos los datos', sub: 'Entrenos, ejercicios, fotos y perfil de este móvil',
+          danger: true, onclick: actions.onDeleteAll
+        })),
       group('Ayuda',
         row({ label: 'Enviar opinión', sub: 'Cuéntanos ideas o fallos por correo', onclick: actions.onFeedback })),
       group('Acerca de',

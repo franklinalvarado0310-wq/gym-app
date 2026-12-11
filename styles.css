@@ -460,6 +460,7 @@ button.settings-row, a.settings-row { cursor: pointer; }
 button.settings-row:active, a.settings-row:active { background: var(--surface-2); }
 .settings-row-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .settings-row-label { font-weight: 600; }
+.settings-row-label.danger { color: var(--danger); }
 .settings-row-sub { color: var(--text-dim); font-size: 0.9rem; }
 .settings-row-value { color: var(--text-dim); }
 .settings-row-value.warn { color: var(--warning); font-weight: 600; }

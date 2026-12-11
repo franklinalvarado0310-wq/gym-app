@@ -231,8 +231,56 @@
       },
       onExport: exportBackup,
       onImport: importBackup,
+      onDeleteAll: deleteAllData,
       onFeedback: sendFeedback
     });
+  }
+
+  // Borrar todos los datos, con dos preguntas. La primera dice qué se
+  // perderá y ofrece hacer antes una copia; la segunda pide confirmarlo.
+  async function deleteAllData() {
+    const [list, exercises, photos] = await Promise.all([
+      workouts.listWorkouts(), storage.getCatalog(), backup.photoInfo()
+    ]);
+    // "3 entrenos, 12 ejercicios del catálogo, 2 fotos y tu perfil"
+    const lost = [
+      countText(list.length, 'entreno', 'entrenos'),
+      countText(exercises.length, 'ejercicio', 'ejercicios') + ' del catálogo'
+    ];
+    if (photos.count > 0) lost.push(photosText(photos.count));
+    lost.push('tu perfil');
+    const first = await ui.ask({
+      title: '¿Borrar todos los datos?',
+      message: 'Se borrarán ' + lost.slice(0, -1).join(', ') + ' y ' + lost[lost.length - 1]
+        + '. No se puede deshacer. Las copias que hayas exportado no se tocan.',
+      buttons: [
+        { label: 'Borrar', value: 'delete', kind: 'danger' },
+        { label: 'Hacer copia antes', value: 'backup', kind: 'primary' },
+        { label: 'Cancelar', value: null, focus: true }
+      ]
+    });
+    if (!first) return;
+    // Si la copia no se hace (se cancela o falla), no se sigue.
+    if (first === 'backup' && !(await exportBackup())) return;
+    const second = await ui.ask({
+      title: '¿Seguro?',
+      message: 'Todo lo guardado en la app se borrará de este móvil para siempre.',
+      buttons: [
+        { label: 'Sí, borrar todo', value: 'delete', kind: 'danger' },
+        { label: 'Cancelar', value: null, focus: true }
+      ]
+    });
+    if (!second) return;
+    try {
+      await storage.deleteAllData();
+      ui.forgetPhotos();
+      units.set('kg');
+      ui.showToast('Datos borrados');
+      // A la portada, ya vacía (el cambio de dirección la dibuja).
+      goTo('/', { replace: true });
+    } catch (err) {
+      alert('No se han podido borrar los datos: ' + err.message);
+    }
   }
 
   // Abre la aplicación de correo con el asunto y la versión ya escritos.
@@ -299,6 +347,7 @@
   }
 
   // Si hay fotos, pregunta antes si se incluyen (hacen la copia más grande).
+  // Devuelve true si la copia se ha descargado.
   async function exportBackup() {
     try {
       const photos = await backup.photoInfo();
@@ -315,7 +364,7 @@
             { label: 'Cancelar', value: null }
           ]
         });
-        if (!choice) return;
+        if (!choice) return false;
         withPhotos = choice === 'with';
       }
       const result = await backup.exportToFile({ withPhotos });
@@ -324,9 +373,11 @@
         + 'Guárdala en un sitio seguro fuera del móvil: Google Drive, correo, ordenador...');
       // Se vuelve a dibujar la pantalla: así se actualiza "Última copia" y
       // desaparece el aviso de la portada.
-      render();
+      await render();
+      return true;
     } catch (err) {
       alert('No se ha podido exportar la copia: ' + err.message);
+      return false;
     }
   }
 

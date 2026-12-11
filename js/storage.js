@@ -444,6 +444,21 @@
     }
   }
 
+  // ---------- Borrar todo ----------
+
+  // Borra entrenos, catálogo, perfil y fotos: la app queda como recién
+  // instalada. Los ajustes de este móvil (tema, bienvenida vista, fecha de
+  // la última copia) se conservan.
+  async function deleteAllData() {
+    // Primero las fotos: si el almacén no se puede abrir, se borra lo demás igual.
+    try {
+      await photoTask('readwrite', store => store.clear());
+    } catch (err) {
+      // Sin almacén de fotos no hay fotos que borrar.
+    }
+    writeAll(emptyData());
+  }
+
   // ---------- Ajustes de este móvil ----------
   // Cosas de cada móvil que NO van en la copia de seguridad: fecha de la
   // última copia exportada (lastBackupAt) y, más adelante, tema y
@@ -471,6 +486,7 @@
   }
 
   window.GymApp.storage = {
+    deleteAllData,
     getDeviceSettings,
     setDeviceSetting,
     getProfile,
