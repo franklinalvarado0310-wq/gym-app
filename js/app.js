@@ -222,12 +222,26 @@
   }
 
   async function showSettings() {
+    await timer.ready;   // ajustes del descanso ya leídos
     const backupInfo = await backup.backupStatus(await workouts.listWorkouts());
     const me = await profile.getProfile();
     const settingsInfo = {
-      version: APP_VERSION, healthNotice: HEALTH_NOTICE, backup: backupInfo, profile: me, theme: theme.getTheme()
+      version: APP_VERSION, healthNotice: HEALTH_NOTICE, backup: backupInfo, profile: me, theme: theme.getTheme(),
+      rest: timer.getSettings(),
+      restLimits: { min: timer.MIN_SECONDS, max: timer.MAX_SECONDS, step: timer.STEP }
     };
     ui.showSettings(settingsInfo, {
+      // Ajustes del descanso. Los Sí / No vuelven a dibujar Ajustes para
+      // encender el botón; al activar el sonido, se oye una vez.
+      onSetRest: async (key, value, { redraw = false } = {}) => {
+        const saved = await timer.setSetting(key, value);
+        if (key === 'restSound' && value) timer.testSound();
+        if (redraw) {
+          await showSettings();
+          ui.showToast('Guardado');
+        }
+        return saved;
+      },
       // El tema cambia al momento; se vuelve a dibujar Ajustes para encender el botón.
       onSetTheme: async (value) => {
         await theme.setTheme(value);

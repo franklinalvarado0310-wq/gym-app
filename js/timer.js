@@ -221,6 +221,29 @@
     });
   }
 
+  // ---------- Ajustes del descanso (Ajustes › Descanso) ----------
+  // key: "restSeconds", "restAuto", "restSound" o "restWakeLock".
+  // Devuelve los ajustes como han quedado.
+  async function setSetting(key, value) {
+    if (!(key in DEFAULTS)) throw new Error('Ajuste desconocido: ' + key);
+    const clean = key === 'restSeconds' ? clampSeconds(Number(value) || DEFAULT_SECONDS) : value === true;
+    settings[key] = clean;
+    await storage.setDeviceSetting(key, clean);
+    // Si hay un descanso contando, "pantalla encendida" se aplica ya.
+    if (key === 'restWakeLock' && endsAt) {
+      if (clean) keepScreenOn();
+      else letScreenOff();
+    }
+    return { ...settings };
+  }
+
+  // Al activar el sonido en Ajustes, se oye una vez para saber cómo suena
+  // (se llama al tocar el botón, así el móvil deja que suene).
+  function testSound() {
+    prepareSound();
+    beep();
+  }
+
   // ---------- Al volver a la app ----------
   // El móvil suelta "pantalla encendida" al salir de la app: se vuelve a pedir.
   document.addEventListener('visibilitychange', () => {
@@ -257,6 +280,8 @@
     dismiss,
     secondsFor,
     remember,
+    setSetting,
+    testSound,
     clampSeconds,
     STEP,
     PRESETS,

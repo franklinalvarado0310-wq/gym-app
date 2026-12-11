@@ -780,3 +780,7 @@ body.has-rest-bar .toast { bottom: calc(16px + var(--rest-bar-h) + env(safe-area
 .set-row.is-done .set-done-btn { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .set-row.is-done { border-radius: 12px; background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .set-row.is-done .set-num { color: var(--accent); }
+/* Ajustes › Descanso: [−15] 1:30 [+15] */
+.settings-stepper { display: flex; align-items: center; gap: 6px; flex: none; }
+.settings-stepper .rest-btn { min-width: 52px; min-height: 44px; }
+.settings-stepper-value { min-width: 3.2em; text-align: center; font-size: 1.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }

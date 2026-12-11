@@ -1203,7 +1203,9 @@
   // info: { version, healthNotice, backup, profile, theme } (backup: ver
   //   backup.backupStatus; theme: "dark", "light" o "auto").
   // actions: onBack, onSaveProfile(field, raw), onSetUnits(units),
-  //   onSetTheme(theme), onExport, onImport, onDeleteAll, onFeedback, onWelcome.
+  //   onSetTheme(theme), onSetRest(key, value, { redraw }) → ajustes del descanso,
+  //   onExport, onImport, onDeleteAll, onFeedback, onWelcome.
+  //   info.rest: ajustes del descanso; info.restLimits: { min, max, step }.
   function showSettings(info, actions) {
     const P = window.GymApp.profile;
 
@@ -1298,6 +1300,50 @@
       });
     }
 
+    // ---- Descanso ----
+    // Tiempo por defecto: [−15] 1:30 [+15]. Cada toque se guarda (sin redibujar).
+    function restTimeRow() {
+      const { min, max, step } = info.restLimits;
+      let value = info.rest.restSeconds;
+      const time = el('span', { class: 'settings-stepper-value', 'aria-live': 'polite' });
+      const minus = el('button', {
+        class: 'rest-btn', type: 'button', 'aria-label': 'Restar 15 segundos', onclick: () => change(-step)
+      }, '−15');
+      const plus = el('button', {
+        class: 'rest-btn', type: 'button', 'aria-label': 'Sumar 15 segundos', onclick: () => change(step)
+      }, '+15');
+      function paint() {
+        time.textContent = clockText(value);
+        minus.disabled = value <= min;
+        plus.disabled = value >= max;
+      }
+      async function change(delta) {
+        const next = Math.min(max, Math.max(min, value + delta));
+        if (next === value) return;
+        value = next;
+        paint();
+        const saved = await actions.onSetRest('restSeconds', value);
+        value = saved.restSeconds;
+        paint();
+        showToast('Guardado');
+      }
+      paint();
+      return el('div', { class: 'settings-row settings-choice' },
+        el('span', { class: 'settings-row-text' },
+          el('span', { class: 'settings-row-label', text: 'Tiempo de descanso' }),
+          el('span', { class: 'settings-row-sub', text: 'Para ejercicios sin tiempo guardado' })),
+        el('span', { class: 'settings-stepper', role: 'group', 'aria-label': 'Tiempo de descanso' }, minus, time, plus));
+    }
+
+    // Fila Sí / No de un ajuste del descanso.
+    function restYesNo(key, label, sub) {
+      return choiceRow({
+        label, sub,
+        options: [{ value: true, text: 'Sí' }, { value: false, text: 'No' }],
+        current: info.rest[key], onPick: value => actions.onSetRest(key, value, { redraw: true })
+      });
+    }
+
     function group(title, ...rows) {
       return el('section', { class: 'settings-group' },
         el('h3', { class: 'section-title', text: title }),
@@ -1314,6 +1360,11 @@
         unitsRow()),
       profileError,
       group('Apariencia', themeRow()),
+      group('Descanso',
+        restTimeRow(),
+        restYesNo('restAuto', 'Empezar al marcar una serie', 'Al tocar ✓, el descanso empieza solo'),
+        restYesNo('restSound', 'Sonido al terminar', 'Además de la vibración'),
+        restYesNo('restWakeLock', 'Pantalla encendida', 'Mientras cuenta, el móvil no se bloquea solo')),
       group('Copia de seguridad',
         row({
           label: 'Última copia',
