@@ -9,13 +9,13 @@
  *   #/entreno/<id>         detalle de un entreno
  *   #/entreno/<id>/editar  editar fecha, división, músculos, nombre y notas
  *   #/entreno/<id>/ejercicio/<nombre>  ver ejercicio (vídeo, músculos, consejos)
- *   #/ajustes              ajustes (copia de seguridad, acerca de...)
+ *   #/ajustes              ajustes (perfil, copia de seguridad, acerca de...)
  * Así funciona el botón "atrás" del móvil.
  */
 (function () {
   'use strict';
 
-  const { storage, workouts, catalog, ui, backup, photo } = window.GymApp;
+  const { storage, workouts, catalog, ui, backup, photo, profile } = window.GymApp;
   const { countText } = window.GymApp.utils;
 
   // Versión que se ve en Ajustes. Subirla al publicar cambios visibles.
@@ -175,7 +175,8 @@
   async function showHome() {
     const list = await workouts.listWorkouts();
     const backupInfo = await backup.backupStatus(list);
-    ui.showHome({ recent: list, lastBySplit: workouts.lastTrainedBySplit(list), backup: backupInfo }, {
+    const greeting = profile.greeting(await profile.getProfile());
+    ui.showHome({ recent: list, lastBySplit: workouts.lastTrainedBySplit(list), backup: backupInfo, greeting }, {
       onBackup: exportBackup,
       onStartSplit: async (code) => {
         try {
@@ -203,8 +204,16 @@
 
   async function showSettings() {
     const backupInfo = await backup.backupStatus(await workouts.listWorkouts());
-    ui.showSettings({ version: APP_VERSION, healthNotice: HEALTH_NOTICE, backup: backupInfo }, {
+    const me = await profile.getProfile();
+    ui.showSettings({ version: APP_VERSION, healthNotice: HEALTH_NOTICE, backup: backupInfo, profile: me }, {
       onBack: () => goBackOr('/'),
+      // field: "name", "bodyWeight" o "height". Devuelve el perfil guardado
+      // (o lanza un error con el aviso, p. ej. "Escribe una altura entre...").
+      onSaveProfile: (field, raw) => {
+        if (field === 'name') return profile.setName(raw);
+        if (field === 'bodyWeight') return profile.setBodyWeight(raw);
+        return profile.setHeight(raw);
+      },
       onExport: exportBackup,
       onImport: importBackup,
       onFeedback: sendFeedback

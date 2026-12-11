@@ -6,9 +6,15 @@
  * Por eso todas las funciones son "async": el resto de la app ya espera
  * respuestas que pueden tardar.
  *
- * Forma de los datos guardados (versión 4):
+ * Forma de los datos guardados (versión 5):
  * {
- *   schemaVersion: 4,
+ *   schemaVersion: 5,
+ *   profile: {                         // perfil (Ajustes); viaja en la copia
+ *     name: "",                        // "" si no hay
+ *     bodyWeightKg: null,              // peso corporal, SIEMPRE en kilos (o null)
+ *     heightCm: null,                  // altura en centímetros (o null)
+ *     units: "kg"                      // unidades que se ven: "kg" o "lb"
+ *   },
  *   exercises: [                       // catálogo: cada ejercicio una sola vez
  *     {
  *       id: "x_...",
@@ -47,6 +53,7 @@
  *   3 → cada ejercicio del catálogo tiene "musclePart" (parte del músculo;
  *       null = el músculo entero, "Todo")
  *   4 → cada entreno tiene "split" (división) y "muscles" (músculos elegidos)
+ *   5 → se añade "profile" (perfil vacío; los entrenos no cambian)
  *
  * Las fotos de los ejercicios NO van aquí: se guardan aparte en IndexedDB
  * (base "gymapp-photos"), con el id del ejercicio del catálogo como clave.
@@ -59,11 +66,23 @@
   const { nameKey } = window.GymApp.utils;
 
   const STORAGE_KEY = 'gymapp:data';
-  const SCHEMA_VERSION = 4;
+  const SCHEMA_VERSION = 5;
   const CUSTOM_SPLIT = 'custom';
 
   function emptyData() {
-    return { schemaVersion: SCHEMA_VERSION, exercises: [], workouts: [] };
+    return { schemaVersion: SCHEMA_VERSION, profile: cleanProfile(), exercises: [], workouts: [] };
+  }
+
+  // Perfil con la forma correcta: lo que falte o esté mal se queda vacío.
+  function cleanProfile(p) {
+    const src = p && typeof p === 'object' ? p : {};
+    const positive = v => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null);
+    return {
+      name: typeof src.name === 'string' ? src.name.trim().slice(0, 40) : '',
+      bodyWeightKg: positive(src.bodyWeightKg),
+      heightCm: positive(src.heightCm),
+      units: src.units === 'lb' ? 'lb' : 'kg'
+    };
   }
 
   // Crea un identificador único, p. ej. "w_lx3k9a_4f2b"
@@ -128,6 +147,13 @@
     return data;
   }
 
+  // Versión 4 → 5: se añade el perfil, vacío. Los entrenos no se tocan.
+  function migrateV4toV5(data) {
+    data.profile = cleanProfile(data.profile);
+    data.schemaVersion = 5;
+    return data;
+  }
+
   // Lista de códigos sin vacíos ni repetidos, en el mismo orden.
   function uniqueCodes(list) {
     return [...new Set(list.filter(code => typeof code === 'string' && code))];
@@ -148,6 +174,8 @@
     }
     if (version < 3) migrateV2toV3(data);
     if (version < 4) migrateV3toV4(data);
+    if (version < 5) migrateV4toV5(data);
+    data.profile = cleanProfile(data.profile);   // por si una copia lo trae estropeado
     return data;
   }
 
@@ -368,6 +396,21 @@
     }
   }
 
+  // ---------- Perfil ----------
+
+  async function getProfile() {
+    return clone(readAll().profile);
+  }
+
+  // changes: solo los campos que cambian, p. ej. { name: "Franklin" }.
+  // Devuelve el perfil guardado.
+  async function saveProfile(changes) {
+    const data = readAll();
+    data.profile = cleanProfile({ ...data.profile, ...changes });
+    writeAll(data);
+    return clone(data.profile);
+  }
+
   // ---------- Copia de seguridad ----------
 
   // Todo junto, para la copia de seguridad (sin fotos: van aparte con getAllPhotos).
@@ -380,8 +423,11 @@
   // photos: [{ exerciseId, blob, updatedAt }] si la copia trae fotos; sustituyen
   // a las del móvil de esos ejercicios. Las demás fotos del móvil se conservan,
   // salvo las de ejercicios que ya no existen en los datos importados.
+  // Si la copia es anterior al perfil (no trae "profile"), se conserva el del móvil.
   async function importData(data, photos) {
+    const hasProfile = data && typeof data.profile === 'object' && data.profile !== null;
     const checked = migrate(clone(data));
+    if (!hasProfile) checked.profile = readAll().profile;
     // Primero las fotos (todas o ninguna): si no caben, no se ha tocado nada.
     if (photos && photos.length) {
       askPersistence();
@@ -427,6 +473,8 @@
   window.GymApp.storage = {
     getDeviceSettings,
     setDeviceSetting,
+    getProfile,
+    saveProfile,
     getAllWorkouts,
     getWorkout,
     saveWorkout,

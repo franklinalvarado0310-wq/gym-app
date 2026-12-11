@@ -427,6 +427,23 @@ button.settings-row:active, a.settings-row:active { background: var(--surface-2)
 .settings-row-sub { color: var(--text-dim); font-size: 0.9rem; }
 .settings-row-value { color: var(--text-dim); }
 .settings-row-value.warn { color: var(--warning); font-weight: 600; }
+/* Filas con casilla (Perfil) */
+.settings-field { cursor: text; justify-content: space-between; }
+.settings-input-wrap { display: flex; align-items: center; gap: 8px; }
+.settings-input {
+  width: 5.5em; min-height: 44px; padding: 8px 12px;
+  background: var(--bg); color: var(--text);
+  border: 1px solid var(--surface-2); border-radius: 10px;
+  font: inherit; text-align: right;
+}
+.settings-input-wide { width: 10em; text-align: left; }
+.settings-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.settings-input-suffix { color: var(--text-dim); min-width: 1.6em; }
+.settings-error:empty { display: none; }
+.settings-error { margin: 8px 4px 0; }
+
+/* Saludo de la portada ("Hola, Franklin") */
+.home-greeting { margin: 0 0 16px; font-size: 1.5rem; }
 
 /* Aviso de la portada: hace tiempo que no se hace copia de seguridad */
 .backup-banner {

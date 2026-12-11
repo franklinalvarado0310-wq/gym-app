@@ -125,7 +125,8 @@
   // onCustom(): abre el formulario con "Personalizado" elegido.
   // backup: estado de la copia (ver backup.backupStatus); si toca hacer una,
   //   sale arriba un aviso con "Hacer copia ahora" (onBackup).
-  function showHome({ recent, lastBySplit, backup }, { onStartSplit, onCustom, onBackup }) {
+  // greeting: "Hola, Franklin" (o "" si no hay nombre en el perfil).
+  function showHome({ recent, lastBySplit, backup, greeting }, { onStartSplit, onCustom, onBackup }) {
     const B = window.GymApp.body;
 
     // Botón grande de una división: figura (frente y espalda), nombre y
@@ -143,6 +144,7 @@
 
     const shown = recent.slice(0, 3);
     screen('home',
+      greeting ? el('h2', { class: 'home-greeting', text: greeting }) : null,
       backup.overdue ? backupBanner(backup, onBackup) : null,
       el('h2', { class: 'section-title home-title', text: 'Entrenar hoy' }),
       el('div', { class: 'split-grid' }, C.SPLITS.filter(s => s.code !== 'custom').map(splitTile)),
@@ -1053,9 +1055,49 @@
   }
 
   // ---------- Pantalla: ajustes ----------
-  // info: { version, healthNotice, backup } (backup: ver backup.backupStatus).
-  // actions: onBack, onExport, onImport, onFeedback.
+  // info: { version, healthNotice, backup, profile } (backup: ver backup.backupStatus).
+  // actions: onBack, onSaveProfile(field, raw), onExport, onImport, onFeedback.
   function showSettings(info, actions) {
+    const P = window.GymApp.profile;
+
+    // ---- Perfil: cada casilla se guarda sola al terminar de escribir ----
+    const profileError = el('p', { class: 'form-error settings-error', role: 'alert' });
+    const shownValue = {
+      name: p => p.name,
+      bodyWeight: p => P.bodyWeightText(p),
+      height: p => P.heightText(p)
+    };
+
+    // Fila con casilla: etiqueta a la izquierda; casilla (y unidad) a la derecha.
+    function field({ label, key, suffix, inputmode, placeholder, maxlength }) {
+      const input = el('input', {
+        class: 'settings-input' + (key === 'name' ? ' settings-input-wide' : ''),
+        type: 'text', inputmode, placeholder, autocomplete: 'off', 'aria-label': label,
+        value: shownValue[key](info.profile),
+        ...(maxlength ? { maxlength } : {})
+      });
+      let saved = input.value;
+      // "change" salta al salir de la casilla (o al pulsar Intro).
+      input.addEventListener('change', async () => {
+        try {
+          const p = await actions.onSaveProfile(key, input.value);
+          saved = input.value = shownValue[key](p);
+          profileError.textContent = '';
+          showToast('Guardado');
+        } catch (err) {
+          // No se guarda: la casilla vuelve a lo que había y sale el aviso.
+          input.value = saved;
+          profileError.textContent = err.message;
+        }
+      });
+      input.addEventListener('keydown', event => { if (event.key === 'Enter') input.blur(); });
+      return el('label', { class: 'settings-row settings-field' },
+        el('span', { class: 'settings-row-label', text: label }),
+        el('span', { class: 'settings-input-wrap' },
+          input,
+          suffix ? el('span', { class: 'settings-input-suffix', text: suffix }) : null));
+    }
+
     // Fila de un grupo: título, texto pequeño debajo y "›" si lleva a algo.
     // Con href es un enlace; con onclick, un botón; sin nada, solo texto
     // (value sale a la derecha, p. ej. la versión).
@@ -1082,6 +1124,11 @@
     screen('settings',
       el('a', { class: 'back-link', href: '#/', onclick: event => { event.preventDefault(); actions.onBack(); } }, '‹ Volver'),
       el('h2', { class: 'screen-title', text: 'Ajustes' }),
+      group('Perfil',
+        field({ label: 'Nombre', key: 'name', placeholder: 'Tu nombre', maxlength: '40' }),
+        field({ label: 'Peso corporal', key: 'bodyWeight', suffix: info.profile.units, inputmode: 'decimal', placeholder: '0' }),
+        field({ label: 'Altura', key: 'height', suffix: 'cm', inputmode: 'numeric', placeholder: '0' })),
+      profileError,
       group('Copia de seguridad',
         row({
           label: 'Última copia',

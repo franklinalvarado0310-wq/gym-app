@@ -25,6 +25,7 @@ const APP_FILES = [
   './js/body.js',
   './js/photo.js',
   './js/workouts.js',
+  './js/profile.js',
   './js/ui.js',
   './js/backup.js',
   './js/app.js',
@@ -34,6 +35,7 @@ const APP_FILES = [
   './icons/apple-touch-icon.png',
   './icons/favicon-32.png',
   './creditos.html',
+  './privacidad.html',
   './licencias/body-muscles-LICENSE.txt',
   './licencias/body-muscles-NOTICE.txt'
 ];
