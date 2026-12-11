@@ -19,7 +19,7 @@
   const { countText } = window.GymApp.utils;
 
   // Versión que se ve en Ajustes. Subirla al publicar cambios visibles.
-  const APP_VERSION = '1.4';
+  const APP_VERSION = '1.4.1';
 
   // Correo al que llega "Enviar opinión". Vacío = aún sin poner: el botón
   // avisa de que no está disponible. (Será público: sale en la app y en GitHub.)
@@ -233,6 +233,7 @@
     ui.showSettings(settingsInfo, {
       // Ajustes del descanso. Los Sí / No vuelven a dibujar Ajustes para
       // encender el botón; al activar el sonido, se oye una vez.
+      onTestVibration: testVibration,
       onSetRest: async (key, value, { redraw = false } = {}) => {
         const saved = await timer.setSetting(key, value);
         if (key === 'restSound' && value) timer.testSound();
@@ -268,6 +269,50 @@
       onFeedback: sendFeedback,
       onWelcome: () => ui.showWelcome({ healthNotice: HEALTH_NOTICE })
     });
+  }
+
+  // "Probar vibración" (Ajustes › Descanso): vibra como al terminar un
+  // descanso y explica de quién es el problema si no vibra.
+  async function testVibration() {
+    const result = timer.testVibration();
+    const ok = [{ label: 'Entendido', value: true, kind: 'primary' }];
+    if (result === 'unsupported') {
+      await ui.ask({
+        title: 'Este navegador no puede vibrar',
+        message: 'Al terminar el descanso te avisarán la barra verde y el sonido (actívalo en «Sonido al terminar»).',
+        buttons: ok
+      });
+      return;
+    }
+    if (result === 'blocked') {
+      await ui.ask({
+        title: 'El navegador no ha dejado vibrar',
+        message: 'Chrome ha rechazado la vibración. Cierra la app del todo, ábrela y vuelve a probar. '
+          + 'Mientras tanto, activa «Sonido al terminar».',
+        buttons: ok
+      });
+      return;
+    }
+    // El navegador la ha pedido: solo el usuario sabe si el móvil ha vibrado.
+    const vibrated = await ui.ask({
+      title: '¿Ha vibrado el móvil?',
+      buttons: [
+        { label: 'Sí, ha vibrado', value: true, kind: 'primary' },
+        { label: 'No ha vibrado', value: false }
+      ]
+    });
+    if (vibrated === false) {
+      await ui.ask({
+        title: 'Es cosa de los ajustes del móvil',
+        message: 'La app ha pedido vibrar, pero el móvil no lo ha hecho. Revisa:\n'
+          + '• Que no esté en silencio total ni en «No molestar».\n'
+          + '• Ajustes › Sonido y vibración › Intensidad de la vibración: que «Respuesta táctil» '
+          + '(o «Toque») no esté a cero. Chrome usa esa vibración.\n'
+          + '• Que el ahorro de batería no apague la vibración.\n'
+          + 'Mientras tanto, activa «Sonido al terminar».',
+        buttons: ok
+      });
+    }
   }
 
   // Borrar todos los datos, con dos preguntas. La primera dice qué se

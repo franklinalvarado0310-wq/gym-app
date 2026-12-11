@@ -164,7 +164,7 @@
     save();
     letScreenOff();
     if (!isLate) {
-      if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 200]);
+      vibrate();
       if (settings.restSound) beep();
     }
     startTicker();
@@ -192,6 +192,21 @@
   function letScreenOff() {
     if (wakeLock) wakeLock.release().catch(() => {});
     wakeLock = null;
+  }
+
+  // ---------- Vibración ----------
+  // Tres vibraciones de casi medio segundo (las cortas apenas se notan).
+  // Devuelve "sent" (el navegador la ha pedido al móvil; si aun así no
+  // vibra, es cosa de los ajustes del móvil), "blocked" (el navegador la
+  // ha rechazado) o "unsupported" (el navegador no sabe vibrar).
+  const VIBRATION = [400, 150, 400, 150, 400];
+  function vibrate() {
+    if (typeof navigator.vibrate !== 'function') return 'unsupported';
+    try {
+      return navigator.vibrate(VIBRATION) ? 'sent' : 'blocked';
+    } catch (err) {
+      return 'blocked';
+    }
   }
 
   // ---------- Sonido (un pitido hecho por la app, sin archivo) ----------
@@ -282,6 +297,7 @@
     remember,
     setSetting,
     testSound,
+    testVibration: vibrate,
     clampSeconds,
     STEP,
     PRESETS,

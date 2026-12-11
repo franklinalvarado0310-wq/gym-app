@@ -1204,6 +1204,7 @@
   //   backup.backupStatus; theme: "dark", "light" o "auto").
   // actions: onBack, onSaveProfile(field, raw), onSetUnits(units),
   //   onSetTheme(theme), onSetRest(key, value, { redraw }) → ajustes del descanso,
+  //   onTestVibration,
   //   onExport, onImport, onDeleteAll, onFeedback, onWelcome.
   //   info.rest: ajustes del descanso; info.restLimits: { min, max, step }.
   function showSettings(info, actions) {
@@ -1364,7 +1365,8 @@
         restTimeRow(),
         restYesNo('restAuto', 'Empezar al marcar una serie', 'Al tocar ✓, el descanso empieza solo'),
         restYesNo('restSound', 'Sonido al terminar', 'Además de la vibración'),
-        restYesNo('restWakeLock', 'Pantalla encendida', 'Mientras cuenta, el móvil no se bloquea solo')),
+        restYesNo('restWakeLock', 'Pantalla encendida', 'Mientras cuenta, el móvil no se bloquea solo'),
+        row({ label: 'Probar vibración', sub: 'Para saber si tu móvil vibra con la app', onclick: actions.onTestVibration })),
       group('Copia de seguridad',
         row({
           label: 'Última copia',
