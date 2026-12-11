@@ -705,3 +705,68 @@ body.no-scroll { overflow: hidden; }
 .welcome-dot.is-on { width: 22px; border-radius: 4px; background: var(--accent); }
 .welcome-actions { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
 .inline-icon { width: 1.05em; height: 1.05em; vertical-align: -0.15em; color: var(--text); }
+
+/* ===== Barra de descanso (abajo, en todas las pantallas) ===== */
+:root { --rest-bar-h: 64px; }
+.rest-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--surface); border-top: 1px solid var(--surface-2);
+  box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.35);
+  transform: translateY(110%); transition: transform 0.2s;
+}
+.rest-bar[data-status="running"], .rest-bar[data-status="done"] { transform: none; }
+/* Línea fina arriba que se va vaciando */
+.rest-progress { position: absolute; left: 0; right: 0; top: 0; height: 3px; overflow: hidden; }
+.rest-progress-fill {
+  display: block; height: 100%; background: var(--accent);
+  transform-origin: left; transition: transform 0.25s linear;
+}
+.rest-bar[data-status="done"] .rest-progress { display: none; }
+.rest-running, .rest-done {
+  max-width: 640px; margin: 0 auto; min-height: var(--rest-bar-h);
+  padding: 8px 16px; align-items: center; gap: 8px;
+}
+.rest-running { display: none; }
+.rest-bar[data-status="running"] .rest-running { display: flex; }
+.rest-label { flex: 1; font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rest-btn {
+  min-width: 56px; min-height: 48px; padding: 0 10px;
+  border: 1px solid var(--surface-2); border-radius: 10px;
+  background: var(--bg); color: var(--text);
+  font: inherit; font-weight: 600; cursor: pointer;
+}
+.rest-btn:active { background: var(--surface-2); }
+.rest-skip { color: var(--accent); }
+/* Terminado: toda la barra en verde; tocarla la cierra */
+.rest-done {
+  display: none; width: 100%; border: none; cursor: pointer;
+  background: transparent; color: inherit; font: inherit; text-align: left;
+}
+.rest-bar[data-status="done"] { background: var(--accent); border-top-color: var(--accent); }
+.rest-bar[data-status="done"] .rest-done { display: flex; color: var(--accent-text); }
+.rest-done-text { flex: 1; font-size: 1.15rem; font-weight: 700; }
+.rest-close { font-size: 1.2rem; padding: 0 6px; }
+/* Con la barra a la vista: hueco al final de la página para que no tape
+   nada, y lo que va pegado abajo sube por encima de ella. */
+body.has-rest-bar main { padding-bottom: calc(20px + var(--rest-bar-h) + env(safe-area-inset-bottom)); }
+body.has-rest-bar .select-bar { bottom: calc(var(--rest-bar-h) + env(safe-area-inset-bottom)); }
+body.has-rest-bar .toast { bottom: calc(16px + var(--rest-bar-h) + env(safe-area-inset-bottom)); }
+/* Botones de la cabecera del ejercicio: ⏱ y Quitar */
+.exercise-head-actions { display: flex; align-items: center; gap: 2px; flex: none; }
+.rest-start { color: var(--accent); font-size: 1.3rem; }
+/* Dibujo del cronómetro (del color del texto) */
+.stopwatch-icon { width: 1em; height: 1em; flex: none; }
+.rest-start .stopwatch-icon { width: 26px; height: 26px; vertical-align: middle; }
+.rest-label { display: flex; align-items: center; gap: 8px; }
+.rest-label .stopwatch-icon { color: var(--accent); }
+/* Panel de ⏱: elegir el tiempo antes de empezar */
+.rest-pick-title { display: flex; align-items: center; gap: 8px; }
+.rest-pick-title .stopwatch-icon { color: var(--accent); }
+.rest-pick-name { margin-bottom: 16px; }
+.rest-pick-clock { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.rest-pick-time { flex: 1; text-align: center; font-size: 3rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+.rest-pick-step { min-width: 64px; min-height: 56px; font-size: 1.1rem; }
+.rest-btn:disabled { opacity: 0.4; cursor: default; }
+.rest-pick-presets { margin-bottom: 20px; }
+.rest-pick-presets .segmented-btn { flex: 1; min-height: 48px; }

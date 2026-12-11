@@ -23,6 +23,7 @@
  *       musclePart: "upper",           // parte del músculo (código de catalog.js) o null = "Todo"
  *       secondaryMuscles: [],          // preparado para el futuro
  *       equipment: "barbell",          // tipo de equipo (código de catalog.js) o null
+ *       restSeconds: 90,               // opcional: último descanso usado en este ejercicio
  *       createdAt: "..."
  *     }
  *   ],
@@ -294,7 +295,7 @@
     const data = readAll();
     const entry = data.exercises.find(x => x.id === id);
     if (!entry) throw new Error('No se encuentra ese ejercicio en el catálogo.');
-    ['muscle', 'musclePart', 'secondaryMuscles', 'equipment'].forEach(field => {
+    ['muscle', 'musclePart', 'secondaryMuscles', 'equipment', 'restSeconds'].forEach(field => {
       if (field in changes) entry[field] = changes[field];
     });
     writeAll(data);

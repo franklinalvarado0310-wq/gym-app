@@ -15,7 +15,7 @@
 (function () {
   'use strict';
 
-  const { storage, workouts, catalog, ui, backup, photo, profile, units, theme } = window.GymApp;
+  const { storage, workouts, catalog, ui, backup, photo, profile, units, theme, timer } = window.GymApp;
   const { countText } = window.GymApp.utils;
 
   // Versión que se ve en Ajustes. Subirla al publicar cambios visibles.
@@ -119,7 +119,19 @@
       },
       onDeletePhoto: (catalogId) => storage.deletePhoto(catalogId),
       // Abre "Ver ejercicio" (dentro de este entreno: así no cuenta como salir de él).
-      onOpenExercise: (name) => goTo(workoutPath(id) + '/ejercicio/' + encodeURIComponent(name))
+      onOpenExercise: (name) => goTo(workoutPath(id) + '/ejercicio/' + encodeURIComponent(name)),
+      // Botón ⏱ del ejercicio: panel para elegir el tiempo (propone el
+      // último usado en ese ejercicio); "Comenzar" lo recuerda y empieza.
+      onStartRest: async (catalogId, name) => {
+        const seconds = await ui.restPicker({
+          exerciseName: name,
+          seconds: await timer.secondsFor(catalogId),
+          limits: { presets: timer.PRESETS, step: timer.STEP, min: timer.MIN_SECONDS, max: timer.MAX_SECONDS }
+        });
+        if (seconds == null) return;
+        timer.start(seconds);
+        await timer.remember(catalogId, seconds);
+      }
     }, options);
   }
 
@@ -432,6 +444,17 @@
     await ui.showWelcome({ healthNotice: HEALTH_NOTICE });
     await storage.setDeviceSetting('welcomeSeen', true);
   }
+
+  // ---------- Barra de descanso ----------
+  // Va fuera de la pantalla que se redibuja: sigue contando al cambiar de
+  // pantalla. timer.js avisa de cada cambio y la barra se actualiza.
+  const updateRestBar = ui.restBar({
+    onMinus: () => timer.add(-timer.STEP),
+    onPlus: () => timer.add(timer.STEP),
+    onSkip: () => timer.skip(),
+    onDismiss: () => timer.dismiss()
+  });
+  timer.ready.then(() => timer.onChange(updateRestBar));
 
   window.addEventListener('hashchange', () => {
     navigations++;

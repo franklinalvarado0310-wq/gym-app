@@ -364,7 +364,7 @@
   //          onUpdateDetails(catalogId, { muscle | equipment }), onRepeat(),
   //          onDiscard(), onHome({ discard }), onBack(),
   //          onLoadPhoto(catalogId), onSavePhoto(catalogId, file), onDeletePhoto(catalogId),
-  //          onOpenExercise(name)
+  //          onOpenExercise(name), onStartRest(catalogId, name)
   function showWorkout(view, actions, options = {}) {
     const { workout, lastTimes, details, suggestions, recommended, sections } = view;
 
@@ -679,6 +679,125 @@
     toastTimer = setTimeout(() => toast.classList.remove('toast-on'), 3500);
   }
 
+  // ---------- Barra de descanso (abajo, en todas las pantallas) ----------
+
+  // Segundos como "1:05".
+  function clockText(seconds) {
+    const s = Math.max(0, seconds);
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }
+
+  // Dibujo de un cronómetro, del color del texto que lo rodea
+  // (el emoji ⏱ sale de colores en el móvil).
+  const STOPWATCH_SVG = '<svg class="stopwatch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+    + 'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    + '<circle cx="12" cy="13.5" r="8"/><path d="M9.5 2.5h5M12 2.5v3M18.2 7.3l1.6-1.6M12 13.5l3-3"/></svg>';
+  function stopwatchIcon() {
+    const box = document.createElement('template');
+    box.innerHTML = STOPWATCH_SVG;   // texto fijo nuestro, nunca datos del usuario
+    return box.content.firstChild;
+  }
+
+  // Panel de ⏱: elegir el tiempo de descanso antes de empezar.
+  // seconds: tiempo propuesto (el último de este ejercicio).
+  // limits: { presets, step, min, max }.
+  // Devuelve una promesa con los segundos elegidos, o null si se cancela.
+  function restPicker({ exerciseName, seconds, limits }) {
+    const { presets, step, min, max } = limits;
+    return new Promise(resolve => {
+      const previous = document.activeElement;
+      let value = seconds;
+      const onKey = event => { if (event.key === 'Escape') close(null); };
+      function close(result) {
+        overlay.remove();
+        document.removeEventListener('keydown', onKey);
+        if (previous && previous.focus) previous.focus();
+        resolve(result);
+      }
+
+      const time = el('span', { class: 'rest-pick-time', 'aria-live': 'polite' });
+      const minus = el('button', {
+        class: 'rest-btn rest-pick-step', type: 'button', 'aria-label': 'Restar 15 segundos',
+        onclick: () => set(value - step)
+      }, '−15');
+      const plus = el('button', {
+        class: 'rest-btn rest-pick-step', type: 'button', 'aria-label': 'Sumar 15 segundos',
+        onclick: () => set(value + step)
+      }, '+15');
+      const presetButtons = presets.map(p => el('button', {
+        class: 'segmented-btn', type: 'button', onclick: () => set(p)
+      }, clockText(p)));
+
+      function set(n) {
+        value = Math.min(max, Math.max(min, n));
+        time.textContent = clockText(value);
+        minus.disabled = value <= min;
+        plus.disabled = value >= max;
+        presetButtons.forEach((b, i) => {
+          const on = presets[i] === value;
+          b.classList.toggle('is-on', on);
+          b.setAttribute('aria-pressed', String(on));
+        });
+      }
+      set(value);
+
+      const startBtn = el('button', {
+        class: 'btn btn-block btn-primary', type: 'button', onclick: () => close(value)
+      }, 'Comenzar');
+      const overlay = el('div', {
+        class: 'modal-backdrop',
+        onclick: event => { if (event.target === overlay) close(null); }
+      },
+        el('div', { class: 'modal rest-pick', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'rest-pick-title' },
+          el('h2', { class: 'modal-title rest-pick-title', id: 'rest-pick-title' }, stopwatchIcon(), 'Descanso'),
+          el('p', { class: 'modal-text rest-pick-name', text: exerciseName }),
+          el('div', { class: 'rest-pick-clock' }, minus, time, plus),
+          el('div', { class: 'segmented rest-pick-presets', role: 'group', 'aria-label': 'Tiempos rápidos' }, presetButtons),
+          el('div', { class: 'modal-actions' },
+            startBtn,
+            el('button', { class: 'btn btn-block btn-secondary', type: 'button', onclick: () => close(null) }, 'Cancelar'))
+        )
+      );
+      document.body.append(overlay);
+      document.addEventListener('keydown', onKey);
+      startBtn.focus();
+    });
+  }
+
+  // Crea la barra (una sola vez, fuera de la zona que se redibuja) y
+  // devuelve update(estado), que app.js llama con cada cambio de timer.js.
+  // actions: onMinus, onPlus, onSkip, onDismiss.
+  function restBar(actions) {
+    const time = el('span', { class: 'rest-time', role: 'timer' });
+    const progress = el('span', { class: 'rest-progress-fill' });
+    const running = el('div', { class: 'rest-running' },
+      el('span', { class: 'rest-label' }, stopwatchIcon(), time),
+      el('button', { class: 'rest-btn', type: 'button', 'aria-label': 'Restar 15 segundos', onclick: actions.onMinus }, '−15'),
+      el('button', { class: 'rest-btn', type: 'button', 'aria-label': 'Sumar 15 segundos', onclick: actions.onPlus }, '+15'),
+      el('button', { class: 'rest-btn rest-skip', type: 'button', onclick: actions.onSkip }, 'Saltar'));
+    // Aviso que leen los lectores de pantalla al terminar.
+    const doneText = el('span', { class: 'rest-done-text', role: 'status' });
+    // Terminado: toda la barra es un botón que la cierra.
+    const done = el('button', { class: 'rest-done', type: 'button', onclick: actions.onDismiss },
+      doneText, el('span', { class: 'rest-close', 'aria-hidden': 'true', text: '✕' }));
+    const bar = el('div', { class: 'rest-bar', role: 'region', 'aria-label': 'Descanso' },
+      el('span', { class: 'rest-progress', 'aria-hidden': 'true' }, progress), running, done);
+    document.body.append(bar);
+
+    return function update(s) {
+      bar.dataset.status = s.status;
+      document.body.classList.toggle('has-rest-bar', s.status !== 'idle');
+      if (s.status === 'running') {
+        time.textContent = clockText(s.left);
+        progress.style.transform = 'scaleX(' + s.fraction + ')';
+      } else if (s.status === 'done') {
+        doneText.textContent = s.late
+          ? 'Descanso terminado hace ' + clockText(s.agoSeconds)
+          : '¡Descanso terminado!';
+      }
+    };
+  }
+
   // Músculo y equipo de un ejercicio: una línea que se pulsa para
   // abrir dos desplegables. Cada cambio se guarda al momento.
   // Devuelve { toggle, editor, figure }: figure es la figura pequeña
@@ -795,14 +914,20 @@
             class: 'title-link', type: 'button', 'aria-label': 'Ver ejercicio: ' + ex.name,
             onclick: () => run(() => actions.onOpenExercise(ex.name))
           }, ex.name, el('span', { class: 'title-link-arrow', 'aria-hidden': 'true', text: '›' }))),
-        el('button', {
-          class: 'text-btn danger', type: 'button',
-          onclick: () => {
-            if (confirm('¿Quitar «' + ex.name + '» y todas sus series?')) {
-              run(() => actions.onRemoveExercise(ex.id));
+        el('div', { class: 'exercise-head-actions' },
+          // Empieza el descanso sin marcar ninguna serie.
+          el('button', {
+            class: 'icon-btn rest-start', type: 'button', 'aria-label': 'Empezar descanso', title: 'Empezar descanso',
+            onclick: () => actions.onStartRest(ex.exerciseId, ex.name)
+          }, stopwatchIcon()),
+          el('button', {
+            class: 'text-btn danger', type: 'button',
+            onclick: () => {
+              if (confirm('¿Quitar «' + ex.name + '» y todas sus series?')) {
+                run(() => actions.onRemoveExercise(ex.id));
+              }
             }
-          }
-        }, 'Quitar')
+          }, 'Quitar'))
       ),
       // Figura a la izquierda; músculo/equipo y "última vez" en el centro;
       // foto de la máquina a la derecha.
@@ -1309,5 +1434,5 @@
       el('a', { class: 'back-link', href: '#/' }, '‹ Volver al inicio'));
   }
 
-  window.GymApp.ui = { showHome, showList, showWorkoutForm, showWorkout, showExercise, showSettings, showWelcome, showToast, showError, ask, forgetPhotos };
+  window.GymApp.ui = { showHome, showList, showWorkoutForm, showWorkout, showExercise, showSettings, showWelcome, showToast, restBar, restPicker, showError, ask, forgetPhotos };
 })();
