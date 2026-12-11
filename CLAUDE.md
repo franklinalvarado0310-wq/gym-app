@@ -4,19 +4,19 @@ App web para el móvil para apuntar entrenos de gimnasio. Se llama **"Fibra a Fi
 
 - **App publicada:** https://franklinalvarado0310-wq.github.io/gym-app/
 - **Repositorio:** https://github.com/franklinalvarado0310-wq/gym-app (público, rama `main`, GitHub Pages desde `main` / raíz)
-- **Estado:** todos los pasos (1–17) publicados en GitHub Pages; el último, el paso 13 (foto de la máquina), el 9 dic 2026, `CACHE_VERSION` = `v5`.
+- **Estado:** todos los pasos (1–18) publicados en GitHub Pages; el último, el paso 18 ("Ver ejercicio", sin vídeos todavía), el 11 dic 2026, `CACHE_VERSION` = `v6`.
 
-## Dónde lo dejamos (9 dic 2026)
-- **Resumen para retomar:** paso 18 hecho **sin animaciones** (ficha "Ver ejercicio" con la figura de músculos grande arriba; hueco para vídeos y "▶" en Recomendados ya preparados). Todo con commit, **sin subir a GitHub** (lo publicado sigue siendo v5). Pendiente:
+## Dónde lo dejamos (11 dic 2026)
+- **Resumen para retomar:** paso 18 **publicado** el 11 dic 2026 (`CACHE_VERSION` v6) tal cual: ficha "Ver ejercicio" sin animaciones, con la figura de músculos grande arriba y el hueco para vídeos y "▶" en Recomendados ya preparados (ningún ejercicio tiene vídeo). Pendiente (cuando Franklin quiera):
   1. Decidir de dónde salen los vídeos: posible licencia de Gym Visual o vídeos grabados por Franklin.
   2. Decidir cómo se cargan: dentro de la app, comprimidos, o bajo demanda (descargar solo el que se abre).
-  3. Publicar el paso 18 (`CACHE_VERSION` v6, CLAUDE.md, push con reintentos).
-  Además, Franklin aún tiene que probar en el móvil el arreglo de cámara/galería (v5) y en el ordenador el 18b.
-- **Paso 18 "Ver ejercicio", hecho sin animaciones; falta decidir los vídeos y publicar.** Plan aprobado por Franklin el 9 dic 2026: tocar el nombre de un ejercicio (en su tarjeta del entreno y en Recomendados, donde ahora el "+" de la derecha es lo que añade) abre `#/entreno/<id>/ejercicio/<nombre>` (dentro del entreno: no cuenta como salir de él, así un entreno vacío no se borra). Pantalla: nombre, vídeo si lo hay, figura con el principal en verde fuerte y los secundarios en verde apagado (`bodyFigure(..., { planned, labels })`; `planned` admite partes), "Principal / Secundarios" en texto, equipo, 4 consejos; "+ Añadir a este entreno" si aún no está. Músculo/parte/equipo del catálogo del usuario si ya lo tiene; secundarios en `library.js` (4.º dato: `'shoulders/front'`); consejos, equipo y vídeo en `js/guide.js`, por nombre exacto de Recomendados (Franklin usará esos nombres; sin equivalentes). Sin cambio de versión de datos. Hueco para vídeos grabados por Franklin: `media: { type: 'video', src }` en `guide.js` (ya se reproduce en bucle y sin sonido); falta decidir si irán en la carpeta `videos/` de la app o se añadirán desde el móvil como las fotos.
+  Además, Franklin aún tiene que probar en el móvil el arreglo de cámara/galería (v5) y el paso 18.
+  - No subir a GitHub `lista-ejercicios.csv` si aparece en la carpeta (petición de Franklin).
+- **Paso 18 "Ver ejercicio", publicado sin animaciones; falta decidir los vídeos.** Plan aprobado por Franklin el 9 dic 2026: tocar el nombre de un ejercicio (en su tarjeta del entreno y en Recomendados, donde ahora el "+" de la derecha es lo que añade) abre `#/entreno/<id>/ejercicio/<nombre>` (dentro del entreno: no cuenta como salir de él, así un entreno vacío no se borra). Pantalla: nombre, vídeo si lo hay, figura con el principal en verde fuerte y los secundarios en verde apagado (`bodyFigure(..., { planned, labels })`; `planned` admite partes), "Principal / Secundarios" en texto, equipo, 4 consejos; "+ Añadir a este entreno" si aún no está. Músculo/parte/equipo del catálogo del usuario si ya lo tiene; secundarios en `library.js` (4.º dato: `'shoulders/front'`); consejos, equipo y vídeo en `js/guide.js`, por nombre exacto de Recomendados (Franklin usará esos nombres; sin equivalentes). Sin cambio de versión de datos. Hueco para vídeos grabados por Franklin: `media: { type: 'video', src }` en `guide.js` (ya se reproduce en bucle y sin sonido); falta decidir si irán en la carpeta `videos/` de la app o se añadirán desde el móvil como las fotos.
   - 20 ejercicios aprobados: Press banca con barra, Press inclinado con mancuernas, Dominadas, Jalón al pecho, Remo con barra, Press militar con barra, Elevaciones laterales con mancuernas, Curl con barra, Curl martillo, Extensión en polea con cuerda, Fondos en paralelas, Sentadilla con barra, Prensa de piernas, Extensión de cuádriceps, Peso muerto rumano con barra, Curl femoral tumbado, Hip thrust con barra, Elevación de talones de pie en máquina, Peso muerto con barra, Crunch ("Remo en polea baja" y "Face pull" cambiados por talones y Crunch; Plancha no, porque es estática).
   - 18a pantalla sin animación ("Animación próximamente"); al volver al entreno se recupera la altura de la pantalla → ✅ probado y con commit.
   - 18b **sin animaciones dibujadas** (decisión de Franklin, 9 dic 2026): se probaron un muñeco de palos y luego la figura de body-muscles moviendo los brazos; no quedaban profesionales (el deltoides no se mueve con el brazo, formas puntiagudas). No volver a proponerlas. Ahora: sin vídeo, debajo del título va directamente la figura de músculos grande (sin recuadro vacío); con vídeo (`media: { type: 'video', src }` en `guide.js`), el vídeo arriba en bucle y sin sonido, y en Recomendados el nombre lleva "▶" (`guide.hasVideo`). Ningún ejercicio tiene vídeo todavía. Además, criterio de Franklin para el principal: el músculo entero si el ejercicio lo trabaja entero → Press banca con barra (secundarios Tríceps y Hombros anterior), Remo con barra, Fondos en paralelas y Extensión de cuádriceps pasan a "Todo" (aprobado; en Recomendados salen en el grupo "Todo"); "Ver ejercicio" toma los músculos de Recomendados aunque el ejercicio ya esté en el catálogo (las tarjetas antiguas conservan su parte). → con commit, **pendiente de que Franklin lo pruebe**.
-  - 18c (pendiente de acordar) vídeos: fuente (licencia de Gym Visual o propios) y forma de carga (en la app, comprimidos o bajo demanda). 18d publicar (`CACHE_VERSION` v6).
+  - 18c (pendiente de acordar) vídeos: fuente (licencia de Gym Visual o propios) y forma de carga (en la app, comprimidos o bajo demanda). 18d publicar → ✅ publicado el 11 dic 2026 (`CACHE_VERSION` v6), sin vídeos.
   - Ojo al editar con PowerShell 5.1: un `.ps1` sin BOM se lee como ANSI y estropea tildes y "›" (pasó en el 18a); usar la herramienta Edit o pasar el texto en el propio comando.
 - **Paso 13 (foto de la máquina), terminado y publicado.** Plan aprobado por Franklin el 9 dic 2026: una foto por ejercicio del catálogo (sale en todos los entrenos con ese ejercicio), solo en la tarjeta del ejercicio, móvil Android. Fotos en IndexedDB (base `gymapp-photos`, almacén `photos`, clave = id del catálogo, valor `{ blob, updatedAt }`), solo desde `storage.js`; sin cambio de versión de datos.
   - 13a hacer/elegir la foto (`<input type="file" accept="image/*">`; al tocar "📷 Foto" o "Cambiar foto" se pregunta con `ui.ask`: "📷 Hacer foto" = `capture="environment"`, abre directamente la cámara trasera; "🖼️ Galería" = sin `capture`, selector de fotos. Arreglo del 9 dic 2026: en el Android de Franklin, sin `capture` solo salía el selector de Fotos, sin cámara; v5), reducirla (`js/photo.js`: lado mayor 1200 px, JPEG 0.8, ~100–250 KB), cuadradito de 72 px a la derecha de la tarjeta ("📷 Foto" si no hay), verla en grande al tocarla ("atrás" del móvil la cierra con `history.pushState`, sin salir del entreno). Se pide `navigator.storage.persist()` al guardar la primera. → ✅ probado y con commit.
@@ -60,7 +60,7 @@ App web para el móvil para apuntar entrenos de gimnasio. Se llama **"Fibra a Fi
 Doble clic en `index.html`. El servidor local (`servidor-local.ps1`) también vale, pero el service worker puede servir la versión guardada hasta que se suba `CACHE_VERSION`.
 
 ## Más adelante
-No hay pasos pendientes en el plan. Ideas que Franklin podría pedir: varias fotos por ejercicio, pasar los `confirm` restantes a `ui.ask`.
+Pendiente de decidir: los vídeos de "Ver ejercicio" (paso 18c). Ideas que Franklin podría pedir: varias fotos por ejercicio, pasar los `confirm` restantes a `ui.ask`.
 
 ## Qué hace
 ### Versión 1
@@ -121,6 +121,7 @@ Peso siempre en **kilos**.
 15. ✅ Portada (divisiones como botones, últimos entrenos, "Ver todos") — publicado
 16. ✅ "Parte" para más músculos — publicado
 17. ✅ Figuras de body-muscles y pantalla "Créditos" — publicado
+18. ✅ "Ver ejercicio" (músculos, equipo y consejos; hueco para vídeos) — publicado sin vídeos
 
 ## Requisitos técnicos
 - Solo HTML, CSS y JavaScript puro. Sin frameworks, sin librerías, sin instalaciones ni paso de compilación.
