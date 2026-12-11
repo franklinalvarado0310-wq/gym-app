@@ -1061,7 +1061,7 @@
   // info: { version, healthNotice, backup, profile, theme } (backup: ver
   //   backup.backupStatus; theme: "dark", "light" o "auto").
   // actions: onBack, onSaveProfile(field, raw), onSetUnits(units),
-  //   onSetTheme(theme), onExport, onImport, onDeleteAll, onFeedback.
+  //   onSetTheme(theme), onExport, onImport, onDeleteAll, onFeedback, onWelcome.
   function showSettings(info, actions) {
     const P = window.GymApp.profile;
 
@@ -1187,7 +1187,8 @@
           danger: true, onclick: actions.onDeleteAll
         })),
       group('Ayuda',
-        row({ label: 'Enviar opinión', sub: 'Cuéntanos ideas o fallos por correo', onclick: actions.onFeedback })),
+        row({ label: 'Enviar opinión', sub: 'Cuéntanos ideas o fallos por correo', onclick: actions.onFeedback }),
+        row({ label: 'Ver la bienvenida otra vez', sub: 'Las 3 pantallas del principio', onclick: actions.onWelcome })),
       group('Acerca de',
         row({ label: 'Versión', value: info.version }),
         row({ label: 'Política de privacidad', sub: 'Tus datos se guardan solo en este móvil', href: 'privacidad.html' }),
@@ -1197,6 +1198,110 @@
     );
   }
 
+  // ---------- Bienvenida (3 pantallas, encima de todo) ----------
+  // healthNotice: texto del aviso de salud (va en la última pantalla).
+  // Devuelve una promesa que se cumple al tocar "Empezar" o "Saltar".
+  function showWelcome({ healthNotice }) {
+    // El mismo engranaje del botón de Ajustes, en pequeño dentro del texto.
+    const gearIcon = () => {
+      const svg = document.querySelector('.settings-btn svg');
+      if (!svg) return '⚙';
+      const copy = svg.cloneNode(true);
+      copy.setAttribute('class', 'inline-icon');
+      return copy;
+    };
+    const ICON = '<svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="5" '
+      + 'stroke-linecap="round" aria-hidden="true">'
+      + [18, 31, 43, 57, 69, 82].map(c => '<path d="M50 12 C' + c + ' 34 ' + c + ' 66 50 88"/>').join('')
+      + '</svg>';
+    const pages = [
+      {
+        title: 'Bienvenido a Fibra a Fibra',
+        body: [el('p', { class: 'welcome-text', text: 'Apunta tus entrenos de gimnasio y mira cómo progresas, serie a serie.' })]
+      },
+      {
+        title: 'Cómo funciona',
+        body: [el('ol', { class: 'welcome-steps' },
+          el('li', {}, el('strong', { text: 'Elige qué entrenas hoy. ' }), 'En la portada, toca una división: Empuje, Piernas, Tren superior…'),
+          el('li', {}, el('strong', { text: 'Añade ejercicios. ' }), 'Cada músculo trae ejercicios recomendados; toca uno para añadirlo.'),
+          el('li', {}, el('strong', { text: 'Apunta tus series. ' }), 'Repeticiones y peso. La próxima vez verás lo que hiciste la última vez.'))]
+      },
+      {
+        title: 'Tus datos, en tu móvil',
+        body: [
+          el('p', { class: 'welcome-text' }, 'Sin cuentas ni contraseñas: todo se guarda solo en este móvil. '
+            + 'Haz una copia de seguridad de vez en cuando en Ajustes (', gearIcon(), ' arriba a la derecha).'),
+          el('div', { class: 'settings-note welcome-note' }, el('strong', { text: 'Aviso de salud. ' }), healthNotice)
+        ]
+      }
+    ];
+
+    return new Promise(resolve => {
+      let index = 0;
+      const previous = document.activeElement;
+      const onKey = event => {
+        if (event.key === 'ArrowRight' && index < pages.length - 1) go(index + 1);
+        if (event.key === 'ArrowLeft' && index > 0) go(index - 1);
+      };
+      function finish() {
+        overlay.remove();
+        document.removeEventListener('keydown', onKey);
+        document.body.classList.remove('no-scroll');
+        if (previous && previous.focus) previous.focus();
+        resolve();
+      }
+
+      const content = el('div', { class: 'welcome-content', 'aria-live': 'polite' });
+      const dots = el('div', { class: 'welcome-dots', 'aria-hidden': 'true' },
+        pages.map(() => el('span', { class: 'welcome-dot' })));
+      const skipBtn = el('button', { class: 'text-btn welcome-skip', type: 'button', onclick: finish }, 'Saltar');
+      const backBtn = el('button', { class: 'btn btn-secondary', type: 'button', onclick: () => go(index - 1) }, 'Atrás');
+      const nextBtn = el('button', {
+        class: 'btn btn-primary', type: 'button',
+        onclick: () => (index < pages.length - 1 ? go(index + 1) : finish())
+      });
+
+      function go(i) {
+        index = i;
+        const page = pages[i];
+        content.replaceChildren(
+          ...(i === 0 ? [el('div', { class: 'welcome-icon' })] : []),
+          el('h2', { class: 'welcome-title', id: 'welcome-title', text: page.title }),
+          ...page.body);
+        if (i === 0) content.firstChild.innerHTML = ICON;
+        [...dots.children].forEach((dot, n) => dot.classList.toggle('is-on', n === i));
+        skipBtn.style.visibility = i < pages.length - 1 ? 'visible' : 'hidden';
+        backBtn.style.visibility = i > 0 ? 'visible' : 'hidden';
+        nextBtn.textContent = i < pages.length - 1 ? 'Siguiente' : 'Empezar';
+        nextBtn.focus();
+      }
+
+      // Deslizar el dedo a izquierda o derecha también cambia de pantalla.
+      let touchX = null;
+      const overlay = el('div', {
+        class: 'welcome', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'welcome-title',
+        ontouchstart: event => { touchX = event.touches[0].clientX; },
+        ontouchend: event => {
+          if (touchX === null) return;
+          const dx = event.changedTouches[0].clientX - touchX;
+          touchX = null;
+          if (dx < -50 && index < pages.length - 1) go(index + 1);
+          if (dx > 50 && index > 0) go(index - 1);
+        }
+      },
+        el('div', { class: 'welcome-inner' },
+          el('div', { class: 'welcome-top' }, skipBtn),
+          content,
+          dots,
+          el('div', { class: 'welcome-actions' }, backBtn, nextBtn)));
+
+      document.body.append(overlay);
+      document.body.classList.add('no-scroll');
+      document.addEventListener('keydown', onKey);
+      go(0);
+    });
+  }
+
   // ---------- Pantalla: error ----------
   function showError(message) {
     screen('error',
@@ -1204,5 +1309,5 @@
       el('a', { class: 'back-link', href: '#/' }, '‹ Volver al inicio'));
   }
 
-  window.GymApp.ui = { showHome, showList, showWorkoutForm, showWorkout, showExercise, showSettings, showToast, showError, ask, forgetPhotos };
+  window.GymApp.ui = { showHome, showList, showWorkoutForm, showWorkout, showExercise, showSettings, showWelcome, showToast, showError, ask, forgetPhotos };
 })();

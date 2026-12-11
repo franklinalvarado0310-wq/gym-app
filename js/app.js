@@ -232,7 +232,8 @@
       onExport: exportBackup,
       onImport: importBackup,
       onDeleteAll: deleteAllData,
-      onFeedback: sendFeedback
+      onFeedback: sendFeedback,
+      onWelcome: () => ui.showWelcome({ healthNotice: HEALTH_NOTICE })
     });
   }
 
@@ -422,9 +423,19 @@
     });
   }
 
+  // ---------- Bienvenida ----------
+  // La primera vez que se abre la app en este móvil (también si ya tenía
+  // datos de antes), sale encima de la portada. Se marca como vista al
+  // tocar "Empezar" o "Saltar"; desde Ajustes se puede volver a ver.
+  async function welcomeOnce() {
+    if ((await storage.getDeviceSettings()).welcomeSeen) return;
+    await ui.showWelcome({ healthNotice: HEALTH_NOTICE });
+    await storage.setDeviceSetting('welcomeSeen', true);
+  }
+
   window.addEventListener('hashchange', () => {
     navigations++;
     render();
   });
-  render();
+  render().then(welcomeOnce);
 })();

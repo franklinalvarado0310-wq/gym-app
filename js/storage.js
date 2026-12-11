@@ -461,8 +461,8 @@
 
   // ---------- Ajustes de este móvil ----------
   // Cosas de cada móvil que NO van en la copia de seguridad: fecha de la
-  // última copia exportada (lastBackupAt) y, más adelante, tema y
-  // bienvenida vista. Van en una clave aparte de los datos.
+  // última copia exportada (lastBackupAt), tema (theme) y bienvenida vista
+  // (welcomeSeen). Van en una clave aparte de los datos.
   const DEVICE_KEY = 'gymapp:device';
 
   function readDevice() {
