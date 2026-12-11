@@ -28,7 +28,7 @@
   const FORGET_AFTER_MS = 5 * 60 * 1000;  // al abrir la app, un descanso acabado hace más de 5 min ya no se enseña
 
   // Ajustes por defecto (se cambian en Ajustes › Descanso).
-  const DEFAULTS = { restSeconds: DEFAULT_SECONDS, restAuto: true, restSound: false, restWakeLock: true, restNotify: true };
+  const DEFAULTS = { restSeconds: DEFAULT_SECONDS, restAuto: true, restSound: true, restWakeLock: true, restNotify: false };
 
   let settings = { ...DEFAULTS };
   let endsAt = null;       // hora (ms) a la que acaba el descanso
@@ -50,9 +50,9 @@
     return {
       restSeconds: Number.isFinite(s) && s > 0 ? clampSeconds(s) : DEFAULT_SECONDS,
       restAuto: device.restAuto !== false,
-      restSound: device.restSound === true,
+      restSound: device.restSound !== false,
       restWakeLock: device.restWakeLock !== false,
-      restNotify: device.restNotify !== false
+      restNotify: device.restNotify === true
     };
   }
 
@@ -210,18 +210,12 @@
   }
 
   // ---------- Vibración ----------
-  // Tres vibraciones de casi medio segundo (las cortas apenas se notan).
-  // Devuelve "sent" (el navegador la ha pedido al móvil; si aun así no
-  // vibra, es cosa de los ajustes del móvil), "blocked" (el navegador la
-  // ha rechazado) o "unsupported" (el navegador no sabe vibrar).
+  // Se intenta siempre al terminar, sin ajustes ni botones: hay móviles en
+  // los que Chrome no deja vibrar a la página (el aviso principal es el sonido).
   const VIBRATION = [400, 150, 400, 150, 400];
   function vibrate() {
-    if (typeof navigator.vibrate !== 'function') return 'unsupported';
-    try {
-      return navigator.vibrate(VIBRATION) ? 'sent' : 'blocked';
-    } catch (err) {
-      return 'blocked';
-    }
+    if (typeof navigator.vibrate !== 'function') return;
+    try { navigator.vibrate(VIBRATION); } catch (err) { /* sin vibración */ }
   }
 
   // ---------- Sonido (un pitido hecho por la app, sin archivo) ----------
@@ -252,7 +246,7 @@
   }
 
   // ---------- Ajustes del descanso (Ajustes › Descanso) ----------
-  // key: "restSeconds", "restAuto", "restSound" o "restWakeLock".
+  // key: "restSeconds", "restAuto", "restSound", "restWakeLock" o "restNotify".
   // Devuelve los ajustes como han quedado.
   async function setSetting(key, value) {
     if (!(key in DEFAULTS)) throw new Error('Ajuste desconocido: ' + key);
@@ -273,6 +267,11 @@
     prepareSound();
     beep();
   }
+
+  // Si la app se abre con un descanso ya en marcha, el sonido aún no está
+  // preparado (el móvil solo deja prepararlo al tocar): se prepara con el
+  // primer toque en cualquier sitio.
+  document.addEventListener('pointerdown', () => { if (endsAt) prepareSound(); }, { passive: true });
 
   // ---------- Al volver a la app ----------
   // El móvil suelta "pantalla encendida" al salir de la app: se vuelve a pedir.
@@ -312,7 +311,6 @@
     remember,
     setSetting,
     testSound,
-    testVibration: vibrate,
     clampSeconds,
     STEP,
     PRESETS,

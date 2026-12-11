@@ -1204,7 +1204,7 @@
   //   backup.backupStatus; theme: "dark", "light" o "auto").
   // actions: onBack, onSaveProfile(field, raw), onSetUnits(units),
   //   onSetTheme(theme), onSetRest(key, value, { redraw }) → ajustes del descanso,
-  //   onTestVibration, onTestNotification,
+  //   onTestNotification,
   //   onExport, onImport, onDeleteAll, onFeedback, onWelcome.
   //   info.rest: ajustes del descanso; info.restLimits: { min, max, step };
   //   info.notifyPermission: "granted", "denied", "default" o "unsupported".
@@ -1340,7 +1340,7 @@
     // Texto pequeño de "Aviso al terminar", según el permiso del móvil.
     const NOTICE_SUB = {
       granted: 'Notificación del móvil, con su vibración',
-      default: 'Notificación del móvil; la primera vez pedirá permiso',
+      default: 'Notificación del móvil; al activarlo pedirá permiso',
       denied: 'Bloqueado en el móvil: toca «Probar aviso» para ver cómo permitirlo',
       unsupported: 'Solo funciona en la app instalada'
     };
@@ -1373,11 +1373,10 @@
       group('Descanso',
         restTimeRow(),
         restYesNo('restAuto', 'Empezar al marcar una serie', 'Al tocar ✓, el descanso empieza solo'),
-        restYesNo('restSound', 'Sonido al terminar', 'Además de la vibración'),
+        restYesNo('restSound', 'Sonido al terminar', 'Tres pitidos cortos al acabar el descanso'),
         restYesNo('restNotify', 'Aviso al terminar', NOTICE_SUB[info.notifyPermission]),
         restYesNo('restWakeLock', 'Pantalla encendida', 'Mientras cuenta, el móvil no se bloquea solo'),
-        row({ label: 'Probar aviso', sub: 'Muestra el aviso del final para comprobar que llega y vibra', onclick: actions.onTestNotification }),
-        row({ label: 'Probar vibración', sub: 'Para saber si tu móvil vibra con la app', onclick: actions.onTestVibration })),
+        row({ label: 'Probar aviso', sub: 'Muestra el aviso del final para comprobar que llega y vibra', onclick: actions.onTestNotification })),
       group('Copia de seguridad',
         row({
           label: 'Última copia',
