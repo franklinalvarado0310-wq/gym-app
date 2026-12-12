@@ -34,6 +34,12 @@
     return text;
   }
 
+  // "2026-12-01" -> "1 dic" (y el año si no es el actual: "1 dic 2025").
+  function shortDate(iso) {
+    const [y, m, d] = iso.split('-').map(Number);
+    return d + ' ' + MONTHS[m - 1] + (y !== new Date().getFullYear() ? ' ' + y : '');
+  }
+
   // Sin nombre, el entreno se llama como su división ("Empuje");
   // si es Personalizado, "Entreno".
   function workoutTitle(workout) {
@@ -364,8 +370,107 @@
       media: guide ? guide.media : null,
       inWorkout: Boolean(entry) && workout.exercises.some(ex => ex.exerciseId === entry.id),
       // Sección donde se añade si se pulsa "+ Añadir a este entreno".
-      muscleForAdd: muscle
+      muscleForAdd: muscle,
+      // "Tu progreso": solo si ya está en el catálogo (si no, nunca se ha hecho).
+      progress: entry ? progressOf(await storage.getAllWorkouts(), entry.id) : null
     };
+  }
+
+  // ---------- Progreso y récords de un ejercicio ----------
+
+  // Series que cuentan de un ejercicio en un entreno: las marcadas con ✓;
+  // si no hay ninguna marcada (p. ej. entrenos antiguos), todas las apuntadas.
+  function countedSets(ex) {
+    const valid = ex.sets.filter(s => s.reps > 0);
+    const done = valid.filter(s => s.done);
+    return done.length ? done : valid;
+  }
+
+  // Lo dura que es una serie, contando kilos y repeticiones juntos
+  // (fórmula habitual: 80 kg × 8 equivale a más que 90 kg × 1).
+  function strength(set) {
+    return set.reps > 1 ? set.kg * (1 + set.reps / 30) : set.kg;
+  }
+
+  // ¿La serie "a" es mejor que "b" en peso? (a igual peso, más repeticiones)
+  const heavier = (a, b) => a.kg > b.kg || (a.kg === b.kg && a.reps > b.reps);
+
+  // Progreso de un ejercicio del catálogo en todos los entrenos.
+  // Devuelve { byReps, points: [{ date, value }], records }:
+  // - byReps: true si nunca se ha apuntado peso (peso corporal): se cuenta
+  //   en repeticiones.
+  // - points: un punto por día, del más antiguo al más nuevo, con el peso
+  //   máximo (o las repeticiones máximas) de ese día.
+  // - records: { maxWeight, bestSet } (o { maxReps } si byReps), cada uno
+  //   { kg, reps, date }: la PRIMERA vez que se consiguió.
+  function progressOf(allWorkouts, catalogId) {
+    const sessions = [];   // [{ date, sets }] del más antiguo al más nuevo
+    allWorkouts.slice().sort((a, b) => (isBefore(a, b) ? -1 : 1)).forEach(w => {
+      const sets = w.exercises
+        .filter(ex => ex.exerciseId === catalogId)
+        .flatMap(countedSets);
+      if (sets.length) sessions.push({ date: w.date, sets });
+    });
+
+    const byReps = !sessions.some(s => s.sets.some(set => set.kg > 0));
+    const value = set => (byReps ? set.reps : set.kg);
+
+    const points = [];
+    sessions.forEach(({ date, sets }) => {
+      const best = Math.max(...sets.map(value));
+      const last = points[points.length - 1];
+      if (last && last.date === date) last.value = Math.max(last.value, best);
+      else points.push({ date, value: best });
+    });
+
+    let maxWeight = null, bestSet = null;
+    sessions.forEach(({ date, sets }) => sets.forEach(set => {
+      const rec = { kg: set.kg, reps: set.reps, date };
+      if (byReps) {
+        if (!maxWeight || set.reps > maxWeight.reps) maxWeight = rec;
+        return;
+      }
+      if (!maxWeight || heavier(set, maxWeight)) maxWeight = rec;
+      if (!bestSet || strength(set) > strength(bestSet)) bestSet = rec;
+    }));
+
+    return {
+      byReps,
+      points,
+      records: byReps ? { maxReps: maxWeight } : { maxWeight, bestSet }
+    };
+  }
+
+  // Tras marcar ✓ una serie: ¿bate un récord de ese ejercicio? Se compara
+  // con todas las demás series que cuentan (otros entrenos y las otras
+  // marcadas de este). La primera vez que se hace un ejercicio no cuenta
+  // (todo sería récord); empatar tampoco.
+  // Devuelve null o { type: "weight" | "set" | "reps", name, kg, reps }.
+  async function checkRecord(workoutId, exerciseId, index) {
+    const [all, catalog] = await Promise.all([storage.getAllWorkouts(), storage.getCatalog()]);
+    const workout = all.find(w => w.id === workoutId);
+    const ex = workout && findExercise(workout, exerciseId);
+    const set = ex && ex.sets[index];
+    if (!set || !set.done || !(set.reps > 0)) return null;
+
+    const others = [];
+    all.forEach(w => w.exercises.forEach(e => {
+      if (e.exerciseId !== ex.exerciseId) return;
+      if (e === ex) others.push(...e.sets.filter((s, i) => i !== index && s.done && s.reps > 0));
+      else others.push(...countedSets(e));
+    }));
+    if (others.length === 0) return null;
+
+    const entry = catalog.find(c => c.id === ex.exerciseId);
+    const result = type => ({ type, name: entry ? entry.name : '', kg: set.kg || 0, reps: set.reps });
+    const maxKg = Math.max(...others.map(s => s.kg || 0));
+    if (!(set.kg > 0)) {
+      // Sin peso: solo cuenta si el ejercicio es de peso corporal.
+      return maxKg === 0 && set.reps > Math.max(...others.map(s => s.reps)) ? result('reps') : null;
+    }
+    if (set.kg > maxKg) return result('weight');
+    if (strength(set) > Math.max(...others.map(strength))) return result('set');
+    return null;
   }
 
   async function getWorkoutView(id) {
@@ -498,6 +603,7 @@
   window.GymApp.workouts = {
     todayISO,
     formatDate,
+    shortDate,
     workoutTitle,
     exerciseCountText,
     listSubtitle,
@@ -523,6 +629,7 @@
     addSet,
     removeSet,
     toggleSetDone,
+    checkRecord,
     updateSet
   };
 })();

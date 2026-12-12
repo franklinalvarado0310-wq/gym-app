@@ -4,9 +4,17 @@ App web para el móvil para apuntar entrenos de gimnasio. Se llama **"Fibra a Fi
 
 - **App publicada:** https://franklinalvarado0310-wq.github.io/gym-app/
 - **Repositorio:** https://github.com/franklinalvarado0310-wq/gym-app (público, rama `main`, GitHub Pages desde `main` / raíz)
-- **Estado:** todos los pasos (1–20) publicados en GitHub Pages; el último, el paso 20 (temporizador de descanso, versión 1.4) con sus arreglos 20e ("Probar vibración", 1.4.1, quitado en el 20g), 20f (aviso del sistema al terminar, 1.4.2) y 20g (solo sonido por defecto, 1.4.3), el 11 dic 2026, `CACHE_VERSION` = `v11`.
+- **Estado:** todos los pasos (1–21) publicados en GitHub Pages; el último, el paso 21 ("Tu progreso" y récords, versión 1.5, con los textos de Descanso sin vibración), el 12 dic 2026, `CACHE_VERSION` = `v12`.
 
-## Dónde lo dejamos (11 dic 2026)
+## Dónde lo dejamos (12 dic 2026)
+- **Paso 21 "Tu progreso" (versión 1.5), terminado y publicado** (12 dic 2026, `CACHE_VERSION` v12). **Pendiente: que Franklin lo pruebe en el móvil.** Plan aprobado por Franklin el 12 dic 2026; sin cambios en los datos guardados (todo se calcula con los entrenos).
+  - Series que cuentan en cada entreno: las marcadas con ✓; si en ese entreno no hay ninguna marcada, todas las que tienen repeticiones (`countedSets` en `workouts.js`).
+  - "Mejor serie" = la más dura (decisión de Franklin): kg × (1 + reps/30) (`strength`); 70 × 10 gana a 76 × 6.
+  - `progressOf` (en `getExerciseView` → `progress`, solo si el ejercicio está en el catálogo): un punto por día con el peso máximo; récords `maxWeight` y `bestSet` con la fecha de la primera vez. Sin ningún peso apuntado (peso corporal): en repeticiones (`byReps`, récord "Más repeticiones").
+  - "Ver ejercicio": sección "Tu progreso" entre Músculos y Equipo (`progressSection`, `progressChart`, `recordCards` en `ui.js`): gráfica SVG con colores del tema (`--accent`, `--surface-2`, `--text-dim`), eje vertical con números redondos en kg o lb, primera y última fecha (`workouts.shortDate`), valor encima del punto más alto, tocar un punto enseña su fecha y valor debajo. Sin hacer: "Aún no has hecho este ejercicio…"; 1 entreno: "Haz este ejercicio en un entreno más para ver la gráfica" + récords.
+  - Aviso de récord **al marcar ✓** (decisión de Franklin; no al escribir): `workouts.checkRecord` compara la serie con todas las demás que cuentan (otros entrenos + las otras ✓ de este); la primera vez que se hace un ejercicio y los empates no cuentan. `celebrateRecord` en `app.js`: "🏆 ¡Nuevo récord en X!" / "¡Nueva mejor serie en X!" con el peso en otra línea; `ui.showToast(text, { celebrate: true })` (borde `--warning`, 4,5 s).
+  - Además (pedido por Franklin): textos de Ajustes › Descanso sin vibración ("Probar aviso … comprobar que llega", "¿Ha llegado el aviso?" / "Sí, ha llegado", ayuda sin vibrar). "Aviso al terminar" ya venía en No por defecto (`restNotify`: solo `true` lo enciende); sin cambios.
+  - `APP_VERSION` '1.5', `CACHE_VERSION` v12 → ✅ publicado el 12 dic 2026.
 - **Paso 20 "Temporizador de descanso" (versión 1.4), terminado y publicado** (11 dic 2026, `CACHE_VERSION` v8). **Pendiente: que Franklin lo pruebe en el móvil** (vibración al terminar, pantalla encendida mientras cuenta, bloquear a mano y ver al volver el tiempo correcto o "terminado hace…", sonido). Plan aprobado por Franklin el 11 dic 2026: barra fija abajo (`⏱ 1:12 [−15] [+15] [Saltar]`, línea que se vacía), fuera de `#app`, así que sigue contando en todas las pantallas; deja hueco al final de la página (`body.has-rest-bar`) y sube el aviso y la barra de "Seleccionar". `js/timer.js` guarda la HORA DE FIN (`restEndsAt`, `restTotal` en los ajustes del móvil), no un contador: al volver de pantalla bloqueada o al reabrir la app sigue bien; si acabó mientras estaba dormida: "Descanso terminado hace 0:40" sin vibrar (más de 5 min: se olvida). Al terminar: vibración, barra verde "¡Descanso terminado!" (se quita al tocarla o a los 10 s), pitido opcional (generado con `AudioContext`). Pantalla encendida mientras cuenta (`navigator.wakeLock`, solo con https; se vuelve a pedir al volver a la app). Con la pantalla bloqueada una app web no puede vibrar ni sonar (haría falta un servidor de notificaciones: descartado).
   - 20a barra + botón de cronómetro en la cabecera de cada ejercicio, junto a "Quitar" (dibujo SVG del color de la app, `stopwatchIcon` en `ui.js`; el emoji ⏱ salía de colores). Cambio pedido por Franklin: el botón no empieza al instante, abre un panel (`ui.restPicker`): "Descanso" + nombre del ejercicio, tiempo grande con −15 / +15 (15 s–10 min), tiempos rápidos 1:00 / 1:30 / 2:00 / 3:00 y botón grande "Comenzar" (Cancelar o tocar fuera no hace nada). Propone el último tiempo usado en ese ejercicio; si nunca, el de Ajustes (90 s); "Comenzar" lo recuerda. Ese tiempo va en el ejercicio del catálogo (`restSeconds`, opcional, sin cambiar la versión de los datos) para que **viaje en la copia de seguridad** (pedido por Franklin); `timer.secondsFor` / `timer.remember` lo leen y guardan con `storage.getCatalog` / `updateCatalogExercise`; "Borrar todo" lo borra con el catálogo. Barra: −15/+15/Saltar (restar hasta 0 = termina) → ✅ aprobado y con commit.
   - 20b ✓ en cada serie, entre la casilla de kilos y la ✕ (fila: número 40 px | reps | kg | ✓ 48 px | ✕ 36 px, separación 4 px y casillas con menos margen interior, para que las casillas sigan midiendo lo mismo que antes). `done: true` opcional en la serie (solo se guarda si está marcada; `saveWorkout` en `storage.js` lo conserva; sin cambiar la versión de los datos; viaja en la copia). `workouts.toggleSetDone`; la fila se pone en verde suave y el ✓ relleno, sin redibujar. Repetir y "+ Añadir serie" crean series sin ✓. Al marcar, el descanso empieza al momento, sin panel, con el tiempo recordado de ese ejercicio (`timer.secondsFor`), si `restAuto` (Ajustes, paso 20c); desmarcar no toca el descanso → ✅ aprobado y con commit. Detalle anterior a este paso: en un móvil de 360 px un peso con dos decimales ("102,25") no cabe entero en la casilla.
@@ -133,6 +141,12 @@ Pendiente de decidir: los vídeos de "Ver ejercicio" (paso 18c). Ideas que Frank
 - Ajustes › Descanso: tiempo por defecto, empezar al marcar una serie, sonido, aviso al terminar, pantalla encendida mientras cuenta y Probar aviso.
 - Con la pantalla bloqueada no puede vibrar ni sonar (límite de las apps web); al volver, la barra enseña el tiempo correcto.
 
+### Versión 1.5 — tu progreso
+- En "Ver ejercicio", sección "Tu progreso": gráfica del peso máximo de cada entreno (series con ✓, o todas si en ese entreno no hay ninguna marcada), en kg o lb y con el tema claro/oscuro. En ejercicios sin peso, repeticiones.
+- Récords: peso máximo y mejor serie (la más dura contando kilos y repeticiones), con su fecha.
+- Con pocos datos, un mensaje en vez de la gráfica.
+- Al marcar ✓ una serie que bate un récord: aviso "🏆 ¡Nuevo récord en Press banca!".
+
 Peso guardado siempre en **kilos**; en Ajustes se puede elegir verlo y escribirlo en libras (`js/units.js` convierte).
 
 **Músculos:** Pecho, Espalda, Trapecio, Hombros, Bíceps, Tríceps, Antebrazos, Abdominales, Lumbares, Glúteos, Cuádriceps, Isquiotibiales, Gemelos, Aductores, Abductores.
@@ -160,6 +174,7 @@ Peso guardado siempre en **kilos**; en Ajustes se puede elegir verlo y escribirl
 18. ✅ "Ver ejercicio" (músculos, equipo y consejos; hueco para vídeos) — publicado sin vídeos
 19. ✅ Ajustes (perfil, kg/lb, tema, copia de seguridad, borrar todo, acerca de) y bienvenida (versión 1.3) — publicado
 20. ✅ Temporizador de descanso (versión 1.4) — publicado
+21. ✅ Tu progreso: gráfica, récords y aviso de récord (versión 1.5) — publicado
 
 ## Requisitos técnicos
 - Solo HTML, CSS y JavaScript puro. Sin frameworks, sin librerías, sin instalaciones ni paso de compilación.
@@ -189,7 +204,7 @@ js/guide.js     fichas de "Ver ejercicio": equipo necesario, consejos y vídeo (
 js/body-paths.js  trazos SVG de la figura (de body-muscles, Apache 2.0; solo datos)
 js/body.js      figura del cuerpo (qué músculo es cada trazo y colorearlo) y dibujos de detalle de las partes
 js/photo.js     elegir una foto (cámara o galería) y reducirla de tamaño (no guarda nada)
-js/workouts.js  lógica de entrenos, ejercicios, series, sugerencias y "la última vez"
+js/workouts.js  lógica de entrenos, ejercicios, series, sugerencias, "la última vez", progreso y récords
 js/notify.js    avisos del sistema (notificaciones) al terminar el descanso: permiso, mostrar y quitar
 js/timer.js     temporizador de descanso (cuenta con la hora de fin; vibración, pitido, pantalla encendida; no dibuja)
 js/profile.js   perfil de Ajustes (nombre, peso corporal, altura): comprobar y guardar
@@ -204,6 +219,7 @@ Músculos, partes y equipos se guardan por su **código** (p. ej. `chest`, `uppe
 Las funciones de `storage.js` devuelven promesas (async) aunque localStorage sea síncrono, para poder cambiar a un servidor en el futuro sin tocar el resto.
 
 ## Publicar una actualización
+Solo cuando Franklin lo pida (regla 9).
 1. Subir `CACHE_VERSION` en `sw.js` si ha cambiado algún archivo de la app (y añadir a `APP_FILES` los archivos nuevos).
 2. Commit y `git push`. GitHub Pages publica solo en 1–2 minutos.
 3. En el móvil, la app instalada se actualiza al abrirla con internet (a veces hace falta cerrarla y abrirla dos veces).
@@ -220,4 +236,5 @@ Las credenciales de GitHub las guarda Git Credential Manager (el primer inicio d
 5. Código ordenado: cada archivo con un único trabajo, nombres claros, comentarios breves en español.
 6. Nunca hacer cambios que puedan borrar los datos guardados del usuario sin una migración y sin avisar.
 7. Al cambiar archivos de la app, subir la versión de la caché en `sw.js` para que el móvil reciba la actualización.
-8. Al terminar cada paso confirmado, guardarlo con un commit de Git.
+8. Al terminar cada paso confirmado, guardarlo con un commit de Git **solo cuando Franklin lo pida** (ver regla 9).
+9. **Antes de cambiar cualquier archivo, enséñame siempre un plan y espera a que yo lo apruebe. Nunca hagas commit ni publiques sin que yo lo pida.**

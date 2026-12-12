@@ -19,7 +19,7 @@
   const { countText } = window.GymApp.utils;
 
   // Versión que se ve en Ajustes. Subirla al publicar cambios visibles.
-  const APP_VERSION = '1.4.3';
+  const APP_VERSION = '1.5';
 
   // Correo al que llega "Enviar opinión". Vacío = aún sin poner: el botón
   // avisa de que no está disponible. (Será público: sale en la app y en GitHub.)
@@ -112,6 +112,7 @@
       onToggleSetDone: async (exId, index, catalogId) => {
         const done = await workouts.toggleSetDone(id, exId, index);
         if (done && timer.getSettings().restAuto) timer.start(await timer.secondsFor(catalogId));
+        if (done) celebrateRecord(await workouts.checkRecord(id, exId, index));
         return done;
       },
       // Al cambiar un número no hace falta redibujar (así no se pierde el cursor).
@@ -140,6 +141,17 @@
         await timer.remember(catalogId, seconds);
       }
     }, options);
+  }
+
+  // Aviso al batir un récord al marcar ✓ (ver workouts.checkRecord).
+  function celebrateRecord(record) {
+    if (!record) return;
+    const text = {
+      weight: '🏆 ¡Nuevo récord en ' + record.name + '!\n' + units.format(record.kg),
+      set: '🏆 ¡Nueva mejor serie en ' + record.name + '!\n' + units.format(record.kg) + ' × ' + record.reps,
+      reps: '🏆 ¡Nuevo récord en ' + record.name + '!\n' + record.reps + ' repeticiones'
+    }[record.type];
+    ui.showToast(text, { celebrate: true });
   }
 
   // Pantalla "Ver ejercicio", abierta desde el entreno "id".
@@ -275,7 +287,7 @@
   }
 
   // "Probar aviso" (Ajustes › Descanso): pide permiso si hace falta, muestra
-  // el aviso del final y explica qué hacer si no llega o no vibra.
+  // el aviso del final y explica qué hacer si no llega.
   async function testNotification() {
     const ok = [{ label: 'Entendido', value: true, kind: 'primary' }];
     if (notify.permission() === 'unsupported') {
@@ -306,10 +318,10 @@
       return;
     }
     const worked = await ui.ask({
-      title: '¿Ha llegado el aviso y ha vibrado?',
+      title: '¿Ha llegado el aviso?',
       message: 'Lo verás arriba, en la barra de notificaciones del móvil.',
       buttons: [
-        { label: 'Sí, ha vibrado', value: true, kind: 'primary' },
+        { label: 'Sí, ha llegado', value: true, kind: 'primary' },
         { label: 'No', value: false }
       ]
     });
@@ -317,8 +329,8 @@
       await ui.ask({
         title: 'Revisa los avisos en el móvil',
         message: '• Ajustes del móvil › Notificaciones › Fibra a Fibra: que estén activadas y que la categoría '
-          + 'de avisos tenga sonido y vibración (o «Alerta»).\n'
-          + '• En silencio total o en «No molestar» el móvil no vibra.\n'
+          + 'de avisos tenga sonido (o «Alerta»).\n'
+          + '• En silencio total o en «No molestar» los avisos no suenan.\n'
           + '• Mientras tanto, activa «Sonido al terminar».',
         buttons: ok
       });

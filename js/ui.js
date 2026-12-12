@@ -667,17 +667,19 @@
   }
 
   // Aviso corto abajo de la pantalla, que desaparece solo.
+  // { celebrate: true }: aviso de récord (borde amarillo y dura un poco más).
   let toastTimer = null;
-  function showToast(text) {
+  function showToast(text, { celebrate = false } = {}) {
     let toast = document.getElementById('toast');
     if (!toast) {
       toast = el('div', { id: 'toast', class: 'toast', role: 'status' });
       document.body.append(toast);
     }
     toast.textContent = text;
+    toast.classList.toggle('toast-record', celebrate);
     toast.classList.add('toast-on');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toast.classList.remove('toast-on'), 3500);
+    toastTimer = setTimeout(() => toast.classList.remove('toast-on'), celebrate ? 4500 : 3500);
   }
 
   // ---------- Barra de descanso (abajo, en todas las pantallas) ----------
@@ -1175,6 +1177,7 @@
       el('h2', { class: 'screen-title', text: view.name }),
       exerciseVideo(view.media, view.name),
       muscles,
+      progressSection(view.progress),
       equipment,
       tips,
       errorBox,
@@ -1185,6 +1188,134 @@
             onclick: () => run(() => actions.onAdd())
           }, '+ Añadir a este entreno')
     );
+  }
+
+  // ---------- "Tu progreso" (en Ver ejercicio) ----------
+  // progress: ver workouts.getExerciseView (null si nunca se ha hecho).
+
+  // Un valor de la gráfica en texto: "100 kg", "220,5 lb" o "15 reps".
+  function progressValueText(progress, value) {
+    return progress.byReps ? value + ' reps' : U.format(value);
+  }
+
+  function progressSection(progress) {
+    const points = progress ? progress.points : [];
+    const block = el('section', { class: 'exercise-block' },
+      el('h3', { class: 'block-title', text: 'Tu progreso' }));
+
+    if (points.length === 0) {
+      block.append(el('p', { class: 'muscle-line dim',
+        text: 'Aún no has hecho este ejercicio. Apúntalo en un entreno y aquí verás tu progreso.' }));
+      return block;
+    }
+    if (points.length === 1) {
+      block.append(el('p', { class: 'muscle-line dim',
+        text: 'Haz este ejercicio en un entreno más para ver la gráfica.' }));
+    } else {
+      block.append(progressChart(progress));
+    }
+    block.append(recordCards(progress));
+    return block;
+  }
+
+  // Récords: peso máximo y mejor serie (o más repeticiones, en peso corporal).
+  function recordCards(progress) {
+    const r = progress.records;
+    const card = (label, value, date) => el('div', { class: 'record-card' },
+      el('span', { class: 'record-label', text: label }),
+      el('strong', { class: 'record-value', text: value }),
+      el('span', { class: 'record-date', text: W.shortDate(date) }));
+    const setText = rec => U.format(rec.kg) + ' × ' + rec.reps;
+    return el('div', { class: 'record-cards' },
+      progress.byReps
+        ? card('Más repeticiones', r.maxReps.reps + ' reps', r.maxReps.date)
+        : [card('Peso máximo', U.format(r.maxWeight.kg), r.maxWeight.date),
+           card('Mejor serie', setText(r.bestSet), r.bestSet.date)]);
+  }
+
+  // Marcas de un eje con números redondos (1, 2, 2,5 o 5 × 10ⁿ).
+  function niceTicks(min, max) {
+    if (min === max) { min = Math.max(0, min - 1); max = max + 1; }
+    const rough = (max - min) / 3;
+    const mag = 10 ** Math.floor(Math.log10(rough));
+    const step = [1, 2, 2.5, 5, 10].map(f => f * mag).find(s => s >= rough);
+    const from = Math.floor(min / step) * step;
+    const to = Math.ceil(max / step) * step;
+    const ticks = [];
+    for (let v = from; v <= to + step / 2; v += step) ticks.push(Math.round(v * 100) / 100);
+    return ticks;
+  }
+
+  // Gráfica de líneas (SVG dibujado aquí: sin internet). Colores con las
+  // variables del tema, así sigue el oscuro / claro. Tocar un punto
+  // enseña su fecha y valor debajo.
+  function progressChart(progress) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svgEl = (tag, attrs) => {
+      const node = document.createElementNS(NS, tag);
+      Object.entries(attrs).forEach(([k, v]) => node.setAttribute(k, v));
+      return node;
+    };
+    // Valores en las unidades que se ven (kg o lb).
+    const shown = v => (progress.byReps ? v : U.fromKg(v));
+    const pts = progress.points.map(p => ({ ...p, y: shown(p.value), t: Date.parse(p.date) }));
+
+    const Wd = 320, Ht = 180, left = 40, right = 14, top = 22, bottom = 26;
+    const ticks = niceTicks(Math.min(...pts.map(p => p.y)), Math.max(...pts.map(p => p.y)));
+    const yMin = ticks[0], yMax = ticks[ticks.length - 1];
+    const t0 = pts[0].t, t1 = pts[pts.length - 1].t;
+    const x = t => left + (t - t0) / (t1 - t0) * (Wd - left - right);
+    const y = v => top + (yMax - v) / (yMax - yMin) * (Ht - top - bottom);
+
+    const svg = svgEl('svg', { viewBox: `0 0 ${Wd} ${Ht}`, class: 'progress-chart', role: 'img' });
+    ticks.forEach(v => {
+      svg.append(svgEl('line', { x1: left, x2: Wd - right, y1: y(v), y2: y(v), class: 'chart-grid' }));
+      const label = svgEl('text', { x: left - 6, y: y(v) + 4, 'text-anchor': 'end', class: 'chart-text' });
+      label.textContent = String(v).replace('.', ',');
+      svg.append(label);
+    });
+    [[pts[0], 'start'], [pts[pts.length - 1], 'end']].forEach(([p, anchor]) => {
+      const label = svgEl('text', { x: x(p.t), y: Ht - 6, 'text-anchor': anchor, class: 'chart-text' });
+      label.textContent = W.shortDate(p.date);
+      svg.append(label);
+    });
+    svg.append(svgEl('polyline', {
+      points: pts.map(p => x(p.t) + ',' + y(p.y)).join(' '), class: 'chart-line'
+    }));
+
+    // El punto más alto (el primero, si se repite) lleva su valor encima.
+    const best = pts.reduce((a, b) => (b.y > a.y ? b : a));
+    const bestLabel = svgEl('text', {
+      x: Math.min(Math.max(x(best.t), left + 20), Wd - right - 20), y: y(best.y) - 10,
+      'text-anchor': 'middle', class: 'chart-text chart-best'
+    });
+    bestLabel.textContent = progressValueText(progress, best.value);
+    svg.append(bestLabel);
+
+    const readout = el('p', { class: 'chart-readout', 'aria-live': 'polite' });
+    const marks = [];
+    function select(i) {
+      const p = pts[i];
+      marks.forEach((m, j) => m.classList.toggle('chart-dot-on', j === i));
+      readout.textContent = (i === pts.length - 1 ? 'Último: ' : '') +
+        W.shortDate(p.date) + ' · ' + progressValueText(progress, p.value);
+    }
+    pts.forEach((p, i) => {
+      const dot = svgEl('circle', { cx: x(p.t), cy: y(p.y), r: 4.5, class: 'chart-dot' });
+      // Zona de toque más grande que el punto.
+      const hit = svgEl('circle', { cx: x(p.t), cy: y(p.y), r: 16, class: 'chart-hit' });
+      hit.addEventListener('click', () => select(i));
+      marks.push(dot);
+      svg.append(dot, hit);
+    });
+    svg.setAttribute('aria-label', 'Gráfica: ' + pts.length + ' entrenos, de ' +
+      progressValueText(progress, pts[0].value) + ' a ' + progressValueText(progress, pts[pts.length - 1].value));
+    select(pts.length - 1);
+
+    const title = progress.byReps ? 'Repeticiones máximas por entreno'
+      : 'Peso máximo por entreno (' + U.get() + ')';
+    return el('div', { class: 'progress-chart-box' },
+      el('p', { class: 'chart-title', text: title }), svg, readout);
   }
 
   // Vídeo de arriba de "Ver ejercicio" (en bucle y sin sonido), si el
@@ -1339,7 +1470,7 @@
 
     // Texto pequeño de "Aviso al terminar", según el permiso del móvil.
     const NOTICE_SUB = {
-      granted: 'Notificación del móvil, con su vibración',
+      granted: 'Notificación del móvil',
       default: 'Notificación del móvil; al activarlo pedirá permiso',
       denied: 'Bloqueado en el móvil: toca «Probar aviso» para ver cómo permitirlo',
       unsupported: 'Solo funciona en la app instalada'
@@ -1376,7 +1507,7 @@
         restYesNo('restSound', 'Sonido al terminar', 'Tres pitidos cortos al acabar el descanso'),
         restYesNo('restNotify', 'Aviso al terminar', NOTICE_SUB[info.notifyPermission]),
         restYesNo('restWakeLock', 'Pantalla encendida', 'Mientras cuenta, el móvil no se bloquea solo'),
-        row({ label: 'Probar aviso', sub: 'Muestra el aviso del final para comprobar que llega y vibra', onclick: actions.onTestNotification })),
+        row({ label: 'Probar aviso', sub: 'Muestra el aviso del final para comprobar que llega', onclick: actions.onTestNotification })),
       group('Copia de seguridad',
         row({
           label: 'Última copia',
