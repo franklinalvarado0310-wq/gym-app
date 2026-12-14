@@ -238,3 +238,18 @@ Las credenciales de GitHub las guarda Git Credential Manager (el primer inicio d
 7. Al cambiar archivos de la app, subir la versión de la caché en `sw.js` para que el móvil reciba la actualización.
 8. Al terminar cada paso confirmado, guardarlo con un commit de Git **solo cuando Franklin lo pida** (ver regla 9).
 9. **Antes de cambiar cualquier archivo, enséñame siempre un plan y espera a que yo lo apruebe. Nunca hagas commit ni publiques sin que yo lo pida.**
+
+## Imágenes y vídeos de ejercicios
+1. **Código de cada ejercicio:** cada ejercicio tiene un código fijo de tres letras y tres números (PEC-001, BIC-001, HOM-001, PIE-001...). Sus archivos se llaman con ese código (por ejemplo `PEC-001.png` y `PEC-001.mp4`).
+2. **Imágenes:**
+   - Cuadradas (1:1).
+   - Siempre el mismo personaje.
+   - Sin texto ni logos.
+   - Rojo = músculo principal; naranja = músculo secundario. Solo se colorean los músculos que se ven en la imagen.
+3. **El recuadro con el código, el nombre y la leyenda lo pone la app**, nunca la imagen.
+4. **Vídeos:**
+   - De 5 a 6 segundos.
+   - Cuadrados (1:1) y sin sonido.
+   - En bucle: un movimiento completo (subida + bajada) que empieza y acaba en la misma postura.
+5. **Carpeta:** las imágenes y los vídeos van en la carpeta `media/` de la app.
+6. **Antes de generar imágenes o vídeos con una IA conectada**, decirle a Franklin cuántos se van a hacer y si gastan cuota o dinero, y esperar su permiso.
