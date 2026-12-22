@@ -75,8 +75,27 @@
     return current === 'lb' ? 'Lb' : 'Kg';
   }
 
+  // ---------- Distancia y velocidad (cardio) ----------
+  // Se guardan SIEMPRE en km y km/h. Con libras elegidas en el perfil, se
+  // ven y se escriben en millas y mph (mismo cambio: 1 milla = 1,609344 km).
+  const KM_PER_MI = 1.609344;
+
+  function distanceUnit() { return current === 'lb' ? 'mi' : 'km'; }
+  function speedUnit() { return current === 'lb' ? 'mph' : 'km/h'; }
+
+  // km (o km/h) guardados → número para ver, con 2 decimales como mucho.
+  function fromKm(km) {
+    return round(current === 'lb' ? km / KM_PER_MI : km, 2);
+  }
+  // Número escrito → km para guardar (lo escrito en millas, con 6 decimales,
+  // así al volver a mostrarlo sale lo mismo que se escribió).
+  function toKm(value) {
+    return current === 'lb' ? round(value * KM_PER_MI, 6) : value;
+  }
+
   window.GymApp.units = {
     set, get, kgToUnits, unitsToKg,
-    fromKgIn, toKgIn, displayIn, fromKg, toKg, display, format, columnLabel
+    fromKgIn, toKgIn, displayIn, fromKg, toKg, display, format, columnLabel,
+    distanceUnit, speedUnit, fromKm, toKm
   };
 })();

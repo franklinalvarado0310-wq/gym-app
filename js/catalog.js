@@ -114,8 +114,74 @@
       muscles: ['back', 'traps', 'biceps', 'forearms'] },
     { code: 'full', label: 'Cuerpo completo',
       muscles: ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'quads', 'hamstrings', 'glutes', 'calves', 'abs'] },
+    // Cardio: entreno solo de máquinas de cardio (sin músculos).
+    { code: 'cardio', label: 'Cardio', muscles: [] },
     { code: 'custom', label: 'Personalizado', muscles: [] }
   ];
+
+  // ---------- Cardio ----------
+  // En el entreno, el cardio va en su propia sección, "Cardio" (código
+  // CARDIO). No es un músculo: nunca va en la lista de músculos del entreno
+  // ni colorea la figura del cuerpo.
+  const CARDIO = 'cardio';
+
+  // Lo que se puede apuntar en una máquina de cardio (además del tiempo,
+  // que va siempre y se guarda en segundos). Se guarda con estos nombres.
+  // max / min: fuera de estos números la app pregunta "¿Seguro?" antes de
+  // guardar (para que un error al escribir no se quede como récord).
+  // unit: 'distance' (se guarda en km; se ve en km o millas) o 'speed'
+  // (se guarda en km/h; se ve en km/h o mph). suffix: lo que va detrás.
+  const CARDIO_FIELDS = {
+    distance: { label: 'Distancia', unit: 'distance', max: 100 },
+    speed: { label: 'Velocidad', unit: 'speed', max: 25 },
+    incline: { label: 'Inclinación', suffix: '%', max: 40 },
+    level: { label: 'Nivel', integer: true, max: 30 },
+    floors: { label: 'Pisos', integer: true, max: 300 },
+    steps: { label: 'Pasos', integer: true, max: 20000 },
+    calories: { label: 'Calorías', suffix: 'kcal', integer: true, max: 3000 },
+    heartRate: { label: 'Pulso medio', suffix: 'ppm', integer: true, min: 40, max: 220 }
+  };
+  // Tiempo máximo antes de preguntar "¿Seguro?" (en segundos): 300 min.
+  const CARDIO_MAX_SECONDS = 300 * 60;
+  // Calorías y pulso medio salen en todas las máquinas (tal como los marca
+  // la máquina; la app no calcula calorías).
+  const CARDIO_COMMON = ['calories', 'heartRate'];
+
+  // Máquinas de cardio: código fijo (se guarda en el ejercicio del catálogo,
+  // campo "cardio"), nombre y qué se apunta en cada una. "note" sale debajo
+  // del nombre en Recomendados. "other" = Otra máquina de cardio (el nombre
+  // lo escribe el usuario).
+  const CARDIO_MACHINES = [
+    { code: 'treadmill', label: 'Cinta', fields: ['distance', 'speed', 'incline'] },
+    { code: 'curved', label: 'Cinta curva', note: 'Sin motor', fields: ['distance'] },
+    { code: 'elliptical', label: 'Elíptica', fields: ['distance', 'level'] },
+    { code: 'bike', label: 'Bicicleta estática', fields: ['distance', 'level'] },
+    { code: 'recumbent', label: 'Bicicleta reclinada', fields: ['distance', 'level'] },
+    { code: 'spinning', label: 'Bicicleta de spinning', fields: ['level'] },
+    { code: 'arm_bike', label: 'Bicicleta de brazos', fields: ['level'] },
+    { code: 'stairs', label: 'Escaladora', note: 'Escalera de peldaños', fields: ['level', 'floors'] },
+    { code: 'stepper', label: 'Stepper', fields: ['level', 'steps'] },
+    { code: 'rower', label: 'Remo', fields: ['distance', 'level'] },
+    { code: 'skierg', label: 'SkiErg', fields: ['distance', 'level'] },
+    { code: 'air_bike', label: 'Air bike', fields: [] },
+    { code: 'other', label: 'Otra máquina de cardio', fields: ['level'] }
+  ];
+  const OTHER_MACHINE = 'other';
+
+  // La máquina de un código (si no se conoce, "Otra máquina de cardio").
+  function cardioMachine(code) {
+    return CARDIO_MACHINES.find(m => m.code === code) || CARDIO_MACHINES.find(m => m.code === OTHER_MACHINE);
+  }
+
+  // Lo que se apunta en una máquina, en orden: sus casillas + calorías y pulso.
+  function cardioFields(code) {
+    return [...cardioMachine(code).fields, ...CARDIO_COMMON];
+  }
+
+  // Nombre de una sección del entreno: un músculo ("Pecho") o "Cardio".
+  function sectionLabel(code) {
+    return code === CARDIO ? 'Cardio' : muscleLabel(code);
+  }
 
   function labelOf(list, code) {
     const item = list.find(x => x.code === code);
@@ -153,7 +219,9 @@
   }
 
   // "Hombros (lateral) · Mancuernas", "Pecho", "" ...
+  // Las máquinas de cardio: "Cardio".
   function detailsText(entry) {
+    if (entry.cardio) return 'Cardio';
     return [muscleText(entry), equipmentLabel(entry.equipment)].filter(Boolean).join(' · ');
   }
 
@@ -185,11 +253,26 @@
     return storage.updateCatalogExercise(exerciseId, clean);
   }
 
+  // Quita una máquina de "Tus máquinas" (se esconde). Sus entrenos y su
+  // progreso no se tocan; si se vuelve a añadir, vuelve a la lista.
+  function hideMachine(exerciseId) {
+    return storage.updateCatalogExercise(exerciseId, { hidden: true });
+  }
+
   window.GymApp.catalog = {
+    hideMachine,
     MUSCLES,
     EQUIPMENT,
     MUSCLE_PARTS,
     SPLITS,
+    CARDIO,
+    CARDIO_FIELDS,
+    CARDIO_MAX_SECONDS,
+    CARDIO_MACHINES,
+    OTHER_MACHINE,
+    cardioMachine,
+    cardioFields,
+    sectionLabel,
     splitLabel,
     splitMuscles,
     sortMuscles,

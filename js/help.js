@@ -1,0 +1,120 @@
+/*
+ * help.js — textos de la pantalla "Cómo se usa" (solo datos).
+ * Cada tema: título y sus pasos cortos, en el orden en que se ven.
+ */
+(function () {
+  'use strict';
+
+  const TOPICS = [
+    {
+      title: 'Empezar un entreno',
+      steps: [
+        'En la portada, toca lo que vas a entrenar hoy: Empuje, Piernas, Cardio… Se abre el entreno de hoy con sus músculos.',
+        '¿Quieres elegir tú los músculos? Toca "Personalizado".',
+        'Para apuntar un entreno de otro día: "Ver todos" › "+ Nuevo entreno" y cambia la fecha.',
+        'Todo se guarda solo, no hay botón Guardar. Puedes preparar el entreno en casa: lo que dejes vacío se quita solo al día siguiente.'
+      ]
+    },
+    {
+      title: 'Apuntar series (reps, kg y ✓)',
+      steps: [
+        'Cada fila es una serie: escribe las repeticiones (Reps) y el peso (kg o lb).',
+        'Al terminar la serie, toca ✓: la fila se pone verde y empieza el descanso.',
+        '"+ Añadir serie" copia la serie anterior. La ✕ de la fila la borra.',
+        'Encima de las series verás lo que hiciste la última vez en ese ejercicio.'
+      ]
+    },
+    {
+      title: 'Añadir y quitar ejercicios',
+      steps: [
+        'Toca el nombre de un músculo para abrirlo. Debajo verás "Tus ejercicios" (los que ya has hecho) y "Recomendados".',
+        'Toca el + para añadir uno. ¿No está? Escribe su nombre y toca "Añadir".',
+        'La ⓘ de un recomendado te enseña qué músculos trabaja y cómo se hace.',
+        '"Quitar" (en la tarjeta) lo quita del entreno de hoy. La ✕ de "Tus ejercicios" lo quita de tu lista; tus entrenos anteriores no se borran.'
+      ]
+    },
+    {
+      title: 'El descanso',
+      steps: [
+        'Al tocar ✓ en una serie, empieza la cuenta atrás abajo de la pantalla.',
+        'El cronómetro de cada ejercicio (al lado de "Quitar") abre un panel para elegir el tiempo y tocar "Comenzar". Cada ejercicio recuerda su último tiempo.',
+        'En la barra de abajo, −15 y +15 cambian el tiempo y "Saltar" quita el descanso.',
+        'Al terminar suenan tres pitidos. Si no quieres que empiece solo: Ajustes › Descanso › "Empezar al marcar una serie" en No.',
+        'Deja la pantalla encendida durante el descanso: con el móvil bloqueado puede que no suene.'
+      ]
+    },
+    {
+      title: 'Cardio',
+      steps: [
+        'En la portada, toca "Cardio". En un entreno de pesas, abajo, toca "+ Añadir cardio".',
+        'Elige la máquina en "Tus máquinas" o "Recomendadas". ¿No está? Toca "Otra máquina de cardio…".',
+        'Apunta al menos el tiempo (minutos y segundos). Lo demás (distancia, nivel, calorías…), solo si quieres.',
+        'Al terminar, toca "✓ Hecho".'
+      ]
+    },
+    {
+      title: 'Tu progreso y récords',
+      steps: [
+        'Toca el nombre de un ejercicio (el que lleva ›) para abrir su ficha.',
+        'En "Tu progreso" verás una gráfica de tu peso máximo cada día (en cardio, minutos y distancia). Hace falta haberlo hecho al menos dos días.',
+        'Debajo, tus récords: peso máximo y mejor serie (en cardio, más tiempo y más distancia).',
+        'Si al tocar ✓ superas un récord, sale un aviso con 🏆.'
+      ]
+    },
+    {
+      title: 'Nota y foto de la máquina',
+      steps: [
+        'En cada tarjeta hay una casilla "Nota de la máquina": apunta cómo la ajustas ("Asiento en el 3", "Sillín en el 5"…).',
+        'Toca "📷 Foto" para hacer una foto de la máquina o elegirla de la galería.',
+        'La nota y la foto salen en todos tus entrenos con ese ejercicio.',
+        'Toca la foto para verla en grande, cambiarla o borrarla.'
+      ]
+    },
+    {
+      title: 'Repetir, editar y borrar un entreno',
+      steps: [
+        '"↻ Repetir este entreno" crea uno nuevo con fecha de hoy, con los mismos ejercicios y series: solo tienes que corregir los números.',
+        '"Editar" (arriba del entreno) cambia la fecha, el nombre, las notas y los músculos. Abajo del todo está "Borrar entreno".',
+        '"Descartar" borra el entreno abierto (si tiene ejercicios, antes te pregunta).',
+        'Para borrar varios a la vez: "Ver todos" › "Seleccionar".'
+      ]
+    },
+    {
+      title: 'Copia de seguridad',
+      steps: [
+        'Tus datos se guardan solo en este móvil. Si lo pierdes o lo cambias sin una copia, se pierden.',
+        'Ajustes › Copia de seguridad › "Exportar copia" crea un archivo. Guárdalo fuera del móvil: Google Drive, correo…',
+        'Para recuperar los datos: "Importar copia" y elige ese archivo. Ojo: sustituye todo lo que haya en el móvil.',
+        'Si hace más de 2 semanas que no haces copia, la portada te avisa.'
+      ]
+    },
+    // Tema 10: depende de si la app está instalada (ver topicsFor).
+    {
+      title: 'Instalar la app y actualizarla',
+      steps: [
+        'Para instalarla en Android: abre la app en Chrome, toca ⋮ (arriba a la derecha) y luego "Instalar aplicación" o "Añadir a pantalla de inicio". En iPhone: en Safari, botón Compartir › "Añadir a pantalla de inicio".',
+        'En iPhone, instálala siempre en la pantalla de inicio: si la usas solo desde Safari, tus datos pueden borrarse tras unos días sin abrirla.',
+        'Una vez instalada, funciona sin internet.',
+        'Para actualizarla, ábrela con internet y se actualiza sola. Si no ves lo nuevo, ciérrala del todo y ábrela otra vez (a veces hace falta dos veces).',
+        'No la desinstales para actualizarla: podrías perder tus datos. Si alguna vez tienes que hacerlo, haz antes una copia de seguridad.'
+      ]
+    }
+  ];
+
+  // Tema 10 cuando la app ya está instalada: solo actualizar.
+  const UPDATE_TOPIC = {
+    title: 'Actualizar la app',
+    steps: [
+      'Para actualizarla, ábrela con internet y se actualiza sola. Si no ves lo nuevo, ciérrala del todo y ábrela otra vez (a veces hace falta dos veces).',
+      'No la desinstales para actualizarla: podrías perder tus datos. Si alguna vez tienes que hacerlo, haz antes una copia de seguridad.'
+    ]
+  };
+
+  // Los temas que se ven: installed = la app está instalada (abierta desde
+  // su icono, no desde el navegador).
+  function topicsFor(installed) {
+    return installed ? [...TOPICS.slice(0, -1), UPDATE_TOPIC] : TOPICS;
+  }
+
+  window.GymApp.help = { topicsFor };
+})();

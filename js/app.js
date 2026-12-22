@@ -10,16 +10,17 @@
  *   #/entreno/<id>/editar  editar fecha, división, músculos, nombre y notas
  *   #/entreno/<id>/ejercicio/<nombre>  ver ejercicio (vídeo, músculos, consejos)
  *   #/ajustes              ajustes (perfil, apariencia, copia de seguridad, acerca de...)
+ *   #/ayuda                "Cómo se usa" (temas de ayuda, de help.js)
  * Así funciona el botón "atrás" del móvil.
  */
 (function () {
   'use strict';
 
-  const { storage, workouts, catalog, ui, backup, photo, profile, units, theme, timer, notify } = window.GymApp;
+  const { storage, workouts, catalog, ui, backup, photo, profile, units, theme, timer, notify, help } = window.GymApp;
   const { countText } = window.GymApp.utils;
 
   // Versión que se ve en Ajustes. Subirla al publicar cambios visibles.
-  const APP_VERSION = '1.5';
+  const APP_VERSION = '1.6';
 
   // Correo al que llega "Enviar opinión". Vacío = aún sin poner: el botón
   // avisa de que no está disponible. (Será público: sale en la app y en GitHub.)
@@ -67,7 +68,7 @@
         // es un recomendado (ya viene con todo puesto).
         const openDetailsFor = added.created && !added.prefilled ? added.exerciseId : null;
         await redraw({ openDetailsFor, openMuscle: added.muscle });
-        if (added.moved) ui.showToast(added.name + ' se ha guardado en ' + catalog.muscleLabel(added.muscle));
+        if (added.moved) ui.showToast(added.name + ' se ha guardado en ' + catalog.sectionLabel(added.muscle));
       },
       // Borra el entreno (la pantalla ya ha pedido confirmación si hacía
       // falta) y vuelve a la pantalla anterior.
@@ -117,6 +118,29 @@
       },
       // Al cambiar un número no hace falta redibujar (así no se pierde el cursor).
       onUpdateSet: (exId, index, field, raw) => workouts.updateSet(id, exId, index, field, raw),
+      // ✕ de "Tus ejercicios" / "Tus máquinas": lo esconde de la lista (sus
+      // entrenos no se tocan; si es recomendado, vuelve a "Recomendados").
+      onHideExercise: async (catalogId, name, isMachine) => {
+        await catalog.hideMachine(catalogId);
+        await redraw();
+        ui.showToast(name + (isMachine ? ' quitada de tus máquinas' : ' quitado de tus ejercicios'));
+      },
+      // "Nota de la máquina": va con el ejercicio del catálogo (sale en todos
+      // sus entrenos). No hace falta redibujar.
+      onSaveNote: async (catalogId, text) => {
+        const saved = await workouts.saveNote(catalogId, text);
+        ui.showToast(saved ? 'Nota guardada' : 'Nota borrada');
+        return saved;
+      },
+      // ✓ Hecho de un bloque de cardio (sin tiempo no se marca). No empieza
+      // el descanso; al marcarlo, mira si es récord.
+      onToggleCardioDone: async (exId) => {
+        const done = await workouts.toggleCardioDone(id, exId);
+        if (done) celebrateRecord(await workouts.checkCardioRecord(id, exId));
+        return done;
+      },
+      // Una casilla de un bloque de cardio (el número ya viene comprobado).
+      onUpdateCardio: (exId, field, value) => workouts.updateCardio(id, exId, field, value),
       // Foto del ejercicio (va con el ejercicio del catálogo, no con el entreno).
       onLoadPhoto: (catalogId) => storage.getPhoto(catalogId),
       // Reduce la foto elegida, la guarda y la devuelve (no hace falta redibujar).
@@ -149,7 +173,10 @@
     const text = {
       weight: '🏆 ¡Nuevo récord en ' + record.name + '!\n' + units.format(record.kg),
       set: '🏆 ¡Nueva mejor serie en ' + record.name + '!\n' + units.format(record.kg) + ' × ' + record.reps,
-      reps: '🏆 ¡Nuevo récord en ' + record.name + '!\n' + record.reps + ' repeticiones'
+      reps: '🏆 ¡Nuevo récord en ' + record.name + '!\n' + record.reps + ' repeticiones',
+      time: '🏆 ¡Nuevo récord en ' + record.name + '!\nMás tiempo: ' + workouts.cardioValueText('time', record.seconds),
+      distance: '🏆 ¡Nuevo récord en ' + record.name + '!\nMás distancia: ' + workouts.cardioValueText('distance', record.distance),
+      both: '🏆 ¡Nuevo récord en ' + record.name + '!\n' + workouts.cardioValueText('time', record.seconds) + ' · ' + workouts.cardioValueText('distance', record.distance)
     }[record.type];
     ui.showToast(text, { celebrate: true });
   }
@@ -164,7 +191,7 @@
         const added = await workouts.addExercise(id, view.name, view.muscleForAdd);
         goBackOr(workoutPath(id));
         ui.showToast(added.moved
-          ? added.name + ' se ha guardado en ' + catalog.muscleLabel(added.muscle)
+          ? added.name + ' se ha guardado en ' + catalog.sectionLabel(added.muscle)
           : added.name + ' añadido al entreno');
       }
     });
@@ -207,7 +234,10 @@
     const list = await workouts.listWorkouts();
     const backupInfo = await backup.backupStatus(list);
     const greeting = profile.greeting(await profile.getProfile());
-    ui.showHome({ recent: list, lastBySplit: workouts.lastTrainedBySplit(list), backup: backupInfo, greeting }, {
+    // "Últimos entrenos": solo los que tienen algo apuntado (no el que
+    // está preparado pero aún vacío; se abre tocando su división).
+    const recent = list.filter(workouts.workoutHasData);
+    ui.showHome({ recent, lastBySplit: workouts.lastTrainedBySplit(list), backup: backupInfo, greeting }, {
       onBackup: exportBackup,
       onStartSplit: async (code) => {
         try {
@@ -282,7 +312,8 @@
       onImport: importBackup,
       onDeleteAll: deleteAllData,
       onFeedback: sendFeedback,
-      onWelcome: () => ui.showWelcome({ healthNotice: HEALTH_NOTICE })
+      onWelcome: () => ui.showWelcome({ healthNotice: HEALTH_NOTICE }),
+      onHelp: () => goTo('/ayuda')
     });
   }
 
@@ -397,13 +428,33 @@
   }
 
   // Entreno que se está viendo (o editando). Al salir de él a otra
-  // pantalla, si no tiene ningún ejercicio, se borra solo.
+  // pantalla, si no tiene ningún ejercicio, se borra solo. Los ejercicios y
+  // máquinas vacíos (sin nada apuntado) se quedan: pueden ser el entreno
+  // preparado de hoy (se quitan a partir del día siguiente, al abrir la app).
   let openWorkoutId = null;
   async function leaveEmptyWorkout(nextId) {
     const leaving = openWorkoutId;
     openWorkoutId = nextId;
     if (!leaving || leaving === nextId) return;
     if (await workouts.deleteIfEmpty(leaving)) ui.showToast('Entreno vacío descartado');
+  }
+
+  // Al abrir la app: los ejercicios y máquinas que se quedaron vacíos en
+  // entrenos de días anteriores se borran (y el entreno, si se queda sin nada).
+  async function cleanOldEmpty() {
+    const { removedExercises } = await workouts.cleanOldEmpty();
+    if (removedExercises) {
+      ui.showToast(removedExercises === 1
+        ? 'Quitado 1 ejercicio vacío de días anteriores'
+        : 'Quitados ' + removedExercises + ' ejercicios vacíos de días anteriores');
+    }
+  }
+
+  // ¿La app está instalada (abierta desde su icono, a pantalla completa) o
+  // abierta en el navegador? (navigator.standalone: iPhone.)
+  function isInstalled() {
+    return ['standalone', 'fullscreen', 'minimal-ui'].some(mode => matchMedia('(display-mode: ' + mode + ')').matches)
+      || navigator.standalone === true;
   }
 
   async function render() {
@@ -420,6 +471,8 @@
         await showList();
       } else if (path === '/ajustes') {
         await showSettings();
+      } else if (path === '/ayuda') {
+        ui.showHelp(help.topicsFor(isInstalled()), { onBack: () => goBackOr('/') });
       } else if (match) {
         const id = decodeURIComponent(match[1]);
         if (match[3]) await showExercise(id, decodeURIComponent(match[3]));
@@ -502,6 +555,8 @@
       );
       if (!ok) return;
       await backup.restore(info);
+      // Una copia antigua puede traer nombres mal escritos ("elíptica").
+      await workouts.fixNames().catch(() => {});
       // Las fotos ya cargadas en pantalla pueden haber cambiado.
       ui.forgetPhotos();
       alert('Copia importada: ' + countText(info.workoutCount, 'entreno', 'entrenos')
@@ -548,5 +603,10 @@
     navigations++;
     render();
   });
-  render().then(welcomeOnce);
+  // Antes de dibujar nada: nombres mal escritos al nombre de la lista
+  // ("elíptica" → "Elíptica"). Si fallara, la app sigue igual.
+  // Y los ejercicios vacíos de días anteriores, fuera.
+  workouts.fixNames().catch(() => {})
+    .then(() => cleanOldEmpty().catch(() => {}))
+    .then(render).then(welcomeOnce);
 })();

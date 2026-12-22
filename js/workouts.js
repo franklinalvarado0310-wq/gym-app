@@ -48,18 +48,36 @@
     return 'Entreno';
   }
 
+  // Ejercicios de pesas (sin contar los bloques de cardio).
   function exerciseCountText(workout) {
-    const n = workout.exercises.length;
+    const n = workout.exercises.filter(ex => !ex.cardio).length;
     return n === 1 ? '1 ejercicio' : n + ' ejercicios';
   }
 
-  // Línea de debajo del título en la lista: "Lunes 1 dic · Empuje · 3 ejercicios".
-  // La división no se repite si ya es el título.
+  // Minutos de cardio de un entreno (suma de los bloques; redondeado).
+  function cardioMinutes(workout) {
+    const seconds = workout.exercises.reduce((sum, ex) => sum + ((ex.cardio && ex.cardio.seconds) || 0), 0);
+    return Math.round(seconds / 60);
+  }
+
+  // Línea de debajo del título en la lista. La división no se repite si ya
+  // es el título.
+  // - Pesas: "Lunes 1 dic · Empuje · 3 ejercicios" (+ " · 10 min de cardio").
+  // - Cardio: "Lunes 1 dic · 30 min" (sin tiempo apuntado: "2 máquinas").
   function listSubtitle(workout) {
     const split = catalogInfo.splitLabel(workout.split);
     const parts = [formatDate(workout.date)];
     if (split && split !== workoutTitle(workout)) parts.push(split);
-    parts.push(exerciseCountText(workout));
+    const blocks = workout.exercises.filter(ex => ex.cardio).length;
+    const minutes = cardioMinutes(workout);
+    const strength = workout.exercises.length - blocks;
+    if (workout.split === catalogInfo.CARDIO && strength === 0) {
+      parts.push(minutes ? minutes + ' min'
+        : blocks === 0 ? 'Sin máquinas' : blocks === 1 ? '1 máquina' : blocks + ' máquinas');
+    } else {
+      parts.push(exerciseCountText(workout));
+      if (minutes) parts.push(minutes + ' min de cardio');
+    }
     return parts.join(' · ');
   }
 
@@ -75,11 +93,12 @@
   }
 
   // Portada: tocar una división abre el entreno de hoy de esa división.
-  // Si ya hay uno de hoy vacío de esa división, se usa ese; si no, se crea.
+  // Si ya hay uno de hoy de esa división sin nada apuntado (vacío o
+  // preparado con ejercicios vacíos), se usa ese; si no, se crea.
   async function startToday(split) {
     const today = todayISO();
     const list = await storage.getAllWorkouts();
-    const empty = list.find(w => w.date === today && w.split === split && w.exercises.length === 0);
+    const empty = list.find(w => w.date === today && w.split === split && !workoutHasData(w));
     if (empty) return empty;
     return createWorkout({ date: today, split, muscles: catalogInfo.splitMuscles(split) });
   }
@@ -101,12 +120,12 @@
     return 'Hace ' + Math.floor(days / 30) + ' meses';
   }
 
-  // Cuándo se entrenó por última vez cada división (solo entrenos con
-  // ejercicios y con fecha de hoy o anterior). { push: "Hace 3 días", ... }
+  // Cuándo se entrenó por última vez cada división (solo entrenos con algo
+  // apuntado y con fecha de hoy o anterior). { push: "Hace 3 días", ... }
   function lastTrainedBySplit(list) {
     const result = {};
     list.forEach(w => {
-      if (!w.exercises.length || daysAgo(w.date) < 0) return;
+      if (!workoutHasData(w) || daysAgo(w.date) < 0) return;
       if (!result[w.split] || w.date > result[w.split]) result[w.split] = w.date;
     });
     Object.keys(result).forEach(code => { result[code] = agoText(result[code]); });
@@ -165,11 +184,15 @@
       notes: '',
       split: original.split,
       muscles: original.muscles,
-      exercises: original.exercises.map(ex => ({
-        exerciseId: ex.exerciseId,
-        name: ex.name,
-        sets: ex.sets.map(s => ({ reps: s.reps, kg: s.kg }))
-      }))
+      exercises: original.exercises.map(ex => {
+        const copy = { exerciseId: ex.exerciseId, name: ex.name, sets: ex.sets.map(s => ({ reps: s.reps, kg: s.kg })) };
+        // Cardio: los mismos números, sin el ✓.
+        if (ex.cardio) {
+          const { done, ...values } = ex.cardio;
+          copy.cardio = values;
+        }
+        return copy;
+      })
     });
   }
 
@@ -210,14 +233,66 @@
     return job;
   }
 
-  // Borra el entreno solo si no tiene ningún ejercicio (al salir de él).
-  // Devuelve true si lo ha borrado (false si tiene ejercicios o ya no existe).
+  // ---------- Ejercicios y máquinas vacíos ----------
+  // Un ejercicio o máquina "vacío" es uno añadido sin nada apuntado (p. ej.
+  // al preparar el entreno antes de ir al gimnasio). Mientras está vacío no
+  // cuenta en "Tus ejercicios", "Tus máquinas", "Última vez" ni "Últimos
+  // entrenos". Se queda en el entreno mientras sea de hoy; a partir del día
+  // siguiente se borra solo al abrir la app (cleanOldEmpty).
+
+  // ¿Tiene algo apuntado un bloque de cardio? (tiempo, distancia, nivel...)
+  function cardioHasData(cardio) {
+    return Boolean(cardio) && Object.keys(cardio).some(key => key !== 'done' && cardio[key] > 0);
+  }
+
+  // ¿Tiene algo apuntado un ejercicio del entreno? Pesas: alguna serie con
+  // repeticiones o peso. Cardio: algún dato.
+  function exerciseHasData(ex) {
+    if (ex.cardio) return cardioHasData(ex.cardio);
+    return ex.sets.some(s => s.reps > 0 || s.kg > 0);
+  }
+
+  // ¿Tiene algo apuntado el entreno?
+  function workoutHasData(workout) {
+    return workout.exercises.some(exerciseHasData);
+  }
+
+  // Al salir de un entreno DENTRO de la app: si no tiene ningún ejercicio
+  // (ni siquiera vacíos), se borra. Los ejercicios vacíos se quedan (pueden
+  // ser el entreno preparado de hoy). Devuelve true si lo ha borrado.
   function deleteIfEmpty(id) {
     const job = queue.then(async () => {
       const workout = await storage.getWorkout(id);
       if (!workout || workout.exercises.length > 0) return false;
       await storage.deleteWorkout(id);
       return true;
+    });
+    queue = job.catch(() => {});
+    return job;
+  }
+
+  // Al abrir la app: en los entrenos de días anteriores (no en los de hoy ni
+  // en los de días que aún no han llegado), quita los ejercicios y máquinas
+  // que siguen vacíos; si un entreno se queda sin nada, lo borra.
+  // Devuelve { removedExercises, deletedWorkouts }.
+  function cleanOldEmpty() {
+    const job = queue.then(async () => {
+      const today = todayISO();
+      let removedExercises = 0, deletedWorkouts = 0;
+      for (const workout of await storage.getAllWorkouts()) {
+        if (workout.date >= today) continue;
+        const kept = workout.exercises.filter(exerciseHasData);
+        if (kept.length === workout.exercises.length && kept.length > 0) continue;
+        removedExercises += workout.exercises.length - kept.length;
+        if (kept.length === 0) {
+          await storage.deleteWorkout(workout.id);
+          deletedWorkouts++;
+        } else {
+          workout.exercises = kept;
+          await storage.saveWorkout(workout);
+        }
+      }
+      return { removedExercises, deletedWorkouts };
     });
     queue = job.catch(() => {});
     return job;
@@ -254,38 +329,195 @@
     if (muscle && !w.muscles.includes(muscle)) w.muscles = catalogInfo.sortMuscles([...w.muscles, muscle]);
   }
 
-  // Añade un ejercicio al entreno, dentro del músculo "muscle" (null = "Sin músculo").
+  // Añade un ejercicio al entreno, dentro del músculo "muscle" (null = "Sin
+  // músculo"; CARDIO = la sección "Cardio").
   // Si el nombre ya está en el catálogo (aunque cambien mayúsculas o tildes),
   // se usa ese; si no, se crea.
   // - Ejercicio nuevo que es un recomendado (library.js): se crea ya con su
-  //   músculo, parte y equipo ("prefilled").
+  //   músculo, parte y equipo, o como máquina de cardio ("prefilled"). Solo
+  //   por el nombre exacto: "Bicicleta" sigue siendo de Abdominales.
   // - Ejercicio nuevo o sin músculo: toma el músculo donde se añade.
-  // - Ejercicio que en el catálogo es de otro músculo: va a su músculo
-  //   (que se añade al entreno si no estaba) y "moved" lo indica.
-  // Devuelve { exerciseId, created, prefilled, name, muscle, moved }.
+  // - Ejercicio nuevo escrito en "Cardio" que no es un recomendado: "Otra
+  //   máquina de cardio" con ese nombre.
+  // - Ejercicio que en el catálogo es de otro músculo (o de cardio): va a su
+  //   sección (el músculo se añade al entreno si no estaba) y "moved" lo indica.
+  // Devuelve { exerciseId, created, prefilled, name, muscle, moved }
+  // (muscle: la sección donde ha ido, CARDIO para el cardio).
   function addExercise(workoutId, name, muscle = null) {
+    const CARDIO = catalogInfo.CARDIO;
     const clean = (name || '').replace(/\s+/g, ' ').trim();
-    if (!clean) return Promise.reject(new Error('Escribe el nombre del ejercicio.'));
-    if (muscle && !catalogInfo.muscleLabel(muscle)) return Promise.reject(new Error('Músculo no válido.'));
+    if (!clean) return Promise.reject(new Error(muscle === CARDIO ? 'Escribe el nombre de la máquina.' : 'Escribe el nombre del ejercicio.'));
+    if (muscle && muscle !== CARDIO && !catalogInfo.muscleLabel(muscle)) return Promise.reject(new Error('Músculo no válido.'));
+    // Si coincide con uno de la lista (sin mirar mayúsculas ni tildes), con
+    // el nombre de la lista: "elíptica" → "Elíptica".
+    const listed = library.findRecommended(clean);
+    const typedName = listed ? listed.name : clean;
     return changeWorkout(workoutId, async w => {
-      let { entry, created } = await storage.findOrCreateCatalogExercise(clean);
-      const recommended = created ? library.findRecommended(clean) : null;
-      if (recommended) {
+      let { entry, created } = await storage.findOrCreateCatalogExercise(typedName);
+      const recommended = created ? listed : null;
+      if (recommended && recommended.cardio) {
+        entry = await storage.updateCatalogExercise(entry.id, { cardio: recommended.cardio });
+      } else if (recommended) {
         entry = await storage.updateCatalogExercise(entry.id, {
           muscle: recommended.muscle, musclePart: recommended.part, equipment: recommended.equipment
         });
+      } else if (created && muscle === CARDIO) {
+        entry = await storage.updateCatalogExercise(entry.id, { cardio: catalogInfo.OTHER_MACHINE });
       }
-      if (muscle && !entry.muscle) {
+      if (muscle && muscle !== CARDIO && !entry.muscle && !entry.cardio) {
         entry = await storage.updateCatalogExercise(entry.id, { muscle, musclePart: null });
       }
-      const placed = entry.muscle || null;
-      withMuscle(w, placed);
-      w.exercises.push({ exerciseId: entry.id, name: entry.name, sets: [{ reps: 0, kg: 0 }] });
+      // Una máquina escondida de "Tus máquinas" que se vuelve a añadir, vuelve.
+      if (entry.hidden) entry = await storage.updateCatalogExercise(entry.id, { hidden: false });
+
+      let placed;
+      if (entry.cardio) {
+        placed = CARDIO;
+        w.exercises.push({ exerciseId: entry.id, name: entry.name, sets: [], cardio: {} });
+      } else {
+        placed = entry.muscle || null;
+        withMuscle(w, placed);
+        w.exercises.push({ exerciseId: entry.id, name: entry.name, sets: [{ reps: 0, kg: 0 }] });
+      }
       return {
-        exerciseId: entry.id, created, prefilled: Boolean(recommended),
+        exerciseId: entry.id, created, prefilled: Boolean(recommended) || Boolean(entry.cardio),
         name: entry.name, muscle: placed, moved: Boolean(placed && placed !== muscle)
       };
     });
+  }
+
+  // ---------- Cardio: lo que se apunta en cada bloque ----------
+
+  // Convierte lo escrito en una casilla de cardio en el número que se guarda.
+  // field: "time" (raw = { min, sec }; se guarda en segundos) o uno de
+  // catalog.CARDIO_FIELDS (distancia en km y velocidad en km/h, aunque se
+  // escriban en millas o mph).
+  function parseCardio(field, raw) {
+    if (field === 'time') {
+      const min = parseNumber(raw.min, { integer: true });
+      const sec = parseNumber(raw.sec, { integer: true });
+      return min * 60 + sec;
+    }
+    const info = catalogInfo.CARDIO_FIELDS[field];
+    if (!info) throw new Error('Dato de cardio no válido.');
+    const typed = parseNumber(raw, { integer: Boolean(info.integer) });
+    return info.unit ? units.toKm(typed) : typed;
+  }
+
+  // Número guardado → texto para la casilla ("3,2"; vacío si es 0).
+  // Para "time" devuelve { min, sec } ("25" y "00"; vacíos si no hay tiempo).
+  function cardioDisplay(field, value) {
+    if (field === 'time') {
+      const s = Number(value) || 0;
+      return s ? { min: String(Math.floor(s / 60)), sec: String(s % 60).padStart(2, '0') } : { min: '', sec: '' };
+    }
+    const info = catalogInfo.CARDIO_FIELDS[field];
+    return displayNumber(info && info.unit ? units.fromKm(value || 0) : value);
+  }
+
+  // Unidad de una casilla: "km", "mi", "km/h", "mph", "%", "kcal", "ppm" o "".
+  function cardioUnit(field) {
+    const info = catalogInfo.CARDIO_FIELDS[field] || {};
+    if (info.unit === 'distance') return units.distanceUnit();
+    if (info.unit === 'speed') return units.speedUnit();
+    return info.suffix || '';
+  }
+
+  // Tiempo en texto: 1500 → "25 min"; 1530 → "25 min 30 s"; 45 → "45 s".
+  function timeText(seconds) {
+    const min = Math.floor(seconds / 60), sec = seconds % 60;
+    if (!min) return sec + ' s';
+    return sec ? min + ' min ' + sec + ' s' : min + ' min';
+  }
+
+  // Un dato en texto: "3,2 km", "8,5 km/h", "2 %", "nivel 8", "120 pisos"...
+  function cardioValueText(field, value) {
+    if (field === 'time') return timeText(value);
+    if (field === 'level') return 'nivel ' + displayNumber(value);
+    if (field === 'floors') return displayNumber(value) + ' pisos';
+    if (field === 'steps') return displayNumber(value) + ' pasos';
+    return cardioDisplay(field, value) + ' ' + cardioUnit(field);
+  }
+
+  // ¿Es un número imposible? Devuelve el texto de la pregunta "¿Seguro?"
+  // o null si es normal. (Así un error al escribir no se queda como récord.)
+  function cardioWarning(field, value) {
+    if (!(value > 0)) return null;
+    let max, min, label;
+    if (field === 'time') {
+      max = catalogInfo.CARDIO_MAX_SECONDS;
+      label = 'Tiempo';
+    } else {
+      const info = catalogInfo.CARDIO_FIELDS[field];
+      if (!info) return null;
+      ({ max, min, label } = info);
+    }
+    const typed = label + ': ' + cardioValueText(field, value);
+    if (max && value > max) {
+      return 'Has puesto «' + typed + '». Es más de lo normal (lo habitual es hasta '
+        + cardioValueText(field, max) + '). ¿Lo guardas así?';
+    }
+    if (min && value < min) {
+      return 'Has puesto «' + typed + '». Es menos de lo normal (lo habitual es desde '
+        + cardioValueText(field, min) + '). ¿Lo guardas así?';
+    }
+    return null;
+  }
+
+  // Guarda un dato de un bloque de cardio (value ya convertido con
+  // parseCardio; 0 = vacío). Devuelve el número guardado.
+  function updateCardio(workoutId, exerciseId, field, value) {
+    const key = field === 'time' ? 'seconds' : field;
+    return changeWorkout(workoutId, w => {
+      const ex = findExercise(w, exerciseId);
+      ex.cardio = ex.cardio || {};
+      if (value > 0) ex.cardio[key] = value;
+      else delete ex.cardio[key];
+      // Sin tiempo no puede estar hecho.
+      if (!ex.cardio.seconds) delete ex.cardio.done;
+      return value > 0 ? value : 0;
+    });
+  }
+
+  // Un bloque en texto: "25 min · 3,2 km · 8,5 km/h · 2 % · 250 kcal · 140 ppm".
+  // Solo lo apuntado, en el orden de las casillas de su máquina.
+  function cardioText(cardio, machineCode) {
+    const parts = cardio.seconds ? [timeText(cardio.seconds)] : [];
+    catalogInfo.cardioFields(machineCode).forEach(field => {
+      if (cardio[field] > 0) parts.push(cardioValueText(field, cardio[field]));
+    });
+    return parts.join(' · ');
+  }
+
+  // Nombres mal escritos: los ejercicios y máquinas del catálogo cuyo nombre
+  // coincide con uno de la lista (sin mirar mayúsculas ni tildes) pero está
+  // escrito distinto ("elíptica") pasan a llamarse como en la lista, también
+  // en todos sus entrenos. Se hace al abrir la app y al importar una copia.
+  // Devuelve cuántos nombres se han arreglado.
+  async function fixNames() {
+    let fixed = 0;
+    const gone = new Set();   // ejercicios ya juntados con otro (ya no existen)
+    for (const entry of await storage.getCatalog()) {
+      if (gone.has(entry.id)) continue;
+      const listed = library.findRecommended(entry.name);
+      if (listed && listed.name !== entry.name) {
+        (await storage.getCatalog())
+          .filter(x => x.id !== entry.id && nameKey(x.name) === nameKey(listed.name))
+          .forEach(x => gone.add(x.id));
+      }
+      if (listed && listed.name !== entry.name) {
+        await storage.renameCatalogExercise(entry.id, listed.name);
+        fixed++;
+      }
+    }
+    return fixed;
+  }
+
+  // "Nota de la máquina" de un ejercicio del catálogo ("" la borra).
+  // Devuelve la nota guardada.
+  async function saveNote(catalogId, text) {
+    const entry = await storage.updateCatalogExercise(catalogId, { note: text });
+    return entry.note || '';
   }
 
   // Tras cambiar el músculo de un ejercicio en el catálogo: que ese músculo
@@ -304,9 +536,13 @@
 
   // Busca la última vez que se hizo un ejercicio (con alguna serie apuntada)
   // dentro de una lista de entrenos ordenada del más nuevo al más antiguo.
+  // Cardio: los bloques de esa máquina con algo apuntado ({ date, blocks }).
   function findLastTime(workoutsNewestFirst, exerciseId) {
     for (const w of workoutsNewestFirst) {
-      const ex = w.exercises.find(e => e.exerciseId === exerciseId && e.sets.some(s => s.reps > 0));
+      const mine = w.exercises.filter(e => e.exerciseId === exerciseId);
+      const blocks = mine.filter(e => cardioHasData(e.cardio)).map(e => e.cardio);
+      if (blocks.length) return { date: w.date, blocks };
+      const ex = mine.find(e => e.sets.some(s => s.reps > 0));
       if (ex) return { date: w.date, sets: ex.sets };
     }
     return null;
@@ -323,8 +559,13 @@
     return valid.map(one).join(', ');
   }
 
-  function lastTimeView(found) {
-    return found ? { dateText: formatDate(found.date), setsText: formatSets(found.sets) } : null;
+  // machineCode: la máquina, si es cardio (varios bloques: "25 min · 3 km / 10 min").
+  function lastTimeView(found, machineCode) {
+    if (!found) return null;
+    const text = found.blocks
+      ? found.blocks.map(b => cardioText(b, machineCode)).join(' / ')
+      : formatSets(found.sets);
+    return { dateText: formatDate(found.date), setsText: text };
   }
 
   // Todo lo que necesita la pantalla de un entreno:
@@ -349,6 +590,21 @@
       const err = new Error('No se encuentra ese ejercicio.');
       err.code = 'not-found';
       throw err;
+    }
+
+    // Máquina de cardio: sin músculos, equipo ni consejos; lo que se apunta.
+    const machine = entry ? entry.cardio : rec.cardio;
+    if (machine) {
+      const fields = catalogInfo.cardioFields(machine).map(f => catalogInfo.CARDIO_FIELDS[f].label.toLowerCase());
+      return {
+        name: entry ? entry.name : rec.name,
+        cardio: machine,
+        cardioFieldsText: ['Tiempo', ...fields].join(', ').replace(/, ([^,]*)$/, ' y $1'),
+        muscle: null, part: null, secondary: [], equipmentText: '', tips: [], media: null,
+        inWorkout: Boolean(entry) && workout.exercises.some(ex => ex.exerciseId === entry.id),
+        muscleForAdd: catalogInfo.CARDIO,
+        progress: entry ? cardioProgressOf(await storage.getAllWorkouts(), entry.id) : null
+      };
     }
 
     // Principal: el de Recomendados (revisado a mano) si el ejercicio está
@@ -473,6 +729,86 @@
     return null;
   }
 
+  // ---------- Progreso y récords de una máquina de cardio ----------
+
+  // Bloques que cuentan de una máquina en un entreno: los marcados con
+  // ✓ Hecho; si no hay ninguno marcado, todos los que tienen tiempo.
+  function countedBlocks(blocks) {
+    const valid = blocks.filter(b => b.cardio && b.cardio.seconds > 0);
+    const done = valid.filter(b => b.cardio.done);
+    return done.length ? done : valid;
+  }
+
+  // Total de una máquina por día (varios bloques o entrenos el mismo día se
+  // suman): [{ date, seconds, distance }] del más antiguo al más nuevo.
+  function cardioDays(allWorkouts, catalogId) {
+    const days = new Map();
+    allWorkouts.forEach(w => {
+      countedBlocks(w.exercises.filter(ex => ex.exerciseId === catalogId)).forEach(b => {
+        const day = days.get(w.date) || { date: w.date, seconds: 0, distance: 0 };
+        day.seconds += b.cardio.seconds;
+        day.distance += b.cardio.distance || 0;
+        days.set(w.date, day);
+      });
+    });
+    return [...days.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
+  }
+
+  // Progreso de una máquina: { cardio: true, points (segundos por día),
+  // distancePoints (km por día, solo los días con distancia), records:
+  // { maxTime: { seconds, date }, maxDistance: { distance, date } | null } },
+  // cada récord con la PRIMERA vez que se consiguió.
+  function cardioProgressOf(allWorkouts, catalogId) {
+    const days = cardioDays(allWorkouts, catalogId);
+    let maxTime = null, maxDistance = null;
+    days.forEach(d => {
+      if (!maxTime || d.seconds > maxTime.seconds) maxTime = { seconds: d.seconds, date: d.date };
+      if (d.distance > 0 && (!maxDistance || d.distance > maxDistance.distance)) maxDistance = { distance: d.distance, date: d.date };
+    });
+    return {
+      cardio: true,
+      points: days.map(d => ({ date: d.date, value: d.seconds })),
+      distancePoints: days.filter(d => d.distance > 0).map(d => ({ date: d.date, value: d.distance })),
+      records: { maxTime, maxDistance }
+    };
+  }
+
+  // ✓ Hecho de un bloque de cardio. Sin tiempo no se puede marcar.
+  // Devuelve true si ha quedado marcado.
+  function toggleCardioDone(workoutId, exerciseId) {
+    return changeWorkout(workoutId, w => {
+      const ex = findExercise(w, exerciseId);
+      ex.cardio = ex.cardio || {};
+      if (ex.cardio.done) { delete ex.cardio.done; return false; }
+      if (!(ex.cardio.seconds > 0)) throw new Error('Apunta antes el tiempo para marcarlo como hecho.');
+      ex.cardio.done = true;
+      return true;
+    });
+  }
+
+  // Tras marcar ✓ Hecho: ¿el total de esa máquina ese día bate el de
+  // todos los demás días? La primera vez que se usa no cuenta; empatar
+  // tampoco. Devuelve null o { type: "time" | "distance" | "both", name,
+  // seconds, distance } (el total del día).
+  async function checkCardioRecord(workoutId, exerciseId) {
+    const [all, catalog] = await Promise.all([storage.getAllWorkouts(), storage.getCatalog()]);
+    const workout = all.find(w => w.id === workoutId);
+    const ex = workout && findExercise(workout, exerciseId);
+    if (!ex || !ex.cardio || !ex.cardio.done) return null;
+    const days = cardioDays(all, ex.exerciseId);
+    const today = days.find(d => d.date === workout.date);
+    const others = days.filter(d => d.date !== workout.date);
+    if (!today || others.length === 0) return null;
+    const time = today.seconds > Math.max(...others.map(d => d.seconds));
+    const distance = today.distance > 0 && today.distance > Math.max(...others.map(d => d.distance));
+    if (!time && !distance) return null;
+    const entry = catalog.find(c => c.id === ex.exerciseId);
+    return {
+      type: time && distance ? 'both' : time ? 'time' : 'distance',
+      name: entry ? entry.name : ex.name, seconds: today.seconds, distance: today.distance
+    };
+  }
+
   async function getWorkoutView(id) {
     const workout = await getWorkout(id);
     const [all, catalog] = await Promise.all([storage.getAllWorkouts(), storage.getCatalog()]);
@@ -480,77 +816,139 @@
     // Solo cuentan los entrenos anteriores a este (por si estás viendo uno antiguo).
     const earlier = all.filter(w => w.id !== id && isBefore(w, workout));
 
+    // Máquina de cada ejercicio de cardio del catálogo (por su id).
+    const machineOf = new Map(catalog.filter(entry => entry.cardio).map(entry => [entry.id, entry.cardio]));
+
     const lastTimes = {};
     workout.exercises.forEach(ex => {
-      const view = lastTimeView(findLastTime(earlier, ex.exerciseId));
+      const view = lastTimeView(findLastTime(earlier, ex.exerciseId), machineOf.get(ex.exerciseId));
       if (view) lastTimes[ex.id] = view;
     });
 
-    // Fecha del último uso de cada ejercicio del catálogo (en cualquier entreno).
-    const lastUsed = {};
-    all.forEach(w => w.exercises.forEach(ex => {
-      if (!lastUsed[ex.exerciseId] || w.date > lastUsed[ex.exerciseId]) lastUsed[ex.exerciseId] = w.date;
-    }));
-
+    // "Tus ejercicios" (suggestions): los del catálogo (de pesas) con alguna
+    // serie apuntada alguna vez, que no se han quitado con la ✕ y que no
+    // están ya en este entreno; los usados más recientemente, primero.
+    // (Las máquinas de cardio van aparte, en cardioMachines.)
+    const lastWithData = lastDateWithData(all);
     const inThisWorkout = new Set(workout.exercises.map(ex => ex.exerciseId));
+    const isMine = entry => !entry.hidden && Boolean(lastWithData[entry.id]);
     const suggestions = catalog
-      .filter(entry => !inThisWorkout.has(entry.id))
+      .filter(entry => !entry.cardio && isMine(entry) && !inThisWorkout.has(entry.id))
       .sort((a, b) => {
-        const da = lastUsed[a.id] || '', db = lastUsed[b.id] || '';
+        const da = lastWithData[a.id], db = lastWithData[b.id];
         if (da !== db) return da < db ? 1 : -1;
         return a.name.localeCompare(b.name, 'es');
       })
       .map(entry => ({
         name: entry.name,
         key: nameKey(entry.name),
+        catalogId: entry.id,
         muscle: entry.muscle || null,
         detailsText: catalogInfo.detailsText(entry),
-        lastTime: lastTimeView(findLastTime(earlier, entry.id))
+        lastTime: lastTimeView(findLastTime(earlier, entry.id), entry.cardio)
       }));
 
     const details = {};
     catalog.forEach(entry => {
-      details[entry.id] = { muscle: entry.muscle, musclePart: entry.musclePart || null, equipment: entry.equipment };
+      details[entry.id] = {
+        muscle: entry.muscle, musclePart: entry.musclePart || null, equipment: entry.equipment,
+        cardio: entry.cardio || null,
+        note: entry.note || ''   // "Nota de la máquina"
+      };
     });
 
-    // Recomendados (library.js) que aún no están en el catálogo del usuario:
-    // los que ya tiene salen en sus sugerencias, que van primero.
-    const inCatalog = new Set(catalog.map(entry => nameKey(entry.name)));
+    // Recomendados (library.js) que no son "tuyos" (los tuyos salen en "Tus
+    // ejercicios" / "Tus máquinas"). Los de pesas que ya están en este
+    // entreno tampoco (las máquinas de cardio sí: se pueden repetir).
+    const mineKeys = new Set(catalog.filter(isMine).map(entry => nameKey(entry.name)));
+    const inWorkoutKeys = new Set(catalog.filter(entry => inThisWorkout.has(entry.id)).map(entry => nameKey(entry.name)));
     const recommended = library.all()
-      .filter(item => !inCatalog.has(item.key))
+      .filter(item => !mineKeys.has(item.key) && (item.cardio || !inWorkoutKeys.has(item.key)))
       .map(item => ({
         name: item.name,
         key: item.key,
         muscle: item.muscle,
         part: item.part,
-        equipmentText: catalogInfo.equipmentLabel(item.equipment),
+        // Debajo del nombre: el equipo (en cardio, la nota: "Sin motor").
+        equipmentText: item.cardio ? item.note : catalogInfo.equipmentLabel(item.equipment),
         hasVideo: window.GymApp.guide.hasVideo(item.name),
-        detailsText: catalogInfo.detailsText({ muscle: item.muscle, musclePart: item.part, equipment: item.equipment })
+        detailsText: catalogInfo.detailsText({
+          muscle: item.muscle, musclePart: item.part, equipment: item.equipment, cardio: item.cardio
+        })
       }));
 
-    return { workout, lastTimes, details, suggestions, recommended, sections: buildSections(workout, catalog) };
+    return {
+      workout, lastTimes, details, suggestions, recommended,
+      cardioMachines: cardioMachineLists(all, catalog, earlier),
+      sections: buildSections(workout, catalog)
+    };
   }
 
-  // El entreno organizado por músculo: [{ muscle, label, exercises }].
-  // Salen los músculos elegidos y los de sus ejercicios (por si se cambió
-  // el músculo de un ejercicio en el catálogo), en el orden de siempre.
-  // "Sin músculo" (ejercicios sin músculo) va la PRIMERA, para que no se
-  // pierda debajo de las demás; también sale si el entreno no tiene ningún
-  // músculo, para poder añadir ejercicios.
+  // Última fecha en que cada ejercicio del catálogo tuvo algo apuntado
+  // (los vacíos no cuentan). { "x_...": "2026-12-20", ... }
+  function lastDateWithData(all) {
+    const result = {};
+    all.forEach(w => w.exercises.forEach(ex => {
+      if (!exerciseHasData(ex)) return;
+      if (!result[ex.exerciseId] || w.date > result[ex.exerciseId]) result[ex.exerciseId] = w.date;
+    }));
+    return result;
+  }
+
+  // Las dos listas de máquinas de cardio (sección Cardio y panel "+ Añadir
+  // cardio"):
+  // - mine ("Tus máquinas"): las del catálogo con algo apuntado alguna vez
+  //   (en cualquier entreno, también este) y no escondidas con la ✕; las
+  //   usadas más recientemente, primero. Pueden estar ya en este entreno
+  //   (p. ej. cinta al principio y al final).
+  // - recommended ("Recomendadas"): las 12 máquinas que no están en "mine".
+  // [{ name, catalogId?, sub }] (sub: "Última vez: ..." o la nota "Sin motor").
+  function cardioMachineLists(all, catalog, earlier) {
+    const lastWithData = lastDateWithData(all);
+    const mine = catalog
+      .filter(entry => entry.cardio && !entry.hidden && lastWithData[entry.id])
+      .sort((a, b) => (lastWithData[a.id] === lastWithData[b.id]
+        ? a.name.localeCompare(b.name, 'es') : lastWithData[a.id] < lastWithData[b.id] ? 1 : -1))
+      .map(entry => {
+        const last = lastTimeView(findLastTime(earlier, entry.id), entry.cardio);
+        return { name: entry.name, catalogId: entry.id, sub: last ? 'Última vez: ' + last.setsText : '' };
+      });
+    const mineKeys = new Set(mine.map(m => nameKey(m.name)));
+    const recommended = library.all()
+      .filter(item => item.cardio && !mineKeys.has(item.key))
+      .map(item => ({ name: item.name, sub: item.note || '' }));
+    return { mine, recommended };
+  }
+
+  // El entreno organizado por secciones: [{ muscle, label, exercises }].
+  // - "Cardio" (muscle = CARDIO), la primera (lo normal es calentar con
+  //   cardio), con los bloques de cardio. Solo sale en los entrenos de la
+  //   división Cardio y en los que ya tienen alguna máquina.
+  // - Después, "Sin músculo" (ejercicios sin músculo), para que no se pierda
+  //   debajo de las demás; también sale si el entreno no tiene ningún
+  //   músculo (salvo en los de cardio), para poder añadir ejercicios.
+  // - Después, los músculos elegidos y los de sus ejercicios (por si se
+  //   cambió el músculo de un ejercicio en el catálogo), en el orden de siempre.
   function buildSections(workout, catalog) {
     const muscleOf = new Map(catalog.map(entry => [entry.id, entry.muscle]));
+    const strength = workout.exercises.filter(ex => !ex.cardio);
     const muscles = catalogInfo.sortMuscles([...new Set([
       ...workout.muscles,
-      ...workout.exercises.map(ex => muscleOf.get(ex.exerciseId))
+      ...strength.map(ex => muscleOf.get(ex.exerciseId))
     ])]);
     const sections = muscles.map(muscle => ({
       muscle,
       label: catalogInfo.muscleLabel(muscle),
-      exercises: workout.exercises.filter(ex => muscleOf.get(ex.exerciseId) === muscle)
+      exercises: strength.filter(ex => muscleOf.get(ex.exerciseId) === muscle)
     }));
-    const loose = workout.exercises.filter(ex => !muscles.includes(muscleOf.get(ex.exerciseId)));
-    if (loose.length || muscles.length === 0) {
+    const isCardioWorkout = workout.split === catalogInfo.CARDIO;
+    const loose = strength.filter(ex => !muscles.includes(muscleOf.get(ex.exerciseId)));
+    if (loose.length || (muscles.length === 0 && !isCardioWorkout)) {
       sections.unshift({ muscle: null, label: 'Sin músculo', exercises: loose });
+    }
+    const blocks = workout.exercises.filter(ex => ex.cardio);
+    if (isCardioWorkout || blocks.length) {
+      sections.unshift({ muscle: catalogInfo.CARDIO, label: catalogInfo.sectionLabel(catalogInfo.CARDIO), exercises: blocks });
     }
     return sections;
   }
@@ -623,6 +1021,10 @@
     deleteWorkout,
     deleteWorkouts,
     deleteIfEmpty,
+    cleanOldEmpty,
+    workoutHasData,
+    fixNames,
+    saveNote,
     addExercise,
     addMuscle,
     removeExercise,
@@ -630,6 +1032,14 @@
     removeSet,
     toggleSetDone,
     checkRecord,
-    updateSet
+    toggleCardioDone,
+    checkCardioRecord,
+    cardioValueText,
+    updateSet,
+    parseCardio,
+    cardioDisplay,
+    cardioUnit,
+    cardioWarning,
+    updateCardio
   };
 })();

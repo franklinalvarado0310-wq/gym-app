@@ -267,9 +267,24 @@
     ])
   };
 
-  // Todos los recomendados en una lista: [{ name, key, muscle, part, equipment }].
-  const ALL = Object.entries(LIBRARY).flatMap(([muscle, items]) =>
-    items.map(item => ({ ...item, muscle, key: nameKey(item.name) })));
+  // Máquinas de cardio (de catalog.js), en la sección "Cardio": muscle es
+  // "cardio" y "cardio" dice qué máquina es. "Otra máquina de cardio" no va
+  // aquí: su nombre lo escribe el usuario.
+  const catalogInfo = window.GymApp.catalog;
+  const CARDIO_ITEMS = catalogInfo.CARDIO_MACHINES
+    .filter(m => m.code !== catalogInfo.OTHER_MACHINE)
+    .map(m => ({ name: m.label, equipment: null, part: null, secondary: [], cardio: m.code, note: m.note || '' }));
+
+  // Todos los recomendados en una lista: [{ name, key, muscle, part, equipment }]
+  // (los de cardio, además, con cardio y note).
+  // Al añadir uno se busca por su nombre exacto (sin mirar mayúsculas ni
+  // tildes): "Bicicleta" sigue siendo de Abdominales y solo "Bicicleta
+  // estática" es cardio.
+  const ALL = [
+    ...Object.entries(LIBRARY).flatMap(([muscle, items]) =>
+      items.map(item => ({ ...item, muscle, key: nameKey(item.name) }))),
+    ...CARDIO_ITEMS.map(item => ({ ...item, muscle: catalogInfo.CARDIO, key: nameKey(item.name) }))
+  ];
 
   // Busca un recomendado por su nombre (sin mirar mayúsculas ni tildes).
   function findRecommended(name) {

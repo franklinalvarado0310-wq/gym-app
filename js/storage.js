@@ -6,9 +6,9 @@
  * Por eso todas las funciones son "async": el resto de la app ya espera
  * respuestas que pueden tardar.
  *
- * Forma de los datos guardados (versión 5):
+ * Forma de los datos guardados (versión 6):
  * {
- *   schemaVersion: 5,
+ *   schemaVersion: 6,
  *   profile: {                         // perfil (Ajustes); viaja en la copia
  *     name: "",                        // "" si no hay
  *     bodyWeightKg: null,              // peso corporal, SIEMPRE en kilos (o null)
@@ -24,6 +24,11 @@
  *       secondaryMuscles: [],          // preparado para el futuro
  *       equipment: "barbell",          // tipo de equipo (código de catalog.js) o null
  *       restSeconds: 90,               // opcional: último descanso usado en este ejercicio
+ *       cardio: "treadmill",           // solo en las máquinas de cardio: qué máquina es
+ *                                      // (código de catalog.js); su muscle es null
+ *       hidden: true,                  // opcional: máquina quitada de "Tus máquinas"
+ *                                      // (su historial no se toca)
+ *       note: "Sillín en el 5",        // opcional: "Nota de la máquina" (hasta 60 letras)
  *       createdAt: "..."
  *     }
  *   ],
@@ -39,7 +44,13 @@
  *         { id: "e_...",
  *           exerciseId: "x_...",       // a qué ejercicio del catálogo corresponde
  *           name: "Sentadilla",
- *           sets: [ { reps: 8, kg: 60, done: true }, ... ] }   // done: opcional, serie hecha (✓)
+ *           sets: [ { reps: 8, kg: 60, done: true }, ... ] },  // done: opcional, serie hecha (✓)
+ *         { id: "e_...",               // un bloque de cardio: sin series (sets vacío)
+ *           exerciseId: "x_...", name: "Cinta", sets: [],
+ *           cardio: { seconds: 1500, distance: 3.2, speed: 8.5, incline: 2,
+ *                     calories: 250, heartRate: 140 } }
+ *                                      // solo lo apuntado (también level, floors, steps
+ *                                      // y done); distance en km, speed en km/h
  *       ],
  *       createdAt: "...",
  *       updatedAt: "..."
@@ -55,6 +66,10 @@
  *       null = el músculo entero, "Todo")
  *   4 → cada entreno tiene "split" (división) y "muscles" (músculos elegidos)
  *   5 → se añade "profile" (perfil vacío; los entrenos no cambian)
+ *   6 → máquinas de cardio: "cardio" en el catálogo y en los bloques del
+ *       entreno (los datos antiguos no cambian: no tenían cardio). Sube la
+ *       versión para que una app sin actualizar no acepte una copia con
+ *       cardio y lo pierda sin avisar.
  *
  * Las fotos de los ejercicios NO van aquí: se guardan aparte en IndexedDB
  * (base "gymapp-photos"), con el id del ejercicio del catálogo como clave.
@@ -67,8 +82,9 @@
   const { nameKey } = window.GymApp.utils;
 
   const STORAGE_KEY = 'gymapp:data';
-  const SCHEMA_VERSION = 5;
+  const SCHEMA_VERSION = 6;
   const CUSTOM_SPLIT = 'custom';
+  const NOTE_MAX = 60;   // letras de la "Nota de la máquina"
 
   function emptyData() {
     return { schemaVersion: SCHEMA_VERSION, profile: cleanProfile(), exercises: [], workouts: [] };
@@ -155,6 +171,26 @@
     return data;
   }
 
+  // Versión 5 → 6: llega el cardio. Los datos antiguos no tienen cardio,
+  // así que no cambia nada más que el número de versión.
+  function migrateV5toV6(data) {
+    data.schemaVersion = 6;
+    return data;
+  }
+
+  // Lo apuntado en un bloque de cardio: solo números mayores que 0 de la
+  // lista CARDIO_KEYS (lo demás se quita), y done si está marcado.
+  const CARDIO_KEYS = ['seconds', 'distance', 'speed', 'incline', 'level', 'floors', 'steps', 'calories', 'heartRate'];
+  function cleanCardio(c) {
+    const out = {};
+    CARDIO_KEYS.forEach(key => {
+      const v = Number(c[key]);
+      if (Number.isFinite(v) && v > 0) out[key] = v;
+    });
+    if (c.done === true) out.done = true;
+    return out;
+  }
+
   // Lista de códigos sin vacíos ni repetidos, en el mismo orden.
   function uniqueCodes(list) {
     return [...new Set(list.filter(code => typeof code === 'string' && code))];
@@ -176,6 +212,7 @@
     if (version < 3) migrateV2toV3(data);
     if (version < 4) migrateV3toV4(data);
     if (version < 5) migrateV4toV5(data);
+    if (version < 6) migrateV5toV6(data);
     data.profile = cleanProfile(data.profile);   // por si una copia lo trae estropeado
     return data;
   }
@@ -229,17 +266,25 @@
     w.notes = w.notes || '';
     w.split = w.split || CUSTOM_SPLIT;
     w.muscles = uniqueCodes(Array.isArray(w.muscles) ? w.muscles : []);
-    w.exercises = (w.exercises || []).map(ex => ({
-      id: ex.id || newId('e'),
-      exerciseId: ex.exerciseId || null,
-      name: ex.name,
-      // done (serie hecha, el ✓) solo se guarda si está marcada.
-      sets: (ex.sets || []).map(s => {
-        const set = { reps: Number(s.reps) || 0, kg: Number(s.kg) || 0 };
-        if (s.done === true) set.done = true;
-        return set;
-      })
-    }));
+    w.exercises = (w.exercises || []).map(ex => {
+      const item = {
+        id: ex.id || newId('e'),
+        exerciseId: ex.exerciseId || null,
+        name: ex.name,
+        // done (serie hecha, el ✓) solo se guarda si está marcada.
+        sets: (ex.sets || []).map(s => {
+          const set = { reps: Number(s.reps) || 0, kg: Number(s.kg) || 0 };
+          if (s.done === true) set.done = true;
+          return set;
+        })
+      };
+      // Bloque de cardio: lo apuntado en la máquina (sin series).
+      if (ex.cardio && typeof ex.cardio === 'object') {
+        item.sets = [];
+        item.cardio = cleanCardio(ex.cardio);
+      }
+      return item;
+    });
     w.updatedAt = now;
 
     const index = w.id ? data.workouts.findIndex(x => x.id === w.id) : -1;
@@ -300,10 +345,67 @@
     const data = readAll();
     const entry = data.exercises.find(x => x.id === id);
     if (!entry) throw new Error('No se encuentra ese ejercicio en el catálogo.');
-    ['muscle', 'musclePart', 'secondaryMuscles', 'equipment', 'restSeconds'].forEach(field => {
+    ['muscle', 'musclePart', 'secondaryMuscles', 'equipment', 'restSeconds', 'cardio'].forEach(field => {
       if (field in changes) entry[field] = changes[field];
     });
+    // hidden: escondida de "Tus máquinas" (solo se guarda si es true).
+    if ('hidden' in changes) {
+      if (changes.hidden === true) entry.hidden = true;
+      else delete entry.hidden;
+    }
+    // note: "Nota de la máquina" (texto corto; vacía = sin nota).
+    if ('note' in changes) {
+      const note = typeof changes.note === 'string' ? changes.note.replace(/\s+/g, ' ').trim().slice(0, NOTE_MAX) : '';
+      if (note) entry.note = note;
+      else delete entry.note;
+    }
     writeAll(data);
+    return clone(entry);
+  }
+
+  // Cambia el nombre de un ejercicio del catálogo (p. ej. "elíptica" →
+  // "Elíptica") y el de todas sus veces en los entrenos.
+  // Si por lo que fuera hubiera otro ejercicio del catálogo con el mismo
+  // nombre (sin mirar mayúsculas ni tildes), se juntan en uno: sus entrenos
+  // pasan a este y se completa lo que le falte (nota, descanso...).
+  // Su foto se conserva solo si este no tiene.
+  async function renameCatalogExercise(id, newName) {
+    const data = readAll();
+    const entry = data.exercises.find(x => x.id === id);
+    if (!entry) throw new Error('No se encuentra ese ejercicio en el catálogo.');
+    const key = nameKey(newName);
+    const twins = data.exercises.filter(x => x.id !== id && nameKey(x.name) === key);
+    // Se completa lo que le falte (no el id, el nombre ni "escondida").
+    twins.forEach(twin => {
+      Object.keys(twin).forEach(field => {
+        if (['id', 'name', 'hidden'].includes(field)) return;
+        if (!(field in entry) || entry[field] == null) entry[field] = twin[field];
+      });
+    });
+    const twinIds = new Set(twins.map(t => t.id));
+    entry.name = newName;
+    data.exercises = data.exercises.filter(x => !twinIds.has(x.id));
+    data.workouts.forEach(w => w.exercises.forEach(ex => {
+      if (twinIds.has(ex.exerciseId)) ex.exerciseId = id;
+      if (ex.exerciseId === id) ex.name = newName;
+    }));
+    writeAll(data);
+    // Fotos de los ejercicios juntados: si este no tiene, se queda con la
+    // primera que haya; las demás se borran. Va aparte (sin esperar), para
+    // no frenar la app; si el almacén de fotos no se abre, da igual.
+    if (twinIds.size) {
+      (async () => {
+        let has = Boolean(await getPhoto(id));
+        for (const twinId of twinIds) {
+          const record = await photoTask('readonly', store => store.get(twinId));
+          if (record && !has) {
+            await photoTask('readwrite', store => store.put(record, id));
+            has = true;
+          }
+          await deletePhoto(twinId);
+        }
+      })().catch(() => {});
+    }
     return clone(entry);
   }
 
@@ -505,6 +607,7 @@
     getCatalog,
     findOrCreateCatalogExercise,
     updateCatalogExercise,
+    renameCatalogExercise,
     getPhoto,
     savePhoto,
     deletePhoto,

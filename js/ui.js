@@ -20,7 +20,7 @@
       else if (key === 'text') node.textContent = value;
       else node.setAttribute(key, value);
     });
-    children.flat().forEach(child => {
+    children.flat(Infinity).forEach(child => {
       if (child == null) return;
       node.append(typeof child === 'string' ? document.createTextNode(child) : child);
     });
@@ -131,12 +131,17 @@
     const B = window.GymApp.body;
 
     // Botón grande de una división: figura (frente y espalda), nombre y
-    // cuándo se entrenó por última vez (si nunca, nada).
+    // cuándo se entrenó por última vez (si nunca, nada). Cardio y
+    // Personalizado no tienen músculos fijos: llevan un dibujo (corazón y
+    // lápiz). Personalizado abre el formulario para elegir los músculos.
     function splitTile(s) {
-      const figure = B.bodyFigure(s.muscles);
+      const figure = SPLIT_ICONS[s.code] ? splitIcon(s.code) : B.bodyFigure(s.muscles);
       figure.setAttribute('aria-hidden', 'true');
       const ago = lastBySplit[s.code];
-      return el('button', { class: 'split-tile', type: 'button', onclick: () => onStartSplit(s.code) },
+      return el('button', {
+        class: 'split-tile', type: 'button',
+        onclick: () => (s.code === 'custom' ? onCustom() : onStartSplit(s.code))
+      },
         figure,
         el('span', { class: 'split-tile-name', text: s.label }),
         ago ? el('span', { class: 'split-tile-ago', text: ago }) : null
@@ -148,8 +153,8 @@
       greeting ? el('h2', { class: 'home-greeting', text: greeting }) : null,
       backup.overdue ? backupBanner(backup, onBackup) : null,
       el('h2', { class: 'section-title home-title', text: 'Entrenar hoy' }),
-      el('div', { class: 'split-grid' }, C.SPLITS.filter(s => s.code !== 'custom').map(splitTile)),
-      el('button', { class: 'btn btn-secondary btn-block custom-btn', type: 'button', onclick: onCustom }, 'Personalizado'),
+      // 8 botones de dos en dos; Cardio y Personalizado, juntos en la última fila.
+      el('div', { class: 'split-grid' }, C.SPLITS.map(splitTile)),
       el('div', { class: 'list-header' },
         el('h2', { class: 'section-title', text: 'Últimos entrenos' }),
         el('a', { class: 'link-btn', href: '#/entrenos' }, 'Ver todos')
@@ -162,6 +167,26 @@
               el('div', { class: 'card-sub', text: W.listSubtitle(w) }))))),
       el('p', { class: 'credits-link' }, el('a', { href: 'creditos.html' }, 'Créditos'))
     );
+  }
+
+  // Dibujos de los botones sin figura del cuerpo, del verde de la app
+  // (currentColor): corazón con la línea del pulso (Cardio) y lápiz
+  // (Personalizado). Texto fijo nuestro, nunca datos del usuario.
+  const SPLIT_ICONS = {
+    cardio: '<svg class="split-icon" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="5" '
+      + 'stroke-linecap="round" stroke-linejoin="round">'
+      + '<path d="M50 86 C30 70 12 56 12 36 C12 23 22 14 33 14 C41 14 47 18 50 25 C53 18 59 14 67 14 '
+      + 'C78 14 88 23 88 36 C88 56 70 70 50 86 Z"/>'
+      + '<path d="M18 48 H36 L42 36 L50 62 L57 42 L62 48 H82"/></svg>',
+    custom: '<svg class="split-icon" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="5" '
+      + 'stroke-linecap="round" stroke-linejoin="round">'
+      + '<path d="M66 16 L84 34 L38 80 L16 86 L22 64 Z"/>'
+      + '<path d="M58 24 L76 42"/><path d="M22 64 L38 80"/></svg>'
+  };
+  function splitIcon(code) {
+    const box = document.createElement('template');
+    box.innerHTML = SPLIT_ICONS[code];
+    return box.content.firstChild;
   }
 
   // Aviso de la portada cuando hace más de 2 semanas que no se hace copia.
@@ -188,8 +213,9 @@
     // Músculos que se ven arriba. Un músculo que se ve no se esconde al
     // desmarcarlo, para poder volver a marcarlo sin buscarlo.
     const shown = new Set([...C.splitMuscles(currentSplit), ...selected]);
-    // Si arriba no hay ninguno (p. ej. Personalizado), los demás se ven ya.
-    let othersOpen = shown.size === 0;
+    // Si arriba no hay ninguno (p. ej. Personalizado), los demás se ven ya
+    // (en Cardio no: lo normal es no añadir músculos).
+    let othersOpen = shown.size === 0 && currentSplit !== C.CARDIO;
 
     const splitButtons = C.SPLITS.map(s => el('button', {
       class: 'chip', type: 'button', 'data-code': s.code,
@@ -201,7 +227,7 @@
         locked.forEach(m => selected.add(m));
         shown.clear();
         selected.forEach(m => shown.add(m));
-        othersOpen = shown.size === 0;
+        othersOpen = shown.size === 0 && s.code !== C.CARDIO;
         onMessage('');
         refresh();
       }
@@ -365,9 +391,17 @@
   //          onDiscard(), onHome({ discard }), onBack(),
   //          onLoadPhoto(catalogId), onSavePhoto(catalogId, file), onDeletePhoto(catalogId),
   //          onOpenExercise(name), onStartRest(catalogId, name),
-  //          onToggleSetDone(exId, index, catalogId) → true si queda marcada
+  //          onToggleSetDone(exId, index, catalogId) → true si queda marcada,
+  //          onUpdateCardio(exId, field, value) → número guardado,
+  //          onToggleCardioDone(exId) → true si queda marcado,
+  //          onHideExercise(catalogId, name, isMachine) (quitarlo de "Tus ejercicios" / "Tus máquinas")
   function showWorkout(view, actions, options = {}) {
     const { workout, lastTimes, details, suggestions, recommended, sections } = view;
+    const isCardioWorkout = workout.split === C.CARDIO;
+    const hasCardioSection = sections.some(s => s.muscle === C.CARDIO);
+    // "2 ejercicios" o, en un entreno solo de cardio, "2 máquinas".
+    const onlyCardio = isCardioWorkout && workout.exercises.every(ex => ex.cardio);
+    const countText = n => (onlyCardio ? (n === 1 ? '1 máquina' : n + ' máquinas') : exercisesText(n));
 
     // Sección abierta: lo que eligió el usuario; si no, abierta si tiene ejercicios.
     if (!openSections.has(workout.id)) openSections.set(workout.id, new Map());
@@ -400,7 +434,8 @@
       worked[ex.exerciseId] = { muscle: info.muscle || null, part: info.musclePart || null };
     });
     const summary = el('div', { class: 'workout-summary' });
-    const chosen = sections.map(s => s.muscle).filter(Boolean);
+    // (El cardio no colorea la figura.)
+    const chosen = sections.map(s => s.muscle).filter(m => m && m !== C.CARDIO);
     function refreshSummary() {
       const muscles = Object.values(worked).filter(m => m.muscle);
       const planned = [...new Set([...chosen, ...muscles.map(m => m.muscle)])];
@@ -434,7 +469,7 @@
               if (n === 0) { run(() => actions.onHome({ discard: false })); return; }
               const choice = await ask({
                 title: '¿Guardar este entreno?',
-                message: 'Tiene ' + exercisesText(n) + '.',
+                message: 'Tiene ' + countText(n) + '.',
                 buttons: [
                   { label: 'Guardar', value: 'save', kind: 'primary', focus: true },
                   { label: 'No guardar', value: 'discard', kind: 'danger' },
@@ -452,7 +487,7 @@
               if (n > 0) {
                 const choice = await ask({
                   title: '¿Descartar este entreno?',
-                  message: 'Se borrará con ' + (n === 1 ? 'su ejercicio' : 'sus ' + n + ' ejercicios') + '. No se puede deshacer.',
+                  message: 'Se borrará con ' + (n === 1 ? (onlyCardio ? 'su máquina' : 'su ejercicio') : 'sus ' + countText(n)) + '. No se puede deshacer.',
                   buttons: [
                     { label: 'Descartar', value: 'discard', kind: 'danger' },
                     { label: 'Cancelar', value: null, focus: true }
@@ -489,146 +524,200 @@
       const box = el('details', { class: 'muscle-section' },
         el('summary', { class: 'muscle-head' },
           el('span', { class: 'muscle-name', text: section.label }),
-          el('span', { class: 'muscle-count', text: n === 0 ? 'Sin ejercicios' : n === 1 ? '1 ejercicio' : n + ' ejercicios' })
+          el('span', {
+            class: 'muscle-count',
+            text: section.muscle === C.CARDIO
+              ? (n === 0 ? 'Sin máquinas' : n === 1 ? '1 máquina' : n + ' máquinas')
+              : (n === 0 ? 'Sin ejercicios' : n === 1 ? '1 ejercicio' : n + ' ejercicios')
+          })
         ),
         el('div', { class: 'muscle-body' },
-          section.exercises.map(ex => exerciseCard({
-            ex,
-            lastTime: lastTimes[ex.id],
-            info: details[ex.exerciseId],
-            openDetails: ex.exerciseId === options.openDetailsFor,
-            actions,
-            run,
-            onDetailsChanged
-          })),
-          addExerciseForm(section.muscle, section.label),
-          recommendedBox(section.muscle)
+          section.exercises.map(ex => ex.cardio
+            ? cardioCard({ ex, lastTime: lastTimes[ex.id], info: details[ex.exerciseId], actions, run })
+            : exerciseCard({
+                ex,
+                lastTime: lastTimes[ex.id],
+                info: details[ex.exerciseId],
+                openDetails: ex.exerciseId === options.openDetailsFor,
+                actions,
+                run,
+                onDetailsChanged
+              })),
+          addBox(section.muscle, section.label)
         )
       );
-      box.open = opened.has(key) ? opened.get(key) : n > 0;
+      // En un entreno de cardio, la sección Cardio está siempre abierta al entrar.
+      box.open = opened.has(key) ? opened.get(key) : n > 0 || (isCardioWorkout && section.muscle === C.CARDIO);
       box.addEventListener('toggle', () => opened.set(key, box.open));
       return box;
     }
 
-    // "Añadir ejercicio" dentro de un músculo. Sin escribir nada, sugiere los
-    // del catálogo de ese músculo; al escribir, primero los de ese músculo y
-    // después los demás que coincidan. Pulsar una sugerencia la añade.
-    function addExerciseForm(muscle, label) {
-      const id = 'f-exercise-' + sectionKey(muscle);
+    // ---------- Añadir ejercicios y máquinas ----------
+    // En cada sección: casilla para escribir el nombre y, debajo, "Tus
+    // ejercicios" (o "Tus máquinas") con ✕ y "+", y "Recomendados"
+    // (plegable) con "+" (y ⓘ para "Ver ejercicio" en los de pesas).
+    // Mientras se escribe, las listas se filtran y salen también los que
+    // coinciden de otras secciones.
+    const machines = view.cardioMachines;
+    const nameKey = window.GymApp.utils.nameKey;
+
+    // section: sección donde se añade (un músculo, null = "Sin músculo", o Cardio).
+    function addTo(name, section) {
+      return run(() => actions.onAddExercise(name, section));
+    }
+
+    // "Otra máquina de cardio…": pide el nombre y la añade.
+    async function addOtherMachine() {
+      const name = await askText({
+        title: 'Otra máquina de cardio',
+        label: 'Nombre de la máquina',
+        placeholder: 'Por ejemplo: Remo de agua',
+        okLabel: 'Añadir'
+      });
+      if (name) addTo(name, C.CARDIO);
+    }
+
+    // ✕ de "Tus ejercicios" / "Tus máquinas": pregunta y lo quita de la
+    // lista (el historial no se toca).
+    async function hideItem(item, isMachine) {
+      const list = isMachine ? 'tus máquinas' : 'tus ejercicios';
+      const choice = await ask({
+        title: '¿Quitar ' + item.name + ' de ' + list + '?',
+        message: 'Tus entrenos anteriores con ' + item.name + ' no se borran.',
+        buttons: [
+          { label: 'Quitar', value: 'hide', kind: 'danger' },
+          { label: 'Cancelar', value: null, focus: true }
+        ]
+      });
+      if (choice) run(() => actions.onHideExercise(item.catalogId, item.name, isMachine));
+    }
+
+    // "Recomendados" abierto o cerrado (se recuerda mientras se ve el entreno).
+    // Al empezar: cerrado en los músculos; en Cardio, abierto en un entreno
+    // de Cardio o si aún no tienes máquinas tuyas.
+    function recOpen(section) {
+      const key = 'rec:' + sectionKey(section);
+      if (opened.has(key)) return opened.get(key);
+      return section === C.CARDIO && (isCardioWorkout || machines.mine.length === 0);
+    }
+    function recToggle(section) {
+      return open => opened.set('rec:' + sectionKey(section), open);
+    }
+
+    // Una fila de "Tus ejercicios" (de pesas).
+    function myRow(s, section, withDetails) {
+      return listRow({
+        name: s.name,
+        sub: s.lastTime ? 'Última vez: ' + s.lastTime.setsText : (withDetails ? s.detailsText : ''),
+        onAdd: () => addTo(s.name, section),
+        onHide: () => hideItem(s, false),
+        hideLabel: 'Quitar ' + s.name + ' de tus ejercicios'
+      });
+    }
+
+    // Una fila de "Recomendados" (de pesas), con ⓘ para "Ver ejercicio".
+    function recRow(r, section) {
+      return listRow({
+        name: r.name, sub: r.equipmentText, video: r.hasVideo,
+        onAdd: () => addTo(r.name, section),
+        onInfo: () => run(() => actions.onOpenExercise(r.name))
+      });
+    }
+
+    // Recomendados de un músculo: en los músculos con partes, agrupados por
+    // parte con el color de su parte.
+    function recGroups(items, section) {
+      const parts = C.partsOf(section);
+      if (parts.length === 0) return [el('div', { class: 'suggestions' }, items.map(r => recRow(r, section)))];
+      return [...parts.map((p, i) => ({ label: p.label, color: i + 1, list: items.filter(r => r.part === p.code) })),
+        { label: 'Todo', color: 0, list: items.filter(r => !r.part) }]
+        .filter(g => g.list.length)
+        .map(g => el('div', { class: 'rec-group' },
+          el('div', { class: 'rec-group-title rec-color-' + g.color, text: g.label }),
+          el('div', { class: 'suggestions' }, g.list.map(r => recRow(r, section)))));
+    }
+
+    // Casilla + listas de una sección.
+    function addBox(section, label) {
+      const isCardio = section === C.CARDIO;
+      const id = 'f-exercise-' + sectionKey(section);
       const nameInput = el('input', {
-        type: 'text', id, placeholder: 'Nombre del ejercicio',
+        type: 'text', id, placeholder: isCardio ? 'Nombre de la máquina' : 'Nombre del ejercicio',
         maxlength: '60', autocomplete: 'off', enterkeyhint: 'done'
       });
       const form = el('form', {
         class: 'add-exercise',
-        onsubmit: (event) => {
-          event.preventDefault();
-          run(() => actions.onAddExercise(nameInput.value, muscle));
-        }
+        onsubmit: event => { event.preventDefault(); addTo(nameInput.value, section); }
       },
         el('label', { class: 'field', for: id },
-          el('span', { text: muscle ? 'Añadir ejercicio de ' + label.toLowerCase() : 'Añadir ejercicio' }),
+          el('span', { text: isCardio ? 'Añadir cardio' : section ? 'Añadir ejercicio de ' + label.toLowerCase() : 'Añadir ejercicio' }),
           el('div', { class: 'inline-row' },
             nameInput,
-            el('button', { class: 'btn btn-primary', type: 'submit' }, 'Añadir')
-          )
-        )
-      );
+            el('button', { class: 'btn btn-primary', type: 'submit' }, 'Añadir'))));
 
-      // En "Sin músculo" se sugieren todos.
-      const own = muscle ? suggestions.filter(s => s.muscle === muscle) : suggestions;
-      const others = muscle ? suggestions.filter(s => s.muscle !== muscle) : [];
-      // Al escribir, después de los tuyos salen los recomendados que coincidan
-      // (primero los de este músculo).
-      const recOwn = recommended.filter(r => r.muscle === muscle);
-      const recOthers = recommended.filter(r => r.muscle !== muscle);
-      const suggestionBox = el('div', { class: 'suggestions' });
-      function updateSuggestions() {
-        const typed = window.GymApp.utils.nameKey(nameInput.value);
-        const mine = (typed ? [...own, ...others].filter(s => s.key.includes(typed)) : own).slice(0, 6);
-        const recs = typed ? [...recOwn, ...recOthers].filter(r => r.key.includes(typed)).slice(0, 6) : [];
-        suggestionBox.replaceChildren(
-          ...mine.map(s =>
-            el('button', {
-              class: 'suggestion', type: 'button',
-              onclick: () => run(() => actions.onAddExercise(s.name, muscle))
-            },
-              el('span', { class: 'suggestion-name', text: s.name }),
-              s.detailsText ? el('span', { class: 'suggestion-last', text: s.detailsText }) : null,
-              s.lastTime
-                ? el('span', { class: 'suggestion-last', text: 'Última vez: ' + s.lastTime.setsText })
-                : null
-            )),
-          ...recs.map(r =>
-            el('button', {
-              class: 'suggestion', type: 'button',
-              onclick: () => run(() => actions.onAddExercise(r.name, muscle))
-            },
-              el('span', { class: 'suggestion-name', text: r.name }),
-              el('span', { class: 'suggestion-last', text: 'Recomendado · ' + r.detailsText })
-            ))
-        );
+      const lists = el('div');
+      function update() {
+        const typed = nameKey(nameInput.value);
+        const match = item => !typed || nameKey(item.name).includes(typed);
+        let main;
+        if (isCardio) {
+          main = machineList({
+            mine: machines.mine.filter(match), recommended: machines.recommended.filter(match),
+            onAdd: name => addTo(name, section), onHide: item => hideItem(item, true), onOther: addOtherMachine,
+            typed: Boolean(typed), recOpen: recOpen(section), onRecToggle: recToggle(section)
+          });
+        } else {
+          // "Sin músculo": todos tus ejercicios, sin Recomendados.
+          const mine = (section ? suggestions.filter(s => s.muscle === section) : suggestions).filter(match);
+          const recs = section ? recommended.filter(r => r.muscle === section && match(r)) : [];
+          main = [
+            mine.length ? [listTitle('Tus ejercicios'), el('div', { class: 'suggestions' }, mine.map(s => myRow(s, section, !section)))] : null,
+            recs.length === 0 ? null
+              : typed ? [listTitle('Recomendados'), recGroups(recs, section)]
+              : recFold('Recomendados (' + recs.length + ')', recOpen(section), recToggle(section), recGroups(recs, section))
+          ];
+        }
+        // Al escribir: también los que coinciden de otras secciones (se
+        // guardan en la suya, con aviso), hasta 6.
+        // (En "Sin músculo" tus ejercicios ya salen todos arriba.)
+        const others = !typed ? [] : [
+          ...suggestions.filter(s => (isCardio || (section && s.muscle !== section)) && match(s))
+            .map(s => ({ name: s.name, sub: s.detailsText })),
+          ...(isCardio ? [] : machines.mine.filter(match).map(m => ({ name: m.name, sub: 'Cardio' }))),
+          ...recommended.filter(r => r.muscle !== section && match(r))
+            .map(r => ({ name: r.name, sub: 'Recomendado · ' + r.detailsText }))
+        ].slice(0, 6);
+        lists.replaceChildren(el('div', { class: 'machine-lists' },
+          main,
+          others.length
+            ? [listTitle('De otras secciones'),
+               el('div', { class: 'suggestions' }, others.map(o => listRow({ name: o.name, sub: o.sub, onAdd: () => addTo(o.name, section) })))]
+            : null));
       }
-      nameInput.addEventListener('input', updateSuggestions);
-      updateSuggestions();
-
-      return el('div', { class: 'add-exercise-box' }, form, suggestionBox);
+      nameInput.addEventListener('input', update);
+      update();
+      return el('div', { class: 'add-exercise-box' }, form, lists);
     }
 
-    // "Recomendados (N)": lista plegable (empieza cerrada) con los ejercicios
-    // recomendados de este músculo que aún no tienes. En Hombros, Pecho y
-    // Espalda van agrupados por parte, con el color de su parte.
-    // Tocar uno lo añade al entreno.
-    function recommendedBox(muscle) {
-      const items = muscle ? recommended.filter(r => r.muscle === muscle) : [];
-      if (items.length === 0) return null;
-
-      // Tocar el nombre abre "Ver ejercicio"; el "+" lo añade al entreno.
-      const button = r => el('div', { class: 'rec-row' },
-        el('button', {
-          class: 'suggestion', type: 'button',
-          'aria-label': 'Ver ejercicio: ' + r.name + (r.hasVideo ? ' (con vídeo)' : ''),
-          onclick: () => run(() => actions.onOpenExercise(r.name))
-        },
-          el('span', { class: 'suggestion-name' },
-            r.hasVideo ? el('span', { class: 'video-mark', title: 'Tiene vídeo', text: '▶ ' }) : null,
-            r.name,
-            el('span', { class: 'title-link-arrow', 'aria-hidden': 'true', text: '›' })),
-          r.equipmentText ? el('span', { class: 'suggestion-last', text: r.equipmentText }) : null
-        ),
-        el('button', {
-          class: 'rec-add', type: 'button', 'aria-label': 'Añadir ' + r.name + ' al entreno',
-          onclick: () => run(() => actions.onAddExercise(r.name, muscle))
-        }, '+')
-      );
-
-      const parts = C.partsOf(muscle);
-      const groups = parts.length === 0
-        ? [el('div', { class: 'suggestions' }, items.map(button))]
-        : [...parts.map((p, i) => ({ label: p.label, color: i + 1, list: items.filter(r => r.part === p.code) })),
-           { label: 'Todo', color: 0, list: items.filter(r => !r.part) }]
-            .filter(g => g.list.length)
-            .map(g => el('div', { class: 'rec-group' },
-              el('div', { class: 'rec-group-title rec-color-' + g.color, text: g.label }),
-              el('div', { class: 'suggestions' }, g.list.map(button))
-            ));
-
-      const key = 'rec:' + muscle;
-      const box = el('details', { class: 'rec-section' },
-        el('summary', { class: 'rec-head', text: 'Recomendados (' + items.length + ')' }),
-        groups
-      );
-      box.open = opened.get(key) === true;
-      box.addEventListener('toggle', () => opened.set(key, box.open));
-      return box;
+    // "+ Añadir cardio" (entrenos de pesas sin cardio): las listas de máquinas en un panel.
+    async function addCardio() {
+      const choice = await pickMachine(machines);
+      if (!choice) return;
+      if (choice.add) addTo(choice.add, C.CARDIO);
+      else if (choice.other) addOtherMachine();
+      else if (choice.hide) hideItem(choice.hide, true);
     }
 
     const sectionList = el('div', { class: 'muscle-sections' }, sections.map(muscleSection));
     const editMuscles = el('a', {
       class: 'link-btn', href: '#/entreno/' + encodeURIComponent(workout.id) + '/editar'
     }, '+ Añadir otro músculo');
+    const addCardioLink = hasCardioSection
+      ? null
+      : el('button', { class: 'link-btn', type: 'button', onclick: addCardio }, '+ Añadir cardio');
 
-    screen('workout:' + workout.id, header, errorBox, sectionList, editMuscles);
+    screen('workout:' + workout.id, header, errorBox, sectionList,
+      el('div', { class: 'workout-links' }, editMuscles, addCardioLink));
   }
 
   // Pregunta con el estilo de la app (en vez de la ventana del navegador).
@@ -663,6 +752,187 @@
       document.addEventListener('keydown', onKey);
       const focusIndex = Math.max(0, buttons.findIndex(b => b.focus));
       buttonEls[focusIndex].focus();
+    });
+  }
+
+  // ---------- Listas para añadir ejercicios y máquinas ----------
+  // Iguales en pesas y en cardio: "Tus ejercicios" / "Tus máquinas" (con ✕
+  // para quitarlo de la lista) y "Recomendados" / "Recomendadas" (plegable;
+  // en pesas, con ⓘ para "Ver ejercicio"). Cada fila tiene un "+" verde a la
+  // derecha; tocar la fila entera también añade.
+
+  // Una fila. onHide: muestra la ✕; onInfo: muestra la ⓘ (una u otra).
+  function listRow({ name, sub, video, onAdd, onHide, hideLabel, onInfo }) {
+    const extra = onHide
+      ? el('button', { class: 'row-icon', type: 'button', 'aria-label': hideLabel, onclick: onHide }, '✕')
+      : onInfo
+        ? el('button', { class: 'row-icon row-info', type: 'button', 'aria-label': 'Ver ejercicio: ' + name, onclick: onInfo }, 'ⓘ')
+        : null;
+    return el('div', { class: 'rec-row' + (extra ? ' rec-row-3' : '') },
+      el('button', { class: 'suggestion', type: 'button', onclick: onAdd },
+        el('span', { class: 'suggestion-name' },
+          video ? el('span', { class: 'video-mark', title: 'Tiene vídeo', text: '▶ ' }) : null, name),
+        sub ? el('span', { class: 'suggestion-last', text: sub }) : null),
+      extra,
+      el('button', { class: 'rec-add', type: 'button', 'aria-label': 'Añadir ' + name + ' al entreno', onclick: onAdd }, '+'));
+  }
+
+  function listTitle(text) {
+    return el('h4', { class: 'list-title', text });
+  }
+
+  // "Recomendados (N)" plegable. open: si empieza abierto; onToggle(abierto).
+  function recFold(title, open, onToggle, children) {
+    const box = el('details', { class: 'rec-section' }, el('summary', { class: 'rec-head', text: title }), children);
+    box.open = open;
+    if (onToggle) box.addEventListener('toggle', () => onToggle(box.open));
+    return box;
+  }
+
+  // Listas de máquinas de cardio (sección Cardio y panel "+ Añadir cardio").
+  // mine / recommended: [{ name, sub, catalogId? }]. onAdd(name),
+  // onHide(máquina), onOther() ("Otra máquina de cardio…", siempre al final).
+  // typed: si se está escribiendo, "Recomendadas" sale sin plegar.
+  // recOpen / onRecToggle: si "Recomendadas" está abierto, y avisar al cambiarlo.
+  function machineList({ mine, recommended, onAdd, onHide, onOther, typed, recOpen, onRecToggle }) {
+    const otherRow = listRow({ name: 'Otra máquina de cardio…', sub: 'Escribe su nombre', onAdd: onOther });
+    const recRows = el('div', { class: 'suggestions' },
+      recommended.map(item => listRow({ name: item.name, sub: item.sub, onAdd: () => onAdd(item.name) })), otherRow);
+    return el('div', { class: 'machine-lists' },
+      mine.length
+        ? [listTitle('Tus máquinas'),
+           el('div', { class: 'suggestions' }, mine.map(item => listRow({
+             name: item.name, sub: item.sub, onAdd: () => onAdd(item.name),
+             onHide: () => onHide(item), hideLabel: 'Quitar ' + item.name + ' de tus máquinas'
+           })))]
+        : null,
+      typed
+        ? [listTitle('Recomendadas'), recRows]
+        : recFold('Recomendadas (' + (recommended.length + 1) + ')', recOpen, onRecToggle, recRows));
+  }
+
+  // Panel "Añadir cardio" (en los entrenos de pesas): las dos listas de máquinas.
+  // Devuelve una promesa con { add: nombre }, { other: true } ("Otra máquina…"),
+  // { hide: máquina } (la ✕), o null si se cierra sin elegir.
+  function pickMachine({ mine, recommended }) {
+    return new Promise(resolve => {
+      const previous = document.activeElement;
+      const onKey = event => { if (event.key === 'Escape') close(null); };
+      function close(value) {
+        overlay.remove();
+        document.removeEventListener('keydown', onKey);
+        if (previous && previous.focus) previous.focus();
+        resolve(value);
+      }
+      const overlay = el('div', {
+        class: 'modal-backdrop',
+        onclick: event => { if (event.target === overlay) close(null); }
+      },
+        el('div', { class: 'modal machine-pick', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'machine-pick-title' },
+          el('h2', { class: 'modal-title', id: 'machine-pick-title', text: 'Añadir cardio' }),
+          // "Recomendadas" empieza abierto si aún no tienes máquinas tuyas.
+          el('div', { class: 'machine-pick-list' }, machineList({
+            mine, recommended,
+            onAdd: name => close({ add: name }),
+            onHide: item => close({ hide: item }),
+            onOther: () => close({ other: true }),
+            recOpen: mine.length === 0
+          })),
+          el('div', { class: 'modal-actions' },
+            el('button', { class: 'btn btn-block btn-secondary', type: 'button', onclick: () => close(null) }, 'Cancelar')))
+      );
+      document.body.append(overlay);
+      document.addEventListener('keydown', onKey);
+      overlay.querySelector('.suggestion').focus();
+    });
+  }
+
+  // "Nota de la máquina": casilla pequeña y opcional ("Sillín en el 5").
+  // Va con el ejercicio del catálogo: sale rellena en todos sus entrenos.
+  // Se guarda al salir de la casilla o con Intro.
+  function noteField(ex, info, actions, run) {
+    let saved = (info && info.note) || '';
+    const input = el('input', {
+      type: 'text', class: 'note-input', maxlength: '60', autocomplete: 'off', enterkeyhint: 'done',
+      placeholder: 'Nota de la máquina (p. ej. ' + (ex.cardio ? 'Sillín en el 5' : 'Asiento en el 3') + ')',
+      'aria-label': 'Nota de la máquina de ' + ex.name
+    });
+    input.value = saved;
+    input.addEventListener('keydown', event => { if (event.key === 'Enter') input.blur(); });
+    input.addEventListener('change', async () => {
+      const result = await run(() => actions.onSaveNote(ex.exerciseId, input.value));
+      if (result !== undefined) saved = result;
+      input.value = saved;
+    });
+    return input;
+  }
+
+  // "Última vez · fecha" + lo que se hizo; si nunca, una ayuda corta (help).
+  // Texto pequeño y gris (no es una casilla).
+  function lastTimeLine(lastTime, help) {
+    return lastTime
+      ? el('div', { class: 'last-time' },
+          el('span', { class: 'last-time-label', text: 'Última vez · ' + lastTime.dateText }),
+          el('span', { text: lastTime.setsText }))
+      : el('div', { class: 'last-time last-time-none', text: help });
+  }
+
+  // Botón "Quitar" de la tarjeta de un ejercicio o de una máquina de cardio:
+  // con borde rojo, y pregunta "¿Quitar Cinta?" antes de borrarlo.
+  function removeButton(ex, actions, run) {
+    return el('button', {
+      class: 'btn-remove', type: 'button',
+      onclick: async () => {
+        const choice = await ask({
+          title: '¿Quitar ' + ex.name + '?',
+          message: ex.cardio ? 'Se borrará lo apuntado en este bloque.' : 'Se borrarán sus series de este entreno.',
+          buttons: [
+            { label: 'Quitar', value: 'remove', kind: 'danger' },
+            { label: 'Cancelar', value: null, focus: true }
+          ]
+        });
+        if (choice) run(() => actions.onRemoveExercise(ex.id));
+      }
+    }, 'Quitar');
+  }
+
+  // Pregunta que pide escribir un texto (con el estilo de ask).
+  // Devuelve una promesa con lo escrito (sin espacios de más), o null si
+  // se cancela o se deja vacío.
+  function askText({ title, label, placeholder, okLabel }) {
+    return new Promise(resolve => {
+      const previous = document.activeElement;
+      const onKey = event => { if (event.key === 'Escape') close(null); };
+      function close(value) {
+        overlay.remove();
+        document.removeEventListener('keydown', onKey);
+        if (previous && previous.focus) previous.focus();
+        resolve(value);
+      }
+      const input = el('input', {
+        type: 'text', id: 'modal-text-input', maxlength: '60', autocomplete: 'off',
+        enterkeyhint: 'done', placeholder: placeholder || ''
+      });
+      const form = el('form', {
+        class: 'modal-form',
+        onsubmit: event => { event.preventDefault(); close(input.value.replace(/\s+/g, ' ').trim() || null); }
+      },
+        el('label', { class: 'field', for: 'modal-text-input' }, el('span', { text: label }), input),
+        el('div', { class: 'modal-actions' },
+          el('button', { class: 'btn btn-block btn-primary', type: 'submit' }, okLabel || 'Aceptar'),
+          el('button', { class: 'btn btn-block btn-secondary', type: 'button', onclick: () => close(null) }, 'Cancelar'))
+      );
+      const overlay = el('div', {
+        class: 'modal-backdrop',
+        onclick: event => { if (event.target === overlay) close(null); }
+      },
+        el('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'modal-title' },
+          el('h2', { class: 'modal-title', id: 'modal-title', text: title }),
+          form)
+      );
+      document.body.append(overlay);
+      document.addEventListener('keydown', onKey);
+      input.focus();
     });
   }
 
@@ -939,14 +1209,7 @@
             class: 'icon-btn rest-start', type: 'button', 'aria-label': 'Empezar descanso', title: 'Empezar descanso',
             onclick: () => actions.onStartRest(ex.exerciseId, ex.name)
           }, stopwatchIcon()),
-          el('button', {
-            class: 'text-btn danger', type: 'button',
-            onclick: () => {
-              if (confirm('¿Quitar «' + ex.name + '» y todas sus series?')) {
-                run(() => actions.onRemoveExercise(ex.id));
-              }
-            }
-          }, 'Quitar'))
+          removeButton(ex, actions, run))
       ),
       // Figura a la izquierda; músculo/equipo y "última vez" en el centro;
       // foto de la máquina a la derecha.
@@ -954,15 +1217,12 @@
         details.figure,
         el('div', { class: 'exercise-info-main' },
           details.toggle,
-          lastTime
-            ? el('div', { class: 'last-time' },
-                el('span', { class: 'last-time-label', text: 'Última vez · ' + lastTime.dateText }),
-                el('span', { text: lastTime.setsText }))
-            : el('div', { class: 'last-time last-time-none', text: 'Primera vez que lo apuntas' })
+          lastTimeLine(lastTime, 'Apunta tus series y pulsa ✓')
         ),
         photoSlot({ ex, actions, run })
       ),
       details.editor,
+      noteField(ex, info, actions, run),
       ex.sets.length
         ? el('div', { class: 'set-row set-head' },
             el('span', { text: 'Serie' }), el('span', { text: 'Reps' }),
@@ -974,6 +1234,141 @@
         onclick: () => run(() => actions.onAddSet(ex.id))
       }, '+ Añadir serie')
     );
+  }
+
+  // ---------- Tarjeta de un bloque de cardio ----------
+  // Sin series: tiempo (minutos y segundos, a todo lo ancho) y, de dos en
+  // dos, lo que se apunta en esa máquina, más calorías y pulso medio.
+  // Cada casilla se guarda al terminar de escribir. Si el número es
+  // imposible (p. ej. más de 300 min), pregunta "¿Seguro?" antes.
+  // Sin cronómetro de descanso ni figura del cuerpo.
+  function cardioCard({ ex, lastTime, info, actions, run }) {
+    const machine = (info && info.cardio) || C.OTHER_MACHINE;
+    const saved = { ...ex.cardio, time: (ex.cardio && ex.cardio.seconds) || 0 };
+
+    // Guarda una casilla (field: "time" o un dato de C.CARDIO_FIELDS).
+    // raw: lo escrito; show(valor): vuelve a escribir la casilla "limpia";
+    // focus: la casilla a la que volver si se elige "Corregir".
+    // Lo último que se está guardando (para que ✓ Hecho espere a la casilla
+    // que se acaba de escribir).
+    let pending = Promise.resolve();
+    function save(field, raw, show, focus) {
+      pending = saveNow(field, raw, show, focus);
+      return pending;
+    }
+    async function saveNow(field, raw, show, focus) {
+      const value = W.parseCardio(field, raw);
+      const warning = W.cardioWarning(field, value);
+      if (warning) {
+        const ok = await ask({
+          title: '¿Seguro?',
+          message: warning,
+          buttons: [
+            { label: 'Sí, guardar', value: true, kind: 'primary' },
+            { label: 'Corregir', value: false, focus: true }
+          ]
+        });
+        if (!ok) {
+          show(saved[field] || 0);
+          focus.focus();
+          if (focus.select) focus.select();
+          return;
+        }
+      }
+      const result = await run(() => actions.onUpdateCardio(ex.id, field, value));
+      if (result !== undefined) {
+        saved[field] = result;
+        show(result);
+        // Sin tiempo no puede estar hecho.
+        if (field === 'time' && !result) setDone(false);
+      }
+    }
+
+    // Tiempo: dos casillas, minutos y segundos (en el teclado de números
+    // del móvil no hay ":"). 90 segundos se quedan en 1 min 30 s.
+    const minInput = el('input', {
+      type: 'text', inputmode: 'numeric', class: 'num-input', placeholder: '0',
+      'aria-label': 'Minutos de ' + ex.name
+    });
+    const secInput = el('input', {
+      type: 'text', inputmode: 'numeric', class: 'num-input', placeholder: '00',
+      'aria-label': 'Segundos de ' + ex.name
+    });
+    const showTime = value => {
+      const t = W.cardioDisplay('time', value);
+      minInput.value = t.min;
+      secInput.value = t.sec;
+    };
+    showTime(saved.time);
+    [minInput, secInput].forEach(input => input.addEventListener('change', () =>
+      save('time', { min: minInput.value, sec: secInput.value }, showTime, input)));
+
+    const timeField = el('div', { class: 'cardio-field cardio-time' },
+      el('span', { class: 'cardio-label', text: 'Tiempo' }),
+      el('div', { class: 'cardio-time-inputs' },
+        minInput, el('span', { class: 'cardio-unit', text: 'min' }),
+        secInput, el('span', { class: 'cardio-unit', text: 's' })));
+
+    // Las demás casillas: "Distancia (km)", "Nivel", "Pulso medio (ppm)"...
+    const fields = C.cardioFields(machine).map(field => {
+      const def = C.CARDIO_FIELDS[field];
+      const unit = W.cardioUnit(field);
+      const label = def.label + (unit ? ' (' + unit + ')' : '');
+      const input = el('input', {
+        type: 'text', inputmode: def.integer ? 'numeric' : 'decimal', class: 'num-input',
+        placeholder: '—', 'aria-label': label + ' de ' + ex.name
+      });
+      const show = value => { input.value = W.cardioDisplay(field, value); };
+      show(saved[field] || 0);
+      input.addEventListener('change', () => save(field, input.value, show, input));
+      return el('label', { class: 'cardio-field' }, el('span', { class: 'cardio-label', text: label }), input);
+    });
+
+    // ✓ Hecho: sin tiempo no se marca. No empieza el descanso.
+    const doneBtn = el('button', {
+      class: 'btn btn-block cardio-done-btn', type: 'button',
+      onclick: async () => {
+        if (document.activeElement && document.activeElement.classList.contains('num-input')) document.activeElement.blur();
+        await pending;
+        if (!card.classList.contains('is-done') && !saved.time) {
+          await ask({
+            title: 'Falta el tiempo',
+            message: 'Apunta al menos el tiempo y después pulsa ✓ Hecho.',
+            buttons: [{ label: 'Vale', value: true, kind: 'primary', focus: true }]
+          });
+          minInput.focus();
+          return;
+        }
+        const done = await run(() => actions.onToggleCardioDone(ex.id));
+        if (done !== undefined) setDone(done);
+      }
+    }, '✓ Hecho');
+    function setDone(done) {
+      card.classList.toggle('is-done', done);
+      doneBtn.setAttribute('aria-pressed', String(done));
+    }
+
+    const card = el('section', { class: 'card exercise cardio-card' },
+      el('div', { class: 'exercise-head' },
+        // El nombre abre la pantalla "Ver ejercicio".
+        el('h3', { class: 'card-title' },
+          el('button', {
+            class: 'title-link', type: 'button', 'aria-label': 'Ver ejercicio: ' + ex.name,
+            onclick: () => run(() => actions.onOpenExercise(ex.name))
+          }, ex.name, el('span', { class: 'title-link-arrow', 'aria-hidden': 'true', text: '›' }))),
+        el('div', { class: 'exercise-head-actions' }, removeButton(ex, actions, run))
+      ),
+      // "Última vez" y, a la derecha, la foto de la máquina.
+      el('div', { class: 'exercise-info' },
+        el('div', { class: 'exercise-info-main' }, lastTimeLine(lastTime, 'Apunta al menos el tiempo y pulsa ✓ Hecho')),
+        photoSlot({ ex, actions, run })
+      ),
+      noteField(ex, info, actions, run),
+      el('div', { class: 'cardio-grid' }, timeField, fields),
+      doneBtn
+    );
+    setDone(Boolean(ex.cardio && ex.cardio.done));
+    return card;
   }
 
   // ---------- Foto de la máquina ----------
@@ -1171,15 +1566,23 @@
         : el('p', { class: 'muscle-line dim', text: 'Todavía no hay consejos para este ejercicio.' })
     );
 
+    // Máquina de cardio: en vez de músculos, equipo y técnica, lo que se apunta.
+    const cardioInfo = view.cardio
+      ? el('section', { class: 'exercise-block' },
+          el('h3', { class: 'block-title', text: 'Qué se apunta' }),
+          el('p', { class: 'muscle-line', text: view.cardioFieldsText + '.' }),
+          el('p', { class: 'muscle-line dim', text: 'Solo el tiempo es obligatorio. Calorías y pulso, tal como los marca la máquina.' }))
+      : null;
+
     screen('exercise:' + view.name,
       el('div', { class: 'detail-nav' },
         el('a', { class: 'back-link', href: '#/', onclick: event => { event.preventDefault(); actions.onBack(); } }, '‹ Volver')),
       el('h2', { class: 'screen-title', text: view.name }),
       exerciseVideo(view.media, view.name),
-      muscles,
-      progressSection(view.progress),
-      equipment,
-      tips,
+      view.cardio ? cardioInfo : muscles,
+      view.cardio ? cardioProgressSection(view.progress) : progressSection(view.progress),
+      view.cardio ? null : equipment,
+      view.cardio ? null : tips,
       errorBox,
       view.inWorkout
         ? null
@@ -1212,7 +1615,13 @@
       block.append(el('p', { class: 'muscle-line dim',
         text: 'Haz este ejercicio en un entreno más para ver la gráfica.' }));
     } else {
-      block.append(progressChart(progress));
+      block.append(progressChart({
+        points,
+        title: progress.byReps ? 'Repeticiones máximas por entreno' : 'Peso máximo por entreno (' + U.get() + ')',
+        // Valores en las unidades que se ven (kg o lb).
+        shown: v => (progress.byReps ? v : U.fromKg(v)),
+        text: v => progressValueText(progress, v)
+      }));
     }
     block.append(recordCards(progress));
     return block;
@@ -1221,16 +1630,56 @@
   // Récords: peso máximo y mejor serie (o más repeticiones, en peso corporal).
   function recordCards(progress) {
     const r = progress.records;
-    const card = (label, value, date) => el('div', { class: 'record-card' },
-      el('span', { class: 'record-label', text: label }),
-      el('strong', { class: 'record-value', text: value }),
-      el('span', { class: 'record-date', text: W.shortDate(date) }));
+    const card = recordCard;
     const setText = rec => U.format(rec.kg) + ' × ' + rec.reps;
     return el('div', { class: 'record-cards' },
       progress.byReps
         ? card('Más repeticiones', r.maxReps.reps + ' reps', r.maxReps.date)
         : [card('Peso máximo', U.format(r.maxWeight.kg), r.maxWeight.date),
            card('Mejor serie', setText(r.bestSet), r.bestSet.date)]);
+  }
+
+  // "Tu progreso" de una máquina de cardio: minutos por día (total de la
+  // máquina ese día) y, si se apunta, distancia por día; récords Más
+  // tiempo y Más distancia.
+  function cardioProgressSection(progress) {
+    const points = progress ? progress.points : [];
+    const block = el('section', { class: 'exercise-block' },
+      el('h3', { class: 'block-title', text: 'Tu progreso' }));
+    if (points.length === 0) {
+      block.append(el('p', { class: 'muscle-line dim',
+        text: 'Aún no has usado esta máquina. Apunta el tiempo en un entreno y aquí verás tu progreso.' }));
+      return block;
+    }
+    if (points.length === 1) {
+      block.append(el('p', { class: 'muscle-line dim',
+        text: 'Usa esta máquina en un entreno más para ver la gráfica.' }));
+    } else {
+      block.append(progressChart({
+        points, title: 'Minutos por día',
+        shown: v => Math.round(v / 6) / 10,
+        text: v => W.cardioValueText('time', v)
+      }));
+    }
+    if (progress.distancePoints.length > 1) {
+      block.append(progressChart({
+        points: progress.distancePoints, title: 'Distancia por día (' + U.distanceUnit() + ')',
+        shown: v => U.fromKm(v),
+        text: v => W.cardioValueText('distance', v)
+      }));
+    }
+    const r = progress.records;
+    block.append(el('div', { class: 'record-cards' },
+      recordCard('Más tiempo', W.cardioValueText('time', r.maxTime.seconds), r.maxTime.date),
+      r.maxDistance ? recordCard('Más distancia', W.cardioValueText('distance', r.maxDistance.distance), r.maxDistance.date) : null));
+    return block;
+  }
+
+  function recordCard(label, value, date) {
+    return el('div', { class: 'record-card' },
+      el('span', { class: 'record-label', text: label }),
+      el('strong', { class: 'record-value', text: value }),
+      el('span', { class: 'record-date', text: W.shortDate(date) }));
   }
 
   // Marcas de un eje con números redondos (1, 2, 2,5 o 5 × 10ⁿ).
@@ -1249,16 +1698,16 @@
   // Gráfica de líneas (SVG dibujado aquí: sin internet). Colores con las
   // variables del tema, así sigue el oscuro / claro. Tocar un punto
   // enseña su fecha y valor debajo.
-  function progressChart(progress) {
+  // points: [{ date, value }] (lo guardado); shown(value): número del eje
+  // (kg o lb, minutos...); text(value): el valor en texto ("100 kg", "25 min").
+  function progressChart({ points, title, shown, text }) {
     const NS = 'http://www.w3.org/2000/svg';
     const svgEl = (tag, attrs) => {
       const node = document.createElementNS(NS, tag);
       Object.entries(attrs).forEach(([k, v]) => node.setAttribute(k, v));
       return node;
     };
-    // Valores en las unidades que se ven (kg o lb).
-    const shown = v => (progress.byReps ? v : U.fromKg(v));
-    const pts = progress.points.map(p => ({ ...p, y: shown(p.value), t: Date.parse(p.date) }));
+    const pts = points.map(p => ({ ...p, y: shown(p.value), t: Date.parse(p.date) }));
 
     const Wd = 320, Ht = 180, left = 40, right = 14, top = 22, bottom = 26;
     const ticks = niceTicks(Math.min(...pts.map(p => p.y)), Math.max(...pts.map(p => p.y)));
@@ -1289,7 +1738,7 @@
       x: Math.min(Math.max(x(best.t), left + 20), Wd - right - 20), y: y(best.y) - 10,
       'text-anchor': 'middle', class: 'chart-text chart-best'
     });
-    bestLabel.textContent = progressValueText(progress, best.value);
+    bestLabel.textContent = text(best.value);
     svg.append(bestLabel);
 
     const readout = el('p', { class: 'chart-readout', 'aria-live': 'polite' });
@@ -1298,7 +1747,7 @@
       const p = pts[i];
       marks.forEach((m, j) => m.classList.toggle('chart-dot-on', j === i));
       readout.textContent = (i === pts.length - 1 ? 'Último: ' : '') +
-        W.shortDate(p.date) + ' · ' + progressValueText(progress, p.value);
+        W.shortDate(p.date) + ' · ' + text(p.value);
     }
     pts.forEach((p, i) => {
       const dot = svgEl('circle', { cx: x(p.t), cy: y(p.y), r: 4.5, class: 'chart-dot' });
@@ -1309,11 +1758,9 @@
       svg.append(dot, hit);
     });
     svg.setAttribute('aria-label', 'Gráfica: ' + pts.length + ' entrenos, de ' +
-      progressValueText(progress, pts[0].value) + ' a ' + progressValueText(progress, pts[pts.length - 1].value));
+      text(pts[0].value) + ' a ' + text(pts[pts.length - 1].value));
     select(pts.length - 1);
 
-    const title = progress.byReps ? 'Repeticiones máximas por entreno'
-      : 'Peso máximo por entreno (' + U.get() + ')';
     return el('div', { class: 'progress-chart-box' },
       el('p', { class: 'chart-title', text: title }), svg, readout);
   }
@@ -1523,6 +1970,7 @@
           danger: true, onclick: actions.onDeleteAll
         })),
       group('Ayuda',
+        row({ label: 'Cómo se usa', sub: 'Explicado paso a paso', onclick: actions.onHelp }),
         row({ label: 'Enviar opinión', sub: 'Cuéntanos ideas o fallos por correo', onclick: actions.onFeedback }),
         row({ label: 'Ver la bienvenida otra vez', sub: 'Las 3 pantallas del principio', onclick: actions.onWelcome })),
       group('Acerca de',
@@ -1534,14 +1982,31 @@
     );
   }
 
+  // ---------- Pantalla "Cómo se usa" ----------
+  // topics: [{ title, steps }] (ver help.js). Cada tema se abre y se cierra
+  // tocándolo; dentro, sus pasos numerados. actions: onBack().
+  function showHelp(topics, actions) {
+    screen('help',
+      el('a', { class: 'back-link', href: '#/', onclick: event => { event.preventDefault(); actions.onBack(); } }, '‹ Volver'),
+      el('h2', { class: 'screen-title', text: 'Cómo se usa' }),
+      el('p', { class: 'help-intro', text: 'Toca un tema para ver sus pasos.' }),
+      el('div', { class: 'help-topics' },
+        topics.map((topic, i) => el('details', { class: 'help-topic' },
+          el('summary', { class: 'help-head' },
+            el('span', { class: 'help-num', text: String(i + 1) }),
+            el('span', { class: 'help-title', text: topic.title })),
+          el('ol', { class: 'help-steps' }, topic.steps.map(step => el('li', { text: step })))))));
+  }
+
   // ---------- Bienvenida (3 pantallas, encima de todo) ----------
   // healthNotice: texto del aviso de salud (va en la última pantalla).
   // Devuelve una promesa que se cumple al tocar "Empezar" o "Saltar".
   function showWelcome({ healthNotice }) {
-    // El mismo engranaje del botón de Ajustes, en pequeño dentro del texto.
-    const gearIcon = () => {
-      const svg = document.querySelector('.settings-btn svg');
-      if (!svg) return '⚙';
+    // Los mismos dibujos de los botones de arriba (Ajustes y "?"), en
+    // pequeño dentro del texto.
+    const topIcon = (selector, fallback) => {
+      const svg = document.querySelector(selector);
+      if (!svg) return fallback;
       const copy = svg.cloneNode(true);
       copy.setAttribute('class', 'inline-icon');
       return copy;
@@ -1566,7 +2031,9 @@
         title: 'Tus datos, en tu móvil',
         body: [
           el('p', { class: 'welcome-text' }, 'Sin cuentas ni contraseñas: todo se guarda solo en este móvil. '
-            + 'Haz una copia de seguridad de vez en cuando en Ajustes (', gearIcon(), ' arriba a la derecha).'),
+            + 'Haz una copia de seguridad de vez en cuando en Ajustes (', topIcon('a[href="#/ajustes"] svg', '⚙'), ' arriba a la derecha).'),
+          el('p', { class: 'welcome-text' }, 'Puedes ver la ayuda cuando quieras con el botón ',
+            topIcon('.help-btn svg', '?'), ' (arriba a la derecha).'),
           el('div', { class: 'settings-note welcome-note' }, el('strong', { text: 'Aviso de salud. ' }), healthNotice)
         ]
       }
@@ -1645,5 +2112,5 @@
       el('a', { class: 'back-link', href: '#/' }, '‹ Volver al inicio'));
   }
 
-  window.GymApp.ui = { showHome, showList, showWorkoutForm, showWorkout, showExercise, showSettings, showWelcome, showToast, restBar, restPicker, showError, ask, forgetPhotos };
+  window.GymApp.ui = { showHome, showList, showWorkoutForm, showWorkout, showExercise, showSettings, showHelp, showWelcome, showToast, restBar, restPicker, showError, ask, forgetPhotos };
 })();
