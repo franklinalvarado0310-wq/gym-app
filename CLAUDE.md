@@ -261,7 +261,11 @@ Las credenciales de GitHub las guarda Git Credential Manager (el primer inicio d
 1. **Código de cada ejercicio:** cada ejercicio tiene un código fijo de tres letras y tres números (PEC-001, BIC-001, HOM-001, PIE-001...). Sus archivos se llaman con ese código (por ejemplo `PEC-001.png` y `PEC-001.mp4`).
 2. **Imágenes:**
    - Cuadradas (1:1).
-   - Siempre el mismo personaje.
+   - Fondo blanco.
+   - **Personajes oficiales:** `referencias/Personaje-Hombre.png` y `referencias/Personaje-Mujer.png`. Son los únicos personajes de la app. Cada imagen o vídeo usa uno de ellos como referencia y mantiene su cara, cuerpo, ropa y zapatillas:
+     - Hombre: piel gris, cabeza rapada, pantalón corto negro, zapatillas azules con suela blanca.
+     - Mujer: piel gris, coleta, top deportivo negro, pantalón corto negro, calcetines blancos y zapatillas blancas.
+     - La carpeta `referencias/` no se sube a GitHub (está en `.gitignore`).
    - Sin texto ni logos.
    - Rojo = músculo principal; naranja = músculo secundario. Solo se colorean los músculos que se ven en la imagen.
 3. **El recuadro con el código, el nombre y la leyenda lo pone la app**, nunca la imagen.
