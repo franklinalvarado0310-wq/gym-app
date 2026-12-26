@@ -1121,3 +1121,101 @@ body.has-rest-bar .toast { bottom: calc(16px + var(--rest-bar-h) + env(safe-area
 .exercise-foot .rest-start, .exercise-foot .superset-start { padding: 0 12px; }
 .exercise-foot .btn-remove { margin-left: auto; padding: 0 12px; }
 .superset-go { min-width: 0; }
+
+/* ===== Mis rutinas y progresión (pasos 33 y 34) ===== */
+.routine-today {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; margin: 0 0 16px; text-align: left; font: inherit; color: var(--text); text-decoration: none;
+  border: 2px solid var(--accent); cursor: pointer;
+}
+.routine-today.is-rest { border-color: var(--surface-2); }
+.routine-today-text { display: grid; gap: 3px; min-width: 0; }
+.routine-today-title { font-size: 1.2rem; font-weight: 700; }
+.routine-today.is-rest .routine-today-title { font-size: 1.05rem; font-weight: 600; color: var(--text-dim); }
+.routine-today-sub { color: var(--text-dim); font-size: 0.92rem; }
+.routines-row { margin-top: 10px; }
+.routines-intro { color: var(--text-dim); margin: -8px 0 16px; line-height: 1.45; }
+.routine-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; text-align: left; font: inherit; color: var(--text); border: 0; cursor: pointer;
+}
+.routine-item-text { display: grid; gap: 4px; min-width: 0; }
+.routine-badge {
+  display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; vertical-align: middle;
+  background: var(--accent); color: var(--accent-text); font-size: 0.75rem; font-weight: 700;
+}
+.routines-new { margin: 14px 0 18px; }
+.routine-example { display: grid; gap: 10px; }
+.routine-example .card-sub { margin: 0; line-height: 1.45; }
+.routine-example-note { margin: 0 0 16px; }
+.routine-example-note p { margin: 0 0 6px; }
+.routine-name-input {
+  width: 100%; min-height: var(--tap); padding: 12px 14px;
+  background: var(--surface); color: var(--text); border: 1px solid var(--surface-2);
+  border-radius: var(--radius); font: inherit; font-size: 1.1rem; font-weight: 600;
+}
+.routine-active {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin: 14px 0 6px; padding: 12px 14px; background: var(--surface); border-radius: var(--radius);
+}
+.routine-active-text { display: grid; gap: 2px; min-width: 0; }
+.routine-label { margin: 14px 0 8px; color: var(--text-dim); font-size: 0.95rem; }
+.day-chips { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 14px; }
+.day-chip, .split-chip {
+  min-height: 44px; border-radius: 12px; border: 1px solid var(--surface-2);
+  background: var(--surface); color: var(--text); font: inherit; font-weight: 700; cursor: pointer;
+}
+.day-chip.is-on, .split-chip.is-on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.split-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.split-chip { padding: 0 12px; font-weight: 600; font-size: 0.92rem; }
+.routine-day { margin-bottom: 12px; background: var(--surface); border-radius: var(--radius); }
+.routine-day-body { display: grid; gap: 10px; padding: 0 14px 14px; }
+.routine-day-body .routine-label { margin: 0; }
+.routine-empty { color: var(--text-dim); margin: 4px 0; }
+.routine-ex-list { list-style: none; margin: 4px 0 0; padding: 0; }
+.routine-ex { display: grid; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--surface-2); }
+.routine-ex-name { font-weight: 600; }
+.routine-ex-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.routine-ex-tools { display: flex; gap: 2px; flex: none; }
+.routine-ex-tools .icon-btn:disabled { opacity: 0.3; }
+.target-btn {
+  min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--surface-2);
+  background: var(--bg); color: var(--accent); font: inherit; font-weight: 700; cursor: pointer;
+}
+.routine-train { justify-self: start; }
+.routine-delete { display: block; margin: 20px auto 8px; }
+.link-btn.danger { color: var(--danger); border-color: var(--danger); }
+/* Ventana para elegir ejercicio */
+.pick-modal { display: flex; flex-direction: column; max-height: calc(100vh - 32px); }
+.pick-search {
+  min-height: var(--tap); padding: 12px 14px; margin-bottom: 8px;
+  background: var(--bg); color: var(--text); border: 1px solid var(--surface-2); border-radius: var(--radius); font: inherit;
+}
+.pick-list { overflow-y: auto; flex: 1 1 auto; min-height: 120px; margin-bottom: 12px; }
+.pick-group { margin: 12px 0 4px; font-size: 0.85rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.04em; }
+.pick-item {
+  display: grid; gap: 2px; width: 100%; min-height: var(--tap); padding: 8px 4px; text-align: left;
+  background: none; border: 0; border-bottom: 1px solid var(--surface-2); color: var(--text); font: inherit; cursor: pointer;
+}
+.pick-name { font-weight: 600; }
+.pick-sub { color: var(--text-dim); font-size: 0.85rem; }
+.pick-new { color: var(--accent); font-weight: 700; }
+/* Ventana del objetivo */
+.target-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; }
+.target-row-label { font-weight: 600; }
+.target-preview { text-align: center; font-size: 1.2rem; font-weight: 700; color: var(--accent); margin: 12px 0 16px; }
+/* En la tarjeta del entreno */
+.target-line { margin: 6px 0 2px; color: var(--accent); font-size: 0.9rem; font-weight: 600; }
+.progress-tip {
+  margin: 8px 0; padding: 12px; border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent); border: 1px solid var(--accent);
+}
+.progress-tip-text { margin: 0 0 10px; line-height: 1.4; }
+.progress-tip-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.progress-tip-actions .btn { flex: 1 1 auto; min-height: 44px; padding: 0 12px; }
+.progress-note { margin: 6px 0; color: var(--text-dim); font-size: 0.88rem; line-height: 1.4; }
+.step-value { min-width: 4.2em; font-size: 1.05rem; }
+.step-row .settings-row-text { min-width: 0; }
+.step-row .settings-stepper .rest-btn { min-width: 44px; }
+.step-row .step-value { min-width: 3.8em; }
+.routine-ex-tools .icon-btn { color: var(--text-dim); font-size: 1.1rem; }

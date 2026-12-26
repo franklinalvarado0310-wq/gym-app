@@ -6,17 +6,35 @@
  * Por eso todas las funciones son "async": el resto de la app ya espera
  * respuestas que pueden tardar.
  *
- * Forma de los datos guardados (versión 8):
+ * Forma de los datos guardados (versión 9):
  * {
- *   schemaVersion: 8,
+ *   schemaVersion: 9,
  *   profile: {                         // perfil (Ajustes); viaja en la copia
  *     name: "",                        // "" si no hay
  *     bodyWeightKg: null,              // peso corporal, SIEMPRE en kilos (o null): el
  *                                      // último de bodyWeights (lo pone saveBodyWeight)
  *     goalWeightKg: null,              // peso objetivo de "Mi peso", en kilos (o null)
  *     heightCm: null,                  // altura en centímetros (o null)
- *     units: "kg"                      // unidades que se ven: "kg" o "lb"
+ *     units: "kg",                     // unidades que se ven: "kg" o "lb"
+ *     progression: {                   // Ajustes › Progresión
+ *       enabled: true,                 // proponer subir peso (Sí / No)
+ *       kg: { barbell: 2.5, dumbbell: 1, machine: 5, cable: 2.5 },   // subida por
+ *       lb: { barbell: 5, dumbbell: 2.5, machine: 10, cable: 5 }     // equipo
+ *     }
  *   },
+ *   routines: [                        // "Mis rutinas"; viaja en la copia
+ *     { id: "r_...", name: "Mi semana",
+ *       active: true,                  // la que sale en "Hoy toca" (solo una)
+ *       example: true,                 // opcional: copiada de la rutina de ejemplo
+ *       days: [                        // un día por día de la semana, de lunes a domingo
+ *         { id: "d_...", weekday: 1,   // 1 = lunes ... 7 = domingo
+ *           split: "push",             // división (o null si aún no se ha elegido)
+ *           exercises: [               // en orden; objetivo de cada uno:
+ *             { exerciseId: "x_...", name: "Press banca", sets: 3, min: 8, max: 12 }
+ *           ] }                        // por tiempo: min/max en segundos; cardio:
+ *       ],                             // en minutos y sets 0
+ *       createdAt: "..." }
+ *   ],
  *   bodyWeights: [                     // "Mi peso": un peso por día, del más antiguo
  *     { date: "2026-12-20", kg: 78.4 } //   al más nuevo; viaja en la copia
  *   ],
@@ -49,6 +67,8 @@
  *       notes: "",                     // opcional
  *       split: "push",                 // división (código de catalog.js); "custom" = Personalizado
  *       muscles: ["chest", "triceps"], // músculos elegidos para el entreno (códigos)
+ *       routineDay: { routineId: "r_...", dayId: "d_..." },  // opcional: creado desde
+ *                                      // un día de una rutina ("Hoy toca")
  *       exercises: [
  *         { id: "e_...",
  *           exerciseId: "x_...",       // a qué ejercicio del catálogo corresponde
@@ -60,6 +80,9 @@
  *                                      // última vez, en gris): no cuenta hasta tocarla
  *           superset: { id: "g_...", order: 1 },  // opcional: superserie de 2
  *                                      // ejercicios (order 1 = el primero, 2 = el segundo)
+ *           target: { sets: 3, min: 8, max: 12 },  // opcional: objetivo copiado de la
+ *                                      // rutina (así no cambia si se cambia la rutina)
+ *           progressionKept: true,     // opcional: "Seguir con 40 kg" (no subir hoy)
  *         { id: "e_...",               // un bloque de cardio: sin series (sets vacío)
  *           exerciseId: "x_...", name: "Cinta", sets: [],
  *           cardio: { seconds: 1500, distance: 3.2, speed: 8.5, incline: 2,
@@ -92,6 +115,10 @@
  *       sugeridas (suggested) y superseries (superset). Si el perfil ya
  *       tenía peso, pasa a ser el primero de bodyWeights (con la fecha del
  *       día de la conversión). Lo demás no cambia.
+ *   9 → "Mis rutinas" (routines), objetivo de los ejercicios (target),
+ *       entrenos de rutina (routineDay) y progresión (progression en el
+ *       perfil, con sus valores de siempre). Lo antiguo no cambia: solo se
+ *       añade una lista de rutinas vacía.
  *
  * Las fotos de los ejercicios NO van aquí: se guardan aparte en IndexedDB
  * (base "gymapp-photos"), con el id del ejercicio del catálogo como clave.
@@ -104,12 +131,12 @@
   const { nameKey } = window.GymApp.utils;
 
   const STORAGE_KEY = 'gymapp:data';
-  const SCHEMA_VERSION = 8;
+  const SCHEMA_VERSION = 9;
   const CUSTOM_SPLIT = 'custom';
   const NOTE_MAX = 60;   // letras de la "Nota de la máquina"
 
   function emptyData() {
-    return { schemaVersion: SCHEMA_VERSION, profile: cleanProfile(), bodyWeights: [], exercises: [], workouts: [] };
+    return { schemaVersion: SCHEMA_VERSION, profile: cleanProfile(), bodyWeights: [], routines: [], exercises: [], workouts: [] };
   }
 
   // Perfil con la forma correcta: lo que falte o esté mal se queda vacío.
@@ -121,8 +148,87 @@
       bodyWeightKg: positive(src.bodyWeightKg),
       goalWeightKg: positive(src.goalWeightKg),
       heightCm: positive(src.heightCm),
-      units: src.units === 'lb' ? 'lb' : 'kg'
+      units: src.units === 'lb' ? 'lb' : 'kg',
+      progression: cleanProgression(src.progression)
     };
+  }
+
+  // Progresión (Ajustes): Sí / No y cuánto se propone subir con cada equipo,
+  // en kilos y en libras (cada unidad con sus propios números redondos).
+  const PROGRESSION_STEPS = {
+    kg: { barbell: 2.5, dumbbell: 1, machine: 5, cable: 2.5 },
+    lb: { barbell: 5, dumbbell: 2.5, machine: 10, cable: 5 }
+  };
+  const PROGRESSION_MAX = { kg: 10, lb: 20 };
+  function cleanProgression(p) {
+    const src = p && typeof p === 'object' ? p : {};
+    const out = { enabled: src.enabled !== false };
+    ['kg', 'lb'].forEach(unit => {
+      const given = src[unit] && typeof src[unit] === 'object' ? src[unit] : {};
+      out[unit] = {};
+      Object.keys(PROGRESSION_STEPS[unit]).forEach(eq => {
+        const v = Number(given[eq]);
+        out[unit][eq] = Number.isFinite(v) && v > 0 && v <= PROGRESSION_MAX[unit]
+          ? Math.round(v * 2) / 2 : PROGRESSION_STEPS[unit][eq];
+      });
+    });
+    return out;
+  }
+
+  // ---------- Rutinas ----------
+
+  const ROUTINE_NAME_MAX = 40;
+
+  // Objetivo { sets, min, max } con la forma correcta: series de 0 a 10
+  // (0 = cardio) y min ≤ max, enteros de 1 a 600. null si no vale.
+  function cleanTarget(t) {
+    if (!t || typeof t !== 'object') return null;
+    const int = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(Number(v)) || 0));
+    let min = int(t.min, 0, 600), max = int(t.max, 0, 600);
+    if (min <= 0 && max <= 0) return null;
+    if (min <= 0) min = max;
+    if (max <= 0) max = min;
+    if (min > max) [min, max] = [max, min];
+    return { sets: int(t.sets, 0, 10), min, max };
+  }
+
+  // Lista de rutinas con la forma correcta: un día por día de la semana
+  // (de lunes a domingo) y como mucho una rutina activa.
+  function cleanRoutines(list) {
+    let activeSeen = false;
+    return (Array.isArray(list) ? list : []).filter(r => r && typeof r === 'object').map(r => {
+      const seen = new Set();
+      const days = [];
+      (Array.isArray(r.days) ? r.days : []).forEach(d => {
+        const weekday = Number(d && d.weekday);
+        if (!Number.isInteger(weekday) || weekday < 1 || weekday > 7 || seen.has(weekday)) return;
+        seen.add(weekday);
+        days.push({
+          id: typeof d.id === 'string' && d.id ? d.id : newId('d'),
+          weekday,
+          split: typeof d.split === 'string' && d.split ? d.split : null,
+          exercises: (Array.isArray(d.exercises) ? d.exercises : [])
+            .filter(x => x && typeof x.name === 'string' && x.name.trim())
+            .map(x => ({
+              exerciseId: typeof x.exerciseId === 'string' && x.exerciseId ? x.exerciseId : null,
+              name: x.name.trim(),
+              ...(cleanTarget(x) || { sets: 2, min: 10, max: 15 })
+            }))
+        });
+      });
+      days.sort((a, b) => a.weekday - b.weekday);
+      const active = r.active === true && !activeSeen;
+      if (active) activeSeen = true;
+      const out = {
+        id: typeof r.id === 'string' && r.id ? r.id : newId('r'),
+        name: (typeof r.name === 'string' ? r.name.replace(/\s+/g, ' ').trim().slice(0, ROUTINE_NAME_MAX) : '') || 'Mi rutina',
+        active,
+        days,
+        createdAt: typeof r.createdAt === 'string' ? r.createdAt : new Date().toISOString()
+      };
+      if (r.example === true) out.example = true;
+      return out;
+    });
   }
 
   // Crea un identificador único, p. ej. "w_lx3k9a_4f2b"
@@ -228,6 +334,14 @@
     return data;
   }
 
+  // Versión 8 → 9: llegan "Mis rutinas". Se añade una lista vacía; lo
+  // demás no cambia (la progresión del perfil la pone cleanProfile).
+  function migrateV8toV9(data) {
+    if (!Array.isArray(data.routines)) data.routines = [];
+    data.schemaVersion = 9;
+    return data;
+  }
+
   // Lista de pesos con la forma correcta: fechas válidas, kilos > 0, uno
   // por día (el último gana), de la más antigua a la más nueva.
   function cleanBodyWeights(list) {
@@ -281,6 +395,8 @@
     data.bodyWeights = cleanBodyWeights(data.bodyWeights);
     // El peso del perfil es siempre el último apuntado.
     if (data.bodyWeights.length) data.profile.bodyWeightKg = data.bodyWeights[data.bodyWeights.length - 1].kg;
+    if (version < 9) migrateV8toV9(data);
+    data.routines = cleanRoutines(data.routines);
     return data;
   }
 
@@ -349,6 +465,10 @@
           return set;
         })
       };
+      // Objetivo copiado de la rutina y "Seguir con 40 kg".
+      const target = cleanTarget(ex.target);
+      if (target) item.target = target;
+      if (ex.progressionKept === true) item.progressionKept = true;
       // Superserie: { id, order } (order 1 o 2).
       const sup = ex.superset;
       if (sup && typeof sup.id === 'string' && (sup.order === 1 || sup.order === 2)) {
@@ -361,6 +481,13 @@
       }
       return item;
     });
+    // Día de rutina del que salió (para "Hoy toca").
+    const rd = w.routineDay;
+    if (rd && typeof rd.routineId === 'string' && typeof rd.dayId === 'string') {
+      w.routineDay = { routineId: rd.routineId, dayId: rd.dayId };
+    } else {
+      delete w.routineDay;
+    }
     w.updatedAt = now;
 
     const index = w.id ? data.workouts.findIndex(x => x.id === w.id) : -1;
@@ -472,6 +599,10 @@
       if (twinIds.has(ex.exerciseId)) ex.exerciseId = id;
       if (ex.exerciseId === id) ex.name = newName;
     }));
+    data.routines.forEach(r => r.days.forEach(d => d.exercises.forEach(ex => {
+      if (twinIds.has(ex.exerciseId)) ex.exerciseId = id;
+      if (ex.exerciseId === id) ex.name = newName;
+    })));
     writeAll(data);
     // Fotos de los ejercicios juntados: si este no tiene, se queda con la
     // primera que haya; las demás se borran. Va aparte (sin esperar), para
@@ -632,6 +763,21 @@
     return clone(data.bodyWeights);
   }
 
+  // ---------- Mis rutinas ----------
+
+  async function getRoutines() {
+    return clone(readAll().routines);
+  }
+
+  // Guarda la lista entera de rutinas (la lógica de cambiarlas está en
+  // routines.js). Devuelve la lista guardada, ya comprobada.
+  async function saveRoutines(list) {
+    const data = readAll();
+    data.routines = cleanRoutines(clone(list));
+    writeAll(data);
+    return clone(data.routines);
+  }
+
   // ---------- Copia de seguridad ----------
 
   // Todo junto, para la copia de seguridad (sin fotos: van aparte con getAllPhotos).
@@ -647,7 +793,10 @@
   // Si la copia es anterior al perfil (no trae "profile"), se conserva el del móvil.
   async function importData(data, photos) {
     const hasProfile = data && typeof data.profile === 'object' && data.profile !== null;
+    const hasRoutines = data && Array.isArray(data.routines);
     const checked = migrate(clone(data));
+    // Copia anterior a las rutinas (versión 8 o antes): se conservan las del móvil.
+    if (!hasRoutines) checked.routines = readAll().routines;
     if (!hasProfile) {
       // Copia anterior al perfil: se conservan el perfil y los pesos del móvil.
       const current = readAll();
@@ -718,6 +867,8 @@
     getProfile,
     getBodyWeights,
     saveBodyWeight,
+    getRoutines,
+    saveRoutines,
     deleteBodyWeight,
     saveProfile,
     getAllWorkouts,

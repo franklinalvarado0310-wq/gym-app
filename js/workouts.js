@@ -213,6 +213,8 @@
           const { done, ...values } = ex.cardio;
           copy.cardio = values;
         }
+        // Objetivo de la rutina (para ver "Objetivo: 3 × 8–12" y la progresión).
+        if (ex.target) copy.target = ex.target;
         // Superseries: las mismas parejas, con un código nuevo.
         if (ex.superset) {
           if (!newIds.has(ex.superset.id)) newIds.set(ex.superset.id, newSupersetId());
@@ -438,28 +440,8 @@
     const clean = (name || '').replace(/\s+/g, ' ').trim();
     if (!clean) return Promise.reject(new Error(muscle === CARDIO ? 'Escribe el nombre de la máquina.' : 'Escribe el nombre del ejercicio.'));
     if (muscle && muscle !== CARDIO && !catalogInfo.muscleLabel(muscle)) return Promise.reject(new Error('Músculo no válido.'));
-    // Si coincide con uno de la lista (sin mirar mayúsculas ni tildes), con
-    // el nombre de la lista: "elíptica" → "Elíptica".
-    const listed = library.findRecommended(clean);
-    const typedName = listed ? listed.name : clean;
     return changeWorkout(workoutId, async w => {
-      let { entry, created } = await storage.findOrCreateCatalogExercise(typedName);
-      const recommended = created ? listed : null;
-      if (recommended && recommended.cardio) {
-        entry = await storage.updateCatalogExercise(entry.id, { cardio: recommended.cardio });
-      } else if (recommended) {
-        entry = await storage.updateCatalogExercise(entry.id, {
-          muscle: recommended.muscle, musclePart: recommended.part, equipment: recommended.equipment,
-          measure: recommended.measure || 'reps', perSide: recommended.perSide === true
-        });
-      } else if (created && muscle === CARDIO) {
-        entry = await storage.updateCatalogExercise(entry.id, { cardio: catalogInfo.OTHER_MACHINE });
-      }
-      if (muscle && muscle !== CARDIO && !entry.muscle && !entry.cardio) {
-        entry = await storage.updateCatalogExercise(entry.id, { muscle, musclePart: null });
-      }
-      // Una máquina escondida de "Tus máquinas" que se vuelve a añadir, vuelve.
-      if (entry.hidden) entry = await storage.updateCatalogExercise(entry.id, { hidden: false });
+      const { entry, created, recommended } = await prepareCatalogEntry(clean, muscle);
 
       let placed;
       if (entry.cardio) {
@@ -489,6 +471,99 @@
     return sets.length
       ? sets.map(s => ({ reps: s.reps || 0, kg: s.kg || 0, seconds: s.seconds || 0, suggested: true }))
       : [{ reps: 0, kg: 0 }];
+  }
+
+  // El ejercicio del catálogo para un nombre escrito o elegido (lo crea si
+  // no existe). Si coincide con uno de la lista (sin mirar mayúsculas ni
+  // tildes), con el nombre de la lista: "elíptica" → "Elíptica". Uno nuevo
+  // que es un recomendado se crea con su músculo, parte y equipo; uno nuevo
+  // escrito en "Cardio", como "otra máquina"; uno sin músculo toma "muscle".
+  // Si estaba escondido de "Tus ejercicios", vuelve.
+  // Devuelve { entry, created, recommended }.
+  async function prepareCatalogEntry(name, muscle = null) {
+    const CARDIO = catalogInfo.CARDIO;
+    const clean = (name || '').replace(/\s+/g, ' ').trim();
+    const listed = library.findRecommended(clean);
+    let { entry, created } = await storage.findOrCreateCatalogExercise(listed ? listed.name : clean);
+    const recommended = created ? listed : null;
+    if (recommended && recommended.cardio) {
+      entry = await storage.updateCatalogExercise(entry.id, { cardio: recommended.cardio });
+    } else if (recommended) {
+      entry = await storage.updateCatalogExercise(entry.id, {
+        muscle: recommended.muscle, musclePart: recommended.part, equipment: recommended.equipment,
+        measure: recommended.measure || 'reps', perSide: recommended.perSide === true
+      });
+    } else if (created && muscle === CARDIO) {
+      entry = await storage.updateCatalogExercise(entry.id, { cardio: catalogInfo.OTHER_MACHINE });
+    }
+    if (muscle && muscle !== CARDIO && !entry.muscle && !entry.cardio) {
+      entry = await storage.updateCatalogExercise(entry.id, { muscle, musclePart: null });
+    }
+    if (entry.hidden) entry = await storage.updateCatalogExercise(entry.id, { hidden: false });
+    return { entry, created, recommended };
+  }
+
+  // ---------- Entreno de un día de rutina ("Hoy toca") ----------
+
+  // Abre el entreno de hoy de ese día de la rutina; si aún no existe, lo
+  // crea con la división del día y sus ejercicios, en el orden de la
+  // rutina, cada uno con su objetivo (target) y tantas series como pida:
+  // en gris, con los números de la última vez (si la última vez hubo menos,
+  // se repite la última; si nunca, vacías). Devuelve el entreno.
+  function startRoutineDay(routine, day) {
+    const job = queue.then(async () => {
+      const today = todayISO();
+      const existing = (await storage.getAllWorkouts()).find(w => w.date === today
+        && w.routineDay && w.routineDay.routineId === routine.id && w.routineDay.dayId === day.id);
+      if (existing) return existing;
+      if (!day.split) throw new Error('Elige antes qué entrenas ese día.');
+      const w = await createWorkout({ date: today, split: day.split, muscles: catalogInfo.splitMuscles(day.split) });
+      w.routineDay = { routineId: routine.id, dayId: day.id };
+      const catalog = await storage.getCatalog();
+      for (const item of day.exercises) {
+        let entry = item.exerciseId && catalog.find(c => c.id === item.exerciseId);
+        if (!entry) entry = (await prepareCatalogEntry(item.name, null)).entry;
+        if (entry.hidden) entry = await storage.updateCatalogExercise(entry.id, { hidden: false });
+        if (entry.cardio) {
+          w.exercises.push({ exerciseId: entry.id, name: entry.name, sets: [], cardio: {}, target: { sets: 0, min: item.min, max: item.max } });
+          continue;
+        }
+        withMuscle(w, entry.muscle || null);
+        const count = Math.max(1, item.sets);
+        let sets = await suggestedSets(w, entry.id);
+        const last = sets[sets.length - 1];
+        sets = sets.slice(0, count);
+        while (sets.length < count) sets.push({ ...last });
+        w.exercises.push({ exerciseId: entry.id, name: entry.name, sets, target: { sets: item.sets, min: item.min, max: item.max } });
+      }
+      return storage.saveWorkout(w);
+    });
+    queue = job.catch(() => {});
+    return job;
+  }
+
+  // Progresión: "Subir a 42,5 kg" pone ese peso en las series en gris y en
+  // las vacías del ejercicio (las que ya son tuyas no se tocan).
+  function setSuggestedWeight(workoutId, exerciseId, kg) {
+    return changeWorkout(workoutId, w => {
+      const ex = findExercise(w, exerciseId);
+      // Al subir de peso, las repeticiones vuelven al mínimo del objetivo
+      // (doble progresión: 2 × 15 con 20 kg → 2 × 10 con 22 kg).
+      const minReps = ex.target && ex.target.min > 0 ? ex.target.min : null;
+      ex.sets.forEach(set => {
+        if (!(set.suggested || (!set.done && !(set.reps > 0) && !(set.seconds > 0)))) return;
+        set.kg = kg;
+        if (minReps && !(set.seconds > 0)) set.reps = minReps;
+      });
+      delete ex.progressionKept;
+    });
+  }
+
+  // Progresión: "Seguir con 40 kg" (hoy no se propone más en este ejercicio).
+  function keepWeight(workoutId, exerciseId) {
+    return changeWorkout(workoutId, w => {
+      findExercise(w, exerciseId).progressionKept = true;
+    });
   }
 
   // ---------- Cardio: lo que se apunta en cada bloque ----------
@@ -1190,6 +1265,15 @@
     if (isCardioWorkout || blocks.length) {
       sections.unshift({ muscle: catalogInfo.CARDIO, label: catalogInfo.sectionLabel(catalogInfo.CARDIO), exercises: blocks });
     }
+    // Entreno de una rutina: las secciones siguen el orden de sus ejercicios
+    // (el de la rutina); las secciones vacías, después.
+    if (workout.routineDay) {
+      const firstIndex = s => s.exercises.length
+        ? Math.min(...s.exercises.map(ex => workout.exercises.indexOf(ex)))
+        : Infinity;
+      const order = new Map(sections.map((s, i) => [s, i]));
+      sections.sort((a, b) => (firstIndex(a) - firstIndex(b)) || (order.get(a) - order.get(b)));
+    }
     return sections;
   }
 
@@ -1319,6 +1403,12 @@
     cleanOldEmpty,
     linkSuperset,
     unlinkSuperset,
+    prepareCatalogEntry,
+    startRoutineDay,
+    setSuggestedWeight,
+    keepWeight,
+    findLastTime,
+    isBefore,
     supersetPartner,
     workoutHasData,
     fixNames,

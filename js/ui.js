@@ -9,6 +9,7 @@
   const W = window.GymApp.workouts;
   const C = window.GymApp.catalog;
   const U = window.GymApp.units;
+  const { nameKey, countText } = window.GymApp.utils;
 
   // Pequeña ayuda para crear elementos de la página.
   // Usa textContent, así un nombre raro nunca se interpreta como código.
@@ -129,7 +130,8 @@
   // greeting: "Hola, Franklin" (o "" si no hay nombre en el perfil).
   // week: resumen de la semana para "Tu semana" (ver workouts.weekStats);
   //   onWeek(offset) da el de otra semana (flechas ‹ ›).
-  function showHome({ recent, lastBySplit, backup, greeting, week, weight }, { onStartSplit, onCustom, onBackup, onWeek }) {
+  // routine: lo de routines.todayInfo (null si no hay rutina activa).
+  function showHome({ recent, lastBySplit, backup, greeting, week, weight, routine }, { onStartSplit, onCustom, onBackup, onWeek, onRoutineToday }) {
     const B = window.GymApp.body;
 
     // Botón grande de una división: figura (frente y espalda), nombre y
@@ -150,10 +152,31 @@
       );
     }
 
+    // "Hoy toca: Empuje ›" (abre el entreno preparado) o, si hoy no hay
+    // entreno en la rutina, "Hoy toca descansar · Mañana: Piernas".
+    function routineCard() {
+      if (!routine || !routine.hasDays) return null;
+      const arrow = el('span', { class: 'weight-row-arrow', 'aria-hidden': 'true', text: '›' });
+      if (routine.day) {
+        return el('button', { class: 'card routine-today', type: 'button', onclick: onRoutineToday },
+          el('span', { class: 'routine-today-text' },
+            el('span', { class: 'routine-today-title', text: 'Hoy toca: ' + routine.day.splitLabel }),
+            el('span', { class: 'routine-today-sub', text: (routine.done ? 'Ya has entrenado hoy ✓' : countText(routine.count, 'ejercicio', 'ejercicios'))
+              + ' · ' + routine.routine.name })),
+          arrow);
+      }
+      return el('a', { class: 'card routine-today is-rest', href: '#/rutinas' },
+        el('span', { class: 'routine-today-text' },
+          el('span', { class: 'routine-today-title', text: 'Hoy toca descansar' }),
+          el('span', { class: 'routine-today-sub', text: routine.next ? routine.next.when + ': ' + routine.next.day.splitLabel : routine.routine.name })),
+        arrow);
+    }
+
     const shown = recent.slice(0, 3);
     screen('home',
       greeting ? el('h2', { class: 'home-greeting', text: greeting }) : null,
       backup.overdue ? backupBanner(backup, onBackup) : null,
+      routineCard(),
       el('h2', { class: 'section-title home-title', text: 'Entrenar hoy' }),
       // 8 botones de dos en dos; Cardio y Personalizado, juntos en la última fila.
       el('div', { class: 'split-grid' }, C.SPLITS.map(splitTile)),
@@ -165,6 +188,10 @@
         el('span', { class: 'weight-row-text', text: weight
           ? 'Mi peso: ' + U.format(weight.kg) + ' · ' + W.agoText(weight.date).toLowerCase()
           : 'Apunta tu peso' }),
+        el('span', { class: 'weight-row-arrow', 'aria-hidden': 'true', text: '›' })),
+      // "Mis rutinas: Mi semana ›" (o "organiza tu semana" si no hay ninguna en uso).
+      el('a', { class: 'card weight-row routines-row', href: '#/rutinas' },
+        el('span', { class: 'weight-row-text', text: 'Mis rutinas: ' + (routine ? routine.routine.name : 'organiza tu semana') }),
         el('span', { class: 'weight-row-arrow', 'aria-hidden': 'true', text: '›' })),
       el('div', { class: 'list-header' },
         el('h2', { class: 'section-title', text: 'Últimos entrenos' }),
@@ -719,6 +746,7 @@
                 info: details[ex.exerciseId],
                 openDetails: ex.exerciseId === options.openDetailsFor,
                 superset: supersetInfo(ex),
+                progression: (view.progression || {})[ex.id] || null,
                 actions,
                 run,
                 onDetailsChanged
@@ -1418,7 +1446,8 @@
   }
 
   // superset: { order, partnerId, partnerName } si está en una superserie.
-  function exerciseCard({ ex, lastTime, info, openDetails, superset, actions, run, onDetailsChanged }) {
+  // progression: lo de routines.progressionFor para este ejercicio (o null).
+  function exerciseCard({ ex, lastTime, info, openDetails, superset, progression, actions, run, onDetailsChanged }) {
     const details = detailsBlock({ ex, info, openDetails, actions, run, onDetailsChanged });
     // Cómo se apunta: repeticiones o segundos (por tiempo); el peso es
     // "lastre" (opcional) en los de peso corporal.
@@ -1439,9 +1468,11 @@
     };
     const rows = ex.sets.map((set, index) => {
       const n = index + 1;
+      // Con objetivo de rutina, la casilla vacía enseña el rango ("8–12").
+      const rangeHint = ex.target ? (ex.target.min === ex.target.max ? String(ex.target.min) : ex.target.min + '–' + ex.target.max) : '0';
       const repsInput = timed
-        ? numberInput(set.seconds, 'numeric', 'Segundos de la serie ' + n)
-        : numberInput(set.reps, 'numeric', 'Repeticiones de la serie ' + n);
+        ? numberInput(set.seconds, 'numeric', 'Segundos de la serie ' + n, W.displayNumber, rangeHint)
+        : numberInput(set.reps, 'numeric', 'Repeticiones de la serie ' + n, W.displayNumber, rangeHint);
       // El peso se guarda en kilos y se ve en las unidades del perfil (kg o lb).
       const kgInput = numberInput(set.kg, 'decimal',
         (ballast ? 'Lastre de la serie ' : 'Peso de la serie ') + n + ' en ' + U.get(), U.display);
@@ -1503,6 +1534,25 @@
             onclick: () => run(() => actions.onUnlink(ex.id))
           }, 'Separar'))
       : null;
+    // Objetivo de la rutina ("Objetivo: 3 × 8–12") y, si toca, la propuesta
+    // de subir peso (o una línea: "Cuando hagas 12 en todas…").
+    const R = window.GymApp.routines;
+    const targetLine = ex.target
+      ? el('div', { class: 'target-line', text: 'Objetivo: ' + R.targetText(ex.target, timed ? 'time' : 'reps', Boolean(info && info.perSide)) })
+      : null;
+    const progressBox = !progression ? null : progression.kind === 'up'
+      ? el('div', { class: 'progress-tip', role: 'status' },
+          el('p', { class: 'progress-tip-text', text: '💪 ' + progression.text }),
+          el('div', { class: 'progress-tip-actions' },
+            el('button', {
+              class: 'btn btn-primary', type: 'button',
+              onclick: () => run(() => actions.onProgression(ex.id, true, progression.toKg))
+            }, progression.upLabel),
+            el('button', {
+              class: 'btn btn-secondary', type: 'button',
+              onclick: () => run(() => actions.onProgression(ex.id, false, progression.fromKg))
+            }, progression.keepLabel)))
+      : el('p', { class: 'progress-note', text: progression.text });
     return el('section', { class: 'card exercise' + (superset ? ' in-superset' : ''), 'data-ex-id': ex.id },
       supersetLabel,
       el('h3', { class: 'card-title exercise-name' },
@@ -1511,6 +1561,7 @@
           onclick: () => run(() => actions.onOpenExercise(ex.name))
         }, ex.name, el('span', { class: 'title-link-arrow', 'aria-hidden': 'true', text: '›' }))),
       details.toggle,
+      targetLine,
       details.editor,
       // Figura a la izquierda, "última vez" en el centro y foto de la máquina a la derecha.
       el('div', { class: 'exercise-info' },
@@ -1521,6 +1572,7 @@
         photoSlot({ ex, actions, run })
       ),
       noteField(ex, info, actions, run),
+      progressBox,
       suggestHelp,
       ex.sets.length
         ? el('div', { class: 'set-row set-head' },
@@ -1673,6 +1725,7 @@
           }, ex.name, el('span', { class: 'title-link-arrow', 'aria-hidden': 'true', text: '›' }))),
         el('div', { class: 'exercise-head-actions' }, removeButton(ex, actions, run))
       ),
+      ex.target ? el('div', { class: 'target-line', text: 'Objetivo: ' + window.GymApp.routines.targetText(ex.target, 'cardio') }) : null,
       // "Última vez" y, a la derecha, la foto de la máquina.
       el('div', { class: 'exercise-info' },
         el('div', { class: 'exercise-info-main' }, lastLine),
@@ -1829,10 +1882,10 @@
   }
 
   // show: cómo se escribe el número en la casilla (por defecto, tal cual con coma).
-  function numberInput(value, mode, label, show = W.displayNumber) {
+  function numberInput(value, mode, label, show = W.displayNumber, placeholder = '0') {
     return el('input', {
       type: 'text', inputmode: mode, class: 'num-input',
-      value: show(value), placeholder: '0', 'aria-label': label
+      value: show(value), placeholder, 'aria-label': label
     });
   }
 
@@ -2356,6 +2409,45 @@
       });
     }
 
+    // ---- Progresión: Sí / No y cuánto subir con cada equipo ----
+    function progressionRows() {
+      const p = info.progression;
+      const unit = info.profile.units;
+      const rows = [choiceRow({
+        label: 'Proponer subir peso',
+        sub: 'En tus rutinas, al llegar al máximo de repeticiones. Nunca más del 10 % del peso que usas',
+        options: [{ value: true, text: 'Sí' }, { value: false, text: 'No' }],
+        current: p.enabled, onPick: value => actions.onSetProgression({ enabled: value }, { redraw: true })
+      })];
+      if (!p.enabled) return rows;
+      const max = unit === 'lb' ? 20 : 10;
+      ['barbell', 'dumbbell', 'machine', 'cable'].forEach(eq => {
+        let value = p[unit][eq];
+        const shown = el('span', { class: 'settings-stepper-value step-value', 'aria-live': 'polite' });
+        const minus = el('button', { class: 'rest-btn', type: 'button', 'aria-label': 'Menos', onclick: () => change(-0.5) }, '−');
+        const plus = el('button', { class: 'rest-btn', type: 'button', 'aria-label': 'Más', onclick: () => change(0.5) }, '+');
+        const paint = () => {
+          shown.textContent = String(value).replace('.', ',') + ' ' + unit;
+          minus.disabled = value <= 0.5;
+          plus.disabled = value >= max;
+        };
+        async function change(delta) {
+          const next = Math.min(max, Math.max(0.5, value + delta));
+          if (next === value) return;
+          value = next;
+          paint();
+          await actions.onSetProgression({ unit, equipment: eq, value });
+          showToast('Guardado');
+        }
+        paint();
+        rows.push(el('div', { class: 'settings-row settings-choice step-row' },
+          el('span', { class: 'settings-row-text' },
+            el('span', { class: 'settings-row-label', text: C.equipmentLabel(eq) })),
+          el('span', { class: 'settings-stepper', role: 'group', 'aria-label': 'Subida con ' + C.equipmentLabel(eq) }, minus, shown, plus)));
+      });
+      return rows;
+    }
+
     function group(title, ...rows) {
       return el('section', { class: 'settings-group' },
         el('h3', { class: 'section-title', text: title }),
@@ -2383,6 +2475,9 @@
         restYesNo('restNotify', 'Aviso al terminar', NOTICE_SUB[info.notifyPermission]),
         restYesNo('restWakeLock', 'Pantalla encendida', 'Mientras cuenta, el móvil no se bloquea solo'),
         row({ label: 'Probar aviso', sub: 'Muestra el aviso del final para comprobar que llega', onclick: actions.onTestNotification })),
+      group('Rutinas y progresión',
+        row({ label: 'Mis rutinas', sub: 'Qué entrenas cada día de la semana', onclick: actions.onRoutines }),
+        progressionRows()),
       group('Copia de seguridad',
         row({
           label: 'Última copia',
@@ -2613,6 +2708,245 @@
     );
   }
 
+  // ---------- Pantalla: Mis rutinas ----------
+  // view: { routines: [{ id, name, active, summary }], exampleText }.
+  // actions: onBack, onOpen(id), onNew, onExample.
+  function showRoutines({ routines, exampleText }, actions) {
+    screen('routines',
+      el('a', { class: 'back-link', href: '#/', onclick: event => { event.preventDefault(); actions.onBack(); } }, '‹ Volver'),
+      el('h2', { class: 'screen-title', text: 'Mis rutinas' }),
+      el('p', { class: 'routines-intro', text: 'Organiza tu semana: qué entrenas cada día, con cuántas series y repeticiones. Si un día no entrenas, no pasa nada.' }),
+      routines.length
+        ? el('ul', { class: 'list' }, routines.map(r => el('li', {},
+            el('button', { class: 'card card-link routine-item', type: 'button', onclick: () => actions.onOpen(r.id) },
+              el('span', { class: 'routine-item-text' },
+                el('span', { class: 'card-title' }, r.name, r.active ? el('span', { class: 'routine-badge', text: 'En uso' }) : null),
+                el('span', { class: 'card-sub', text: r.summary })),
+              el('span', { class: 'weight-row-arrow', 'aria-hidden': 'true', text: '›' })))))
+        : el('p', { class: 'empty-hint', text: 'Aún no tienes rutinas.' }),
+      el('button', { class: 'btn btn-primary btn-block routines-new', type: 'button', onclick: actions.onNew }, '+ Nueva rutina'),
+      el('section', { class: 'card routine-example' },
+        el('h3', { class: 'card-title', text: 'Rutina de ejemplo para empezar' }),
+        el('p', { class: 'card-sub', text: exampleText }),
+        el('button', { class: 'btn btn-secondary btn-block', type: 'button', onclick: actions.onExample }, 'Ver y copiar'))
+    );
+  }
+
+  // ---------- Pantalla: una rutina ----------
+  // view: routines.editorView + { healthNotice, exampleNote }.
+  // actions: onBack, onRename(name), onActive(on), onToggleDay(weekday),
+  //   onSplit(dayId, code), onAddExercise(dayId), onTarget(dayId, index),
+  //   onMove(dayId, index, delta), onRemoveExercise(dayId, index),
+  //   onTrain(dayId), onDelete().
+  // Qué días están abiertos (se recuerda al volver a dibujar).
+  const openedDays = new Map();
+  function showRoutineEditor({ routine, days, today, healthNotice, exampleNote }, actions) {
+    const R = window.GymApp.routines;
+    const errorBox = el('p', { class: 'form-error', role: 'alert' });
+    async function run(task) {
+      errorBox.textContent = '';
+      try { return await task(); } catch (err) { errorBox.textContent = err.message; }
+    }
+
+    // Nombre: se guarda al salir de la casilla (o con Intro).
+    const nameInput = el('input', { type: 'text', class: 'routine-name-input', id: 'f-routine-name', maxlength: '40', autocomplete: 'off' });
+    nameInput.value = routine.name;
+    nameInput.addEventListener('change', async () => {
+      const ok = await run(async () => { await actions.onRename(nameInput.value); return true; });
+      if (!ok) nameInput.value = routine.name;
+    });
+    nameInput.addEventListener('keydown', event => { if (event.key === 'Enter') nameInput.blur(); });
+
+    // Botones juntos (Sí / No), uno encendido.
+    const segmented = (label, options, current, onPick) => el('span', { class: 'segmented', role: 'group', 'aria-label': label },
+      options.map(o => el('button', {
+        class: 'segmented-btn' + (o.value === current ? ' is-on' : ''), type: 'button', 'aria-pressed': String(o.value === current),
+        onclick: () => { if (o.value !== current) run(() => onPick(o.value)); }
+      }, o.text)));
+
+    const dayChips = el('div', { class: 'day-chips', role: 'group', 'aria-label': 'Días de la rutina' },
+      [1, 2, 3, 4, 5, 6, 7].map(wd => {
+        const on = days.some(d => d.weekday === wd);
+        return el('button', {
+          class: 'day-chip' + (on ? ' is-on' : ''), type: 'button', 'aria-pressed': String(on), 'aria-label': R.DAY_NAMES[wd],
+          onclick: () => run(() => actions.onToggleDay(wd))
+        }, R.DAY_SHORT[wd]);
+      }));
+
+    function daySection(day) {
+      const splitButtons = el('div', { class: 'split-chips', role: 'group', 'aria-label': 'Qué entrenas el ' + day.label.toLowerCase() },
+        C.SPLITS.map(sp => el('button', {
+          class: 'split-chip' + (sp.code === day.split ? ' is-on' : ''), type: 'button', 'aria-pressed': String(sp.code === day.split),
+          onclick: () => { if (sp.code !== day.split) run(() => actions.onSplit(day.id, sp.code)); }
+        }, sp.label)));
+      const items = day.items.map(item => el('li', { class: 'routine-ex' },
+        el('span', { class: 'routine-ex-name', text: item.name }),
+        el('div', { class: 'routine-ex-row' },
+          el('button', {
+            class: 'target-btn', type: 'button', 'aria-label': 'Cambiar objetivo de ' + item.name + ': ' + item.text,
+            onclick: () => run(() => actions.onTarget(day.id, item.index))
+          }, item.text + ' ✎'),
+          el('span', { class: 'routine-ex-tools' },
+            el('button', {
+              class: 'icon-btn', type: 'button', 'aria-label': 'Subir ' + item.name,
+              onclick: () => run(() => actions.onMove(day.id, item.index, -1))
+            }, '↑'),
+            el('button', {
+              class: 'icon-btn', type: 'button', 'aria-label': 'Bajar ' + item.name,
+              onclick: () => run(() => actions.onMove(day.id, item.index, 1))
+            }, '↓'),
+            el('button', {
+              class: 'icon-btn', type: 'button', 'aria-label': 'Quitar ' + item.name + ' de este día',
+              onclick: () => run(() => actions.onRemoveExercise(day.id, item.index))
+            }, '✕')))));
+      // El último no se puede bajar ni el primero subir.
+      items.forEach((li, i) => {
+        const [up, down] = li.querySelectorAll('.routine-ex-tools .icon-btn');
+        up.disabled = i === 0;
+        down.disabled = i === items.length - 1;
+      });
+      const box = el('details', { class: 'routine-day' },
+        el('summary', { class: 'muscle-head' },
+          el('span', { class: 'muscle-name', text: day.label + ' · ' + (day.splitLabel || 'sin elegir') }),
+          el('span', { class: 'muscle-count', text: countText(day.items.length, 'ejercicio', 'ejercicios') })),
+        el('div', { class: 'routine-day-body' },
+          el('p', { class: 'routine-label', text: 'Qué entrenas este día' }),
+          splitButtons,
+          items.length ? el('ul', { class: 'routine-ex-list' }, items) : el('p', { class: 'routine-empty', text: 'Aún sin ejercicios.' }),
+          el('button', { class: 'btn btn-secondary btn-block', type: 'button', onclick: () => run(() => actions.onAddExercise(day.id)) }, '+ Añadir ejercicio'),
+          day.split
+            ? el('button', { class: 'link-btn routine-train', type: 'button', onclick: () => run(() => actions.onTrain(day.id)) }, 'Entrenar este día ahora ›')
+            : null));
+      box.open = openedDays.has(day.id) ? openedDays.get(day.id) : (day.weekday === today || !day.split || days.length === 1);
+      box.addEventListener('toggle', () => openedDays.set(day.id, box.open));
+      return box;
+    }
+
+    screen('routine:' + routine.id,
+      el('a', { class: 'back-link', href: '#/rutinas', onclick: event => { event.preventDefault(); actions.onBack(); } }, '‹ Volver'),
+      el('h2', { class: 'screen-title', text: 'Rutina' }),
+      routine.example
+        ? el('div', { class: 'settings-note routine-example-note' },
+            el('p', { text: exampleNote }),
+            el('p', {}, el('strong', { text: 'Aviso de salud. ' }), healthNotice))
+        : null,
+      el('label', { class: 'field', for: 'f-routine-name' }, el('span', { text: 'Nombre' }), nameInput),
+      el('div', { class: 'routine-active' },
+        el('span', { class: 'routine-active-text' },
+          el('span', { class: 'settings-row-label', text: 'Usar esta rutina' }),
+          el('span', { class: 'settings-row-sub', text: 'Sale en la portada: "Hoy toca…"' })),
+        segmented('Usar esta rutina', [{ value: true, text: 'Sí' }, { value: false, text: 'No' }], routine.active, actions.onActive)),
+      el('p', { class: 'routine-label', text: 'Toca los días que entrenas' }),
+      dayChips,
+      errorBox,
+      ...days.map(daySection),
+      el('button', { class: 'link-btn danger routine-delete', type: 'button', onclick: () => run(actions.onDelete) }, 'Borrar rutina')
+    );
+  }
+
+  // Ventana para elegir un ejercicio (rutinas): casilla para buscar o
+  // escribir un nombre y, debajo, los grupos. Devuelve el nombre o null.
+  // options: { title, groups: [{ title, items: [{ name, sub }] }], everything }.
+  function pickExercise({ title, groups, everything }) {
+    return new Promise(resolve => {
+      const previous = document.activeElement;
+      const onKey = event => { if (event.key === 'Escape') close(null); };
+      function close(value) {
+        overlay.remove();
+        document.removeEventListener('keydown', onKey);
+        if (previous && previous.focus) previous.focus();
+        resolve(value);
+      }
+      const input = el('input', { type: 'text', class: 'pick-search', placeholder: 'Busca o escribe un nombre', autocomplete: 'off', 'aria-label': 'Buscar ejercicio' });
+      const listBox = el('div', { class: 'pick-list' });
+      const item = x => el('button', { class: 'pick-item', type: 'button', onclick: () => close(x.name) },
+        el('span', { class: 'pick-name', text: x.name }),
+        x.sub ? el('span', { class: 'pick-sub', text: x.sub }) : null);
+      function paint() {
+        const typed = input.value.replace(/\s+/g, ' ').trim();
+        const q = nameKey(typed);
+        listBox.replaceChildren();
+        if (!q) {
+          groups.forEach(g => listBox.append(el('h3', { class: 'pick-group', text: g.title }), ...g.items.map(item)));
+          return;
+        }
+        const found = everything.filter(x => nameKey(x.name).includes(q)).slice(0, 40);
+        found.forEach(x => listBox.append(item(x)));
+        if (!everything.some(x => nameKey(x.name) === q)) {
+          listBox.append(el('button', { class: 'pick-item pick-new', type: 'button', onclick: () => close(typed) }, '+ Añadir «' + typed + '»'));
+        }
+      }
+      input.addEventListener('input', paint);
+      const overlay = el('div', { class: 'modal-backdrop', onclick: event => { if (event.target === overlay) close(null); } },
+        el('div', { class: 'modal pick-modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pick-title' },
+          el('h2', { class: 'modal-title', id: 'pick-title', text: title }),
+          input,
+          listBox,
+          el('div', { class: 'modal-actions' },
+            el('button', { class: 'btn btn-block btn-secondary', type: 'button', onclick: () => close(null) }, 'Cancelar'))));
+      paint();
+      document.body.append(overlay);
+      document.addEventListener('keydown', onKey);
+    });
+  }
+
+  // Ventana para cambiar el objetivo de un ejercicio de la rutina:
+  // series (no en cardio), mínimo y máximo con −/+. Devuelve
+  // { sets, min, max } o null.
+  // kind: "reps", "time" (segundos) o "cardio" (minutos); limits: routines.LIMITS.
+  function targetPicker({ name, kind, target, limits }) {
+    return new Promise(resolve => {
+      const value = { ...target };
+      const range = limits[kind];
+      const unit = kind === 'time' ? 's' : kind === 'cardio' ? 'min' : 'reps';
+      const previous = document.activeElement;
+      const onKey = event => { if (event.key === 'Escape') close(null); };
+      function close(result) {
+        overlay.remove();
+        document.removeEventListener('keydown', onKey);
+        if (previous && previous.focus) previous.focus();
+        resolve(result);
+      }
+      const painters = [];
+      function stepper(label, key, lo, hi, step, suffix) {
+        const shown = el('span', { class: 'settings-stepper-value', 'aria-live': 'polite' });
+        const minus = el('button', { class: 'rest-btn', type: 'button', 'aria-label': label + ': menos', onclick: () => change(-step) }, '−');
+        const plus = el('button', { class: 'rest-btn', type: 'button', 'aria-label': label + ': más', onclick: () => change(step) }, '+');
+        function change(delta) {
+          value[key] = Math.min(hi, Math.max(lo, value[key] + delta));
+          // El mínimo nunca pasa del máximo (y al revés).
+          if (key === 'min' && value.min > value.max) value.max = value.min;
+          if (key === 'max' && value.max < value.min) value.min = value.max;
+          painters.forEach(p => p());
+        }
+        painters.push(() => {
+          shown.textContent = value[key] + (suffix ? ' ' + suffix : '');
+          minus.disabled = value[key] <= lo;
+          plus.disabled = value[key] >= hi;
+        });
+        return el('div', { class: 'target-row' },
+          el('span', { class: 'target-row-label', text: label }),
+          el('span', { class: 'settings-stepper', role: 'group', 'aria-label': label }, minus, shown, plus));
+      }
+      const preview = el('p', { class: 'target-preview' });
+      painters.push(() => { preview.textContent = window.GymApp.routines.targetText(value, kind); });
+      const overlay = el('div', { class: 'modal-backdrop', onclick: event => { if (event.target === overlay) close(null); } },
+        el('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'target-title' },
+          el('h2', { class: 'modal-title', id: 'target-title', text: 'Objetivo' }),
+          el('p', { class: 'modal-text', text: name }),
+          kind === 'cardio' ? null : stepper('Series', 'sets', limits.sets.min, limits.sets.max, 1, ''),
+          stepper('Mínimo', 'min', range.min, range.max, range.step, unit),
+          stepper('Máximo', 'max', range.min, range.max, range.step, unit),
+          preview,
+          el('div', { class: 'modal-actions' },
+            el('button', { class: 'btn btn-block btn-primary', type: 'button', onclick: () => close({ ...value }) }, 'Listo'),
+            el('button', { class: 'btn btn-block btn-secondary', type: 'button', onclick: () => close(null) }, 'Cancelar'))));
+      painters.forEach(p => p());
+      document.body.append(overlay);
+      document.addEventListener('keydown', onKey);
+    });
+  }
+
   // ---------- Pantalla: error ----------
   function showError(message) {
     screen('error',
@@ -2620,5 +2954,5 @@
       el('a', { class: 'back-link', href: '#/' }, '‹ Volver al inicio'));
   }
 
-  window.GymApp.ui = { showHome, showList, showWorkoutForm, showWorkout, showExercise, showSettings, showWeight, showHelp, scrollToExercise, showWelcome, showToast, hideToast, restBar, restPicker, showError, ask, forgetPhotos };
+  window.GymApp.ui = { showHome, showList, showWorkoutForm, showWorkout, showExercise, showSettings, showWeight, showRoutines, showRoutineEditor, pickExercise, targetPicker, showHelp, scrollToExercise, showWelcome, showToast, hideToast, restBar, restPicker, showError, ask, forgetPhotos };
 })();

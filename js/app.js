@@ -12,16 +12,18 @@
  *   #/ajustes              ajustes (perfil, apariencia, copia de seguridad, acerca de...)
  *   #/ayuda                "Cómo se usa" (temas de ayuda, de help.js)
  *   #/peso                 "Mi peso" (pesos apuntados, gráfica y objetivo)
+ *   #/rutinas              "Mis rutinas" (lista y rutina de ejemplo)
+ *   #/rutina/<id>          una rutina: días, división y ejercicios con su objetivo
  * Así funciona el botón "atrás" del móvil.
  */
 (function () {
   'use strict';
 
-  const { storage, workouts, catalog, ui, backup, photo, profile, units, theme, timer, notify, help } = window.GymApp;
+  const { storage, workouts, catalog, ui, backup, photo, profile, units, theme, timer, notify, help, routines } = window.GymApp;
   const { countText } = window.GymApp.utils;
 
   // Versión que se ve en Ajustes. Subirla al publicar cambios visibles.
-  const APP_VERSION = '2.0';
+  const APP_VERSION = '2.1';
 
   // Correo al que llega "Enviar opinión". Vacío = aún sin poner: el botón
   // avisa de que no está disponible. (Será público: sale en la app y en GitHub.)
@@ -61,6 +63,8 @@
   async function showWorkout(id, options = {}) {
     const redraw = (opts = {}) => showWorkout(id, opts);
     const view = await workouts.getWorkoutView(id);
+    // Progresión: qué decir en cada ejercicio con objetivo de rutina.
+    view.progression = await routines.progressionFor(view.workout);
     // Filtro de equipo de "Recomendados" (se recuerda en este móvil).
     view.recEquipment = (await storage.getDeviceSettings()).recEquipment || null;
     ui.showWorkout(view, {
@@ -156,6 +160,14 @@
         await workouts.linkSuperset(id, exId, chosen);
         await redraw();
         ui.showToast('Superserie: ' + name + ' y ' + candidates.find(c => c.id === chosen).name);
+      },
+      // Progresión: "Subir a 42,5 kg" (pone ese peso en las series en gris)
+      // o "Seguir con 40 kg" (hoy no se vuelve a proponer).
+      onProgression: async (exId, accept, kg) => {
+        if (accept) await workouts.setSuggestedWeight(id, exId, kg);
+        else await workouts.keepWeight(id, exId);
+        await redraw();
+        ui.showToast(accept ? '¡A por ello! Hoy con ' + units.format(kg) : 'Seguimos con ' + units.format(kg));
       },
       onUnlink: async (exId) => {
         await workouts.unlinkSuperset(id, exId);
@@ -288,7 +300,16 @@
     const recent = list.filter(workouts.workoutHasData);
     const week = await workouts.weekStats(0);   // "Tu semana": siempre empieza en esta semana
     const weight = await profile.latestWeight();   // fila "Mi peso"
-    ui.showHome({ recent, lastBySplit: workouts.lastTrainedBySplit(list), backup: backupInfo, greeting, week, weight }, {
+    const routine = await routines.todayInfo();     // "Hoy toca"
+    ui.showHome({ recent, lastBySplit: workouts.lastTrainedBySplit(list), backup: backupInfo, greeting, week, weight, routine }, {
+      onRoutineToday: async () => {
+        try {
+          const workout = await routines.startDay(routine.routine.id, routine.day.id);
+          goTo(workoutPath(workout.id));
+        } catch (err) {
+          ui.showError(err.message);
+        }
+      },
       onBackup: exportBackup,
       onWeek: (offset) => workouts.weekStats(offset),
       onStartSplit: async (code) => {
@@ -323,7 +344,8 @@
       version: APP_VERSION, healthNotice: HEALTH_NOTICE, backup: backupInfo, profile: me, theme: theme.getTheme(),
       rest: timer.getSettings(),
       restLimits: { min: timer.MIN_SECONDS, max: timer.MAX_SECONDS, step: timer.STEP },
-      notifyPermission: notify.permission()
+      notifyPermission: notify.permission(),
+      progression: me.progression
     };
     ui.showSettings(settingsInfo, {
       onTestNotification: async () => { await testNotification(); await showSettings(); },
@@ -366,7 +388,118 @@
       onFeedback: sendFeedback,
       onWelcome: () => ui.showWelcome({ healthNotice: HEALTH_NOTICE }),
       onHelp: () => goTo('/ayuda'),
-      onWeight: () => goTo('/peso')
+      onWeight: () => goTo('/peso'),
+      onRoutines: () => goTo('/rutinas'),
+      // Progresión: { enabled } (redibuja) o { unit, equipment, value }.
+      onSetProgression: async (changes, { redraw = false } = {}) => {
+        const saved = await routines.setProgression(changes);
+        if (redraw) {
+          await showSettings();
+          ui.showToast('Guardado');
+        }
+        return saved;
+      }
+    });
+  }
+
+  // ---------- Mis rutinas ----------
+
+  function routinePath(id) {
+    return '/rutina/' + encodeURIComponent(id);
+  }
+
+  async function showRoutines() {
+    const list = await routines.list();
+    ui.showRoutines({
+      routines: list.map(r => ({ id: r.id, name: r.name, active: r.active, summary: routines.summary(r) })),
+      exampleText: routines.EXAMPLE_TEXT
+    }, {
+      onBack: () => goBackOr('/'),
+      onOpen: id => goTo(routinePath(id)),
+      onNew: async () => goTo(routinePath(await routines.create())),
+      // La rutina de ejemplo: primero lo que es (y el aviso de salud); al
+      // aceptar, se copia en "Mis rutinas" y se abre para cambiarla.
+      onExample: async () => {
+        const yes = await ui.ask({
+          title: 'Rutina de ejemplo',
+          message: routines.EXAMPLE_TEXT + '\n\n' + routines.EXAMPLE_NOTE + '\n\nAviso de salud: ' + HEALTH_NOTICE,
+          buttons: [{ label: 'Copiar y usarla', value: true, kind: 'primary', focus: true }, { label: 'Cancelar', value: false }]
+        });
+        if (!yes) return;
+        const id = await routines.copyExample();
+        goTo(routinePath(id));
+        ui.showToast('Rutina de ejemplo copiada: cámbiala a tu gusto');
+      }
+    });
+  }
+
+  async function showRoutine(id) {
+    const redraw = () => showRoutine(id);
+    const view = await routines.editorView(id);
+    const dayOf = dayId => view.days.find(d => d.id === dayId);
+    ui.showRoutineEditor({ ...view, healthNotice: HEALTH_NOTICE, exampleNote: routines.EXAMPLE_NOTE }, {
+      onBack: () => goBackOr('/rutinas'),
+      onRename: async (name) => {
+        await routines.rename(id, name);
+        ui.showToast('Guardado');
+      },
+      onActive: async (on) => {
+        await routines.setActive(id, on);
+        await redraw();
+        ui.showToast(on ? 'Esta es ahora tu rutina' : 'Rutina sin usar');
+      },
+      // Quitar un día con ejercicios pregunta antes.
+      onToggleDay: async (weekday) => {
+        const day = view.days.find(d => d.weekday === weekday);
+        if (day && day.items.length) {
+          const yes = await ui.ask({
+            title: '¿Quitar el ' + day.label.toLowerCase() + '?',
+            message: 'Se quitan de la rutina sus ' + countText(day.items.length, 'ejercicio', 'ejercicios') + '. Tus entrenos no se borran.',
+            buttons: [{ label: 'Quitar', value: true, kind: 'danger' }, { label: 'Cancelar', value: false, focus: true }]
+          });
+          if (!yes) return;
+        }
+        await routines.toggleDay(id, weekday);
+        await redraw();
+      },
+      onSplit: async (dayId, code) => { await routines.setSplit(id, dayId, code); await redraw(); },
+      onAddExercise: async (dayId) => {
+        const name = await ui.pickExercise(await routines.pickerOptions(id, dayId));
+        if (!name) return;
+        const added = await routines.addExercise(id, dayId, name);
+        await redraw();
+        ui.showToast(added.added ? added.name + ' añadido' : added.name + ' ya estaba en este día');
+      },
+      onTarget: async (dayId, index) => {
+        const item = dayOf(dayId).items[index];
+        const target = await ui.targetPicker({ name: item.name, kind: item.kind, target: item.target, limits: routines.LIMITS });
+        if (!target) return;
+        await routines.setTarget(id, dayId, index, target);
+        await redraw();
+        ui.showToast('Objetivo: ' + routines.targetText(target, item.kind, item.perSide));
+      },
+      onMove: async (dayId, index, delta) => { await routines.moveExercise(id, dayId, index, delta); await redraw(); },
+      onRemoveExercise: async (dayId, index) => {
+        const item = dayOf(dayId).items[index];
+        await routines.removeExercise(id, dayId, index);
+        await redraw();
+        ui.showToast(item.name + ' quitado de este día');
+      },
+      onTrain: async (dayId) => {
+        const workout = await routines.startDay(id, dayId);
+        goTo(workoutPath(workout.id));
+      },
+      onDelete: async () => {
+        const yes = await ui.ask({
+          title: '¿Borrar la rutina «' + view.routine.name + '»?',
+          message: 'Tus entrenos no se borran.',
+          buttons: [{ label: 'Borrar', value: true, kind: 'danger' }, { label: 'Cancelar', value: false, focus: true }]
+        });
+        if (!yes) return;
+        await routines.remove(id);
+        goBackOr('/rutinas');
+        ui.showToast('Rutina borrada');
+      }
     });
   }
 
@@ -568,6 +701,10 @@
         await showSettings();
       } else if (path === '/peso') {
         await showWeight();
+      } else if (path === '/rutinas') {
+        await showRoutines();
+      } else if (path.startsWith('/rutina/')) {
+        await showRoutine(decodeURIComponent(path.slice('/rutina/'.length)));
       } else if (path === '/ayuda') {
         ui.showHelp(help.topicsFor(isInstalled()), { onBack: () => goBackOr('/') });
       } else if (match) {

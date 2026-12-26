@@ -89,6 +89,18 @@
       ]
     },
     {
+      title: 'Mis rutinas y subir de peso',
+      steps: [
+        'Una rutina dice qué entrenas cada día de la semana. Ábrela desde la portada ("Mis rutinas") o desde Ajustes.',
+        'Toca "+ Nueva rutina", marca los días que entrenas y, en cada día, elige qué entrenas (Empuje, Piernas…) y añade sus ejercicios.',
+        'Cada ejercicio tiene un objetivo, por ejemplo "3 × 8–12": 3 series de 8 a 12 repeticiones. Tócalo (✎) para cambiarlo.',
+        '¿Empiezas? En "Mis rutinas" hay una rutina de ejemplo (Cuerpo completo, lunes, miércoles y viernes, casi todo en máquina). Cópiala y cámbiala a tu gusto.',
+        'Con una rutina en uso, la portada dice "Hoy toca: Empuje". Tócalo y el entreno sale preparado, con los números de la última vez en gris. Si un día no entrenas, no pasa nada.',
+        'Subir de peso: cuando haces todas las series del objetivo con ✓ al máximo de repeticiones (por ejemplo 3 × 12), la próxima vez la app te propone subir un poco (nunca más del 10 %). Tú decides: "Subir" (las repeticiones vuelven al mínimo, por ejemplo 3 × 8, y vas subiendo otra vez) o "Seguir".',
+        'Cuánto se sube con cada equipo (barra, mancuernas, máquina, polea) se cambia en Ajustes › Rutinas y progresión.'
+      ]
+    },
+    {
       title: 'Copia de seguridad',
       steps: [
         'Tus datos se guardan solo en este móvil. Si lo pierdes o lo cambias sin una copia, se pierden.',
