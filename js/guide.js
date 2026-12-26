@@ -11,6 +11,9 @@
  *     sale directamente la figura de los músculos. Ejemplo:
  *       media: { type: 'video', src: 'videos/press-banca-con-barra.mp4' }
  *     (los vídeos irían en la carpeta videos/ y en APP_FILES de sw.js).
+ *     Sin vídeo, también una pareja de imágenes (inicio y final) que se
+ *     alternan con un fundido:
+ *       media: { type: 'images', start: 'media/HOM-001-inicio.png', end: '...' }
  */
 (function () {
   'use strict';
@@ -85,6 +88,8 @@
         'Piensa en llevar los codos hacia fuera, no las manos hacia arriba.',
         'Peso ligero y bajada lenta, sin balanceo.'
       ]
+      // Sin imágenes todavía: las de prueba (media/prueba-HOM-001-…) no tienen
+      // licencia. Cuando haya definitivas: media: { type: 'images', start, end }.
     },
 
     // ----- Bíceps y tríceps -----
@@ -219,10 +224,11 @@
     return BY_KEY.get(nameKey(name)) || null;
   }
 
-  // ¿Tiene vídeo este ejercicio? (para el "▶" de Recomendados)
+  // ¿Tiene vídeo (o pareja de imágenes animada)? (para el "▶" de Recomendados)
   function hasVideo(name) {
     const entry = guideFor(name);
-    return Boolean(entry && entry.media && entry.media.type === 'video');
+    return Boolean(entry && entry.media &&
+      (entry.media.type === 'video' || entry.media.type === 'images'));
   }
 
   window.GymApp.guide = { guideFor, hasVideo };

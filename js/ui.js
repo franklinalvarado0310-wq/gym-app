@@ -196,11 +196,60 @@
     const hint = 'Toca un músculo para ver sus series';
     const tapLine = el('p', { class: 'week-tap', 'aria-live': 'polite', text: hint });
 
-    // Tocar un trozo de músculo: sus series en la línea de debajo y el
+    // Trozo de músculo de esta figura que hay en un punto de la pantalla (o null).
+    const pieceAt = (x, y) => {
+      const node = document.elementFromPoint(x, y);
+      const piece = node && node.closest('[data-muscle]');
+      return piece && figure.contains(piece) ? piece : null;
+    };
+    // Músculo tocado. Si el dedo cae en un hueco (p. ej. entre los dos
+    // pectorales) o en algo que no es músculo (manos, rodillas...), se busca
+    // alrededor, en círculos cada vez más grandes (hasta TAP_RADIUS píxeles),
+    // y gana el músculo más cercano (si hay varios a la misma distancia, el
+    // que más sale en ese círculo).
+    const TAP_RADIUS = 18;
+    // Trozos que no son músculo pero se entienden como uno: la mano es del
+    // antebrazo (si no, con los brazos caídos, ganaría el muslo, que está pegado).
+    const BASE_MUSCLE = { hand: 'forearms', 'hand-back': 'forearms' };
+    // De los trozos de ese músculo en la misma figura, el más cercano al toque.
+    function closestOf(svg, muscle, x, y) {
+      let best = null, bestDistance = Infinity;
+      svg.querySelectorAll('[data-muscle]').forEach(node => {
+        if (!node.getAttribute('data-muscle').split(' ').includes(muscle)) return;
+        const r = node.getBoundingClientRect();
+        const distance = Math.hypot(r.left + r.width / 2 - x, r.top + r.height / 2 - y);
+        if (distance < bestDistance) { best = node; bestDistance = distance; }
+      });
+      return best;
+    }
+    function pieceNear(event) {
+      const direct = event.target.closest('[data-muscle]');
+      if (direct) return direct;
+      const base = event.target.closest('[data-piece]');
+      const muscle = base && BASE_MUSCLE[base.getAttribute('data-piece')];
+      if (muscle) return closestOf(base.ownerSVGElement, muscle, event.clientX, event.clientY);
+      for (let r = 3; r <= TAP_RADIUS; r += 3) {
+        const found = new Map();   // músculo(s) del trozo → { piece, hits }
+        for (let i = 0; i < 16; i++) {
+          const angle = i * Math.PI / 8;
+          const piece = pieceAt(event.clientX + r * Math.cos(angle), event.clientY + r * Math.sin(angle));
+          if (!piece) continue;
+          const key = piece.getAttribute('data-muscle');
+          const seen = found.get(key) || { piece, hits: 0 };
+          seen.hits++;
+          found.set(key, seen);
+        }
+        if (found.size) return [...found.values()].sort((a, b) => b.hits - a.hits)[0].piece;
+      }
+      return null;
+    }
+
+    // Tocar un músculo (o cerca): sus series en la línea de debajo y el
     // músculo remarcado. El centro de la espalda es de dos músculos: salen los dos.
     figure.addEventListener('click', (event) => {
-      const piece = event.target.closest('[data-muscle]');
-      if (!piece || week.workouts === 0) return;   // semana vacía: no hay series que enseñar
+      if (week.workouts === 0) return;   // semana vacía: no hay series que enseñar
+      const piece = pieceNear(event);
+      if (!piece) return;
       const codes = [...new Set(piece.getAttribute('data-muscle').split(' '))]
         .sort((a, b) => (week.muscles[b] || 0) - (week.muscles[a] || 0));
       tapLine.textContent = codes.map(m => C.muscleLabel(m) + ': ' + setsText(week.muscles[m] || 0)).join(' · ');
@@ -597,7 +646,9 @@
       el('div', { class: 'card-sub', text: W.formatDate(workout.date) }),
       workout.notes ? el('p', { class: 'notes', text: workout.notes }) : null,
       summary,
-      workout.exercises.length
+      // "Repetir" solo en entrenos de días anteriores (no en el de hoy, que
+      // se está haciendo, ni en uno con fecha futura).
+      workout.exercises.length && workout.date < W.todayISO()
         ? el('button', {
             class: 'btn btn-secondary btn-block repeat-btn', type: 'button',
             onclick: () => {
@@ -1287,33 +1338,25 @@
       return row;
     });
 
+    // Arriba, a todo lo ancho (para que quepan en un móvil estrecho): el
+    // nombre (abre "Ver ejercicio") y, debajo, músculo y equipo (✎ los cambia).
+    // ⏱ Descanso y Quitar van en la última fila de la tarjeta.
     return el('section', { class: 'card exercise' },
-      el('div', { class: 'exercise-head' },
-        // El nombre abre la pantalla "Ver ejercicio".
-        el('h3', { class: 'card-title' },
-          el('button', {
-            class: 'title-link', type: 'button', 'aria-label': 'Ver ejercicio: ' + ex.name,
-            onclick: () => run(() => actions.onOpenExercise(ex.name))
-          }, ex.name, el('span', { class: 'title-link-arrow', 'aria-hidden': 'true', text: '›' }))),
-        el('div', { class: 'exercise-head-actions' },
-          // Empieza el descanso sin marcar ninguna serie.
-          el('button', {
-            class: 'icon-btn rest-start', type: 'button', 'aria-label': 'Empezar descanso', title: 'Empezar descanso',
-            onclick: () => actions.onStartRest(ex.exerciseId, ex.name)
-          }, stopwatchIcon()),
-          removeButton(ex, actions, run))
-      ),
-      // Figura a la izquierda; músculo/equipo y "última vez" en el centro;
-      // foto de la máquina a la derecha.
+      el('h3', { class: 'card-title exercise-name' },
+        el('button', {
+          class: 'title-link', type: 'button', 'aria-label': 'Ver ejercicio: ' + ex.name,
+          onclick: () => run(() => actions.onOpenExercise(ex.name))
+        }, ex.name, el('span', { class: 'title-link-arrow', 'aria-hidden': 'true', text: '›' }))),
+      details.toggle,
+      details.editor,
+      // Figura a la izquierda, "última vez" en el centro y foto de la máquina a la derecha.
       el('div', { class: 'exercise-info' },
         details.figure,
         el('div', { class: 'exercise-info-main' },
-          details.toggle,
           lastTimeLine(lastTime, 'Apunta tus series y pulsa ✓')
         ),
         photoSlot({ ex, actions, run })
       ),
-      details.editor,
       noteField(ex, info, actions, run),
       ex.sets.length
         ? el('div', { class: 'set-row set-head' },
@@ -1324,7 +1367,14 @@
       el('button', {
         class: 'btn btn-secondary btn-block', type: 'button',
         onclick: () => run(() => actions.onAddSet(ex.id))
-      }, '+ Añadir serie')
+      }, '+ Añadir serie'),
+      el('div', { class: 'exercise-foot' },
+        // Empieza el descanso sin marcar ninguna serie (abre el panel del tiempo).
+        el('button', {
+          class: 'btn btn-secondary rest-start', type: 'button', 'aria-label': 'Empezar descanso',
+          onclick: () => actions.onStartRest(ex.exerciseId, ex.name)
+        }, stopwatchIcon(), el('span', { text: 'Descanso' })),
+        removeButton(ex, actions, run))
     );
   }
 
@@ -1628,8 +1678,9 @@
     const secondary = view.secondary.map(s => C.muscleText({ muscle: s.muscle, musclePart: s.part }));
     const hasGuide = view.tips.length > 0;
 
-    // Músculos: figura (principal fuerte, secundarios apagados) y en texto.
-    const muscles = el('section', { class: 'exercise-block' },
+    // Músculos: figura (principal en rojo, secundarios en naranja claro, como
+    // en las imágenes de los ejercicios; .exercise-muscles en styles.css) y en texto.
+    const muscles = el('section', { class: 'exercise-block exercise-muscles' },
       el('h3', { class: 'block-title', text: 'Músculos' }),
       view.muscle
         ? [B.bodyFigure([{ muscle: view.muscle, part: view.part }],
@@ -1860,6 +1911,7 @@
   // Vídeo de arriba de "Ver ejercicio" (en bucle y sin sonido), si el
   // ejercicio tiene uno en guide.js. Si no, nada: arriba queda la figura.
   function exerciseVideo(media, name) {
+    if (media && media.type === 'images') return exerciseMove(media, name);
     if (!media || media.type !== 'video') return null;
     const video = el('video', {
       src: media.src, class: 'exercise-video', 'aria-label': 'Vídeo: ' + name,
@@ -1867,6 +1919,36 @@
     });
     video.muted = true;   // sin sonido, para que el móvil deje reproducirlo solo
     return el('div', { class: 'exercise-media' }, video);
+  }
+
+  // Sin vídeo: imagen inicial y final que se alternan con un fundido, en
+  // bucle (el fundido lo hace styles.css: .move-end). Empieza cuando han
+  // cargado las dos. Con "reducir movimiento" en el móvil: solo la final,
+  // sin fundido ni botón.
+  function exerciseMove(media, name) {
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const start = el('img', { src: media.start, class: 'move-img', alt: name + ': posición inicial' });
+    const end = el('img', { src: media.end, class: 'move-img move-end', alt: name + ': posición final' });
+    const box = el('div', { class: 'exercise-move' }, still ? null : start, end);
+    if (still) {
+      box.classList.add('is-still');
+      return el('div', { class: 'exercise-move-wrap' }, box);
+    }
+    // Las dos cargadas (o falladas): empieza la animación.
+    let pending = 2;
+    const done = () => { pending -= 1; if (pending === 0) box.classList.add('is-ready'); };
+    [start, end].forEach(img => {
+      if (img.complete) done();
+      else { img.addEventListener('load', done); img.addEventListener('error', done); }
+    });
+    const pause = el('button', {
+      class: 'btn btn-secondary move-pause', type: 'button',
+      onclick: () => {
+        const paused = box.classList.toggle('is-paused');
+        pause.textContent = paused ? '▶ Seguir' : '⏸ Pausar';
+      }
+    }, '⏸ Pausar');
+    return el('div', { class: 'exercise-move-wrap' }, box, pause);
   }
 
   // ---------- Pantalla: ajustes ----------

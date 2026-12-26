@@ -59,10 +59,11 @@
       ['Remo invertido', 'bodyweight', 'mid']
     ]),
     shoulders: list([
-      ['Press militar con barra', 'barbell', 'front', ['triceps', 'shoulders/side', 'traps/upper']],
-      ['Press de hombros con mancuernas', 'dumbbell', 'front'],
-      ['Press de hombros en máquina', 'machine', 'front'],
-      ['Press Arnold', 'dumbbell', 'front'],
+      // Los press de hombro trabajan el hombro entero (anterior, lateral y posterior): "Todo".
+      ['Press militar con barra', 'barbell', null, ['triceps', 'traps/upper']],
+      ['Press de hombros con mancuernas', 'dumbbell', null, ['triceps', 'traps/upper']],
+      ['Press de hombros en máquina', 'machine', null, ['triceps', 'traps/upper']],
+      ['Press Arnold', 'dumbbell', null, ['triceps', 'traps/upper']],
       ['Elevaciones frontales con mancuernas', 'dumbbell', 'front'],
       ['Elevaciones frontales en polea', 'cable', 'front'],
       ['Elevaciones laterales con mancuernas', 'dumbbell', 'side', ['traps/upper', 'shoulders/front']],

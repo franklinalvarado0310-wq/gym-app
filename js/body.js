@@ -23,6 +23,8 @@
     'traps-front': [['traps', 'upper']],          // trapecio visto de frente
     'shoulder-side': [['shoulders', 'side']],
     'deltoid-rear': [['shoulders', 'rear']],    // muy fino; el resto, en CUTS
+    'shoulder-side-big': [['shoulders', 'side']],     // (MODIFICADO) hombro lateral grande, de frente
+    'shoulder-side-back': [['shoulders', 'side']],    // (MODIFICADO) hombro lateral, de espaldas
     'chest-upper': [['chest', 'upper']],     // pectorales redibujados en body-paths.js
     'chest-middle': [['chest', 'middle']],
     'chest-lower': [['chest', 'lower']],
@@ -154,7 +156,12 @@
   // viewBox (opcional) enseña solo un recuadro: sirve para hacer zoom.
   // Cada svg necesita nombres únicos para sus recortes (clipPath).
   let clipCount = 0;
-  function sideSvg(side, classFor, viewBox, svgClass = 'body-svg') {
+  // (MODIFICADO) Hombro lateral grande (una bola en el lado del hombro, de
+  // frente y de espaldas): solo se dibuja si se pide bigSide, es decir, si el
+  // hombro lateral (o el hombro entero) es lo principal. Si no, el hombro se ve como en el original
+  // (el lateral, una tira fina; así el anterior, si es el principal, se ve grande).
+  const BIG_SIDE = ['shoulder-side-big', 'shoulder-side-back'];
+  function sideSvg(side, classFor, viewBox, svgClass = 'body-svg', bigSide = false) {
     const svg = svgEl('svg', { viewBox: viewBox || VIEWBOX[side], class: svgClass, 'aria-hidden': 'true' });
     const defs = svgEl('defs', {});
     svg.append(defs);
@@ -166,6 +173,7 @@
       return 'url(#' + clipId + ')';
     };
     pathsOf(side).forEach(([id, d]) => {
+      if (!bigSide && BIG_SIDE.includes(id.replace(/-(left|right)$/, ''))) return;
       piecesOf(id, side).forEach(piece => {
         if (piece.seam) {
           // Línea fina del color del fondo donde se ha cortado el trozo.
@@ -179,6 +187,9 @@
         if (piece.clip) node.setAttribute('clip-path', addClip(svgEl('polygon', { points: piece.clip.join(' ') })));
         if (!targets.length) {
           node.setAttribute('class', 'body-base');
+          // Qué trozo es (p. ej. "hand"): "Tu semana" lo usa para saber qué
+          // músculo elegir al tocar una mano.
+          node.setAttribute('data-piece', id.replace(/-(left|right)$/, ''));
         } else {
           node.setAttribute('class', classFor(targets));
           node.setAttribute('data-muscle', targets.map(t => t.muscle).join(' '));
@@ -197,12 +208,15 @@
 
   // Figura en verde: los músculos de "active" en verde fuerte y los de
   // "planned" (si no están ya en verde fuerte) en verde apagado.
+  // El hombro lateral sale grande solo si está en "active" (lo principal):
+  // el lateral o el hombro entero ("Todo"); no si solo está en "planned" (secundarios).
   function greenSvg(side, active, planned) {
+    const bigSide = active.some(a => a.muscle === 'shoulders' && (a.part === 'side' || !a.part));
     return sideSvg(side, targets => {
       if (isOn(targets, active)) return 'body-zone is-on';
       if (isOn(targets, planned)) return 'body-zone is-planned';
       return 'body-zone';
-    });
+    }, undefined, 'body-svg', bigSide);
   }
 
   // "chest" o { muscle, part } → { muscle, part } (se quitan los vacíos).
@@ -252,17 +266,6 @@
     return box;
   }
 
-  // ---------- Dibujos de detalle de las partes de un músculo ----------
-  // Zoom de la misma figura sobre el músculo, con cada parte en su color
-  // según su orden en catalog.js: 1.ª verde, 2.ª amarillo, 3.ª azul (ver
-  // styles.css). La parte elegida va en color fuerte y las demás en su
-  // color apagado (sin parte = "Todo": todas fuertes).
-  // Se enseña cada lado donde se ve alguna parte (el hombro: frente y
-  // espalda). En brazos y piernas, solo el brazo o la pierna izquierda.
-  const ONE_LIMB = ['shoulders', 'biceps', 'triceps', 'forearms', 'quads', 'calves'];
-  // Lados del dibujo de detalle cuando no valen los dos: los gemelos se ven
-  // de frente solo como una tira fina; el detalle se entiende mejor de espaldas.
-  const DETAIL_SIDES = { calves: ['back'] };
   // ---------- Figura de "Tu semana" (portada) ----------
   // levels: { código de músculo: 0 | 1 | 2 } (0 o sin poner = gris,
   //   1 = verde suave, 2 = verde fuerte; ver workouts.weekLevel).
@@ -285,12 +288,37 @@
       const caption = document.createElement('span');
       caption.className = 'body-caption';
       caption.textContent = s === 'front' ? 'Frente' : 'Espalda';
-      part.append(sideSvg(s, classFor, undefined, 'body-svg', true), caption);
+      part.append(withUnderlay(sideSvg(s, classFor, undefined, 'body-svg', true)), caption);
       box.append(part);
     });
     return box;
   }
 
+  // Silueta de fondo, del gris de lo no entrenado (.week-under en styles.css):
+  // copia de todos los trozos, con un borde grueso, debajo de la figura. Tapa
+  // los huecos entre trozos, por donde se veía el fondo de la tarjeta; el
+  // frente tiene muchos más huecos y se veía más oscuro que la espalda. No se
+  // puede tocar (los toques van a los trozos de encima).
+  function withUnderlay(svg) {
+    const under = svgEl('g', { class: 'week-under', 'aria-hidden': 'true' });
+    svg.querySelectorAll(':scope > path').forEach(path => {
+      under.append(svgEl('path', { d: path.getAttribute('d') }));
+    });
+    svg.querySelector('defs').after(under);
+    return svg;
+  }
+
+  // ---------- Dibujos de detalle de las partes de un músculo ----------
+  // Zoom de la misma figura sobre el músculo, con cada parte en su color
+  // según su orden en catalog.js: 1.ª verde, 2.ª amarillo, 3.ª azul (ver
+  // styles.css). La parte elegida va en color fuerte y las demás en su
+  // color apagado (sin parte = "Todo": todas fuertes).
+  // Se enseña cada lado donde se ve alguna parte (el hombro: frente y
+  // espalda). En brazos y piernas, solo el brazo o la pierna izquierda.
+  const ONE_LIMB = ['shoulders', 'biceps', 'triceps', 'forearms', 'quads', 'calves'];
+  // Lados del dibujo de detalle cuando no valen los dos: los gemelos se ven
+  // de frente solo como una tira fina; el detalle se entiende mejor de espaldas.
+  const DETAIL_SIDES = { calves: ['back'] };
   const DETAIL_MARGIN = 1.8;   // aire alrededor del músculo (unidades de la figura)
   const MIN_RATIO = 0.75;      // ancho mínimo respecto al alto, para ver algo de alrededor
   const NARROW = { forearms: 0.5, quads: 0.5, calves: 0.5 };   // músculos largos y estrechos: zoom más alto
