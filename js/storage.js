@@ -6,9 +6,9 @@
  * Por eso todas las funciones son "async": el resto de la app ya espera
  * respuestas que pueden tardar.
  *
- * Forma de los datos guardados (versión 6):
+ * Forma de los datos guardados (versión 7):
  * {
- *   schemaVersion: 6,
+ *   schemaVersion: 7,
  *   profile: {                         // perfil (Ajustes); viaja en la copia
  *     name: "",                        // "" si no hay
  *     bodyWeightKg: null,              // peso corporal, SIEMPRE en kilos (o null)
@@ -29,6 +29,10 @@
  *       hidden: true,                  // opcional: máquina quitada de "Tus máquinas"
  *                                      // (su historial no se toca)
  *       note: "Sillín en el 5",        // opcional: "Nota de la máquina" (hasta 60 letras)
+ *       measure: "time",               // opcional: se apuntan segundos, no repeticiones
+ *                                      // (Plancha); sin él, repeticiones
+ *       perSide: true,                 // opcional: repeticiones (o segundos) por lado
+ *                                      // (Zancadas, Remo a una mano)
  *       createdAt: "..."
  *     }
  *   ],
@@ -45,6 +49,8 @@
  *           exerciseId: "x_...",       // a qué ejercicio del catálogo corresponde
  *           name: "Sentadilla",
  *           sets: [ { reps: 8, kg: 60, done: true }, ... ] },  // done: opcional, serie hecha (✓)
+ *                                      // en los ejercicios por tiempo: { reps: 0, kg: 0, seconds: 45 }
+ *                                      // (kg: lastre o peso opcional)
  *         { id: "e_...",               // un bloque de cardio: sin series (sets vacío)
  *           exerciseId: "x_...", name: "Cinta", sets: [],
  *           cardio: { seconds: 1500, distance: 3.2, speed: 8.5, incline: 2,
@@ -70,6 +76,9 @@
  *       entreno (los datos antiguos no cambian: no tenían cardio). Sube la
  *       versión para que una app sin actualizar no acepte una copia con
  *       cardio y lo pierda sin avisar.
+ *   7 → ejercicios por tiempo y por lado: "measure" y "perSide" en el
+ *       catálogo y "seconds" en las series (los datos antiguos no cambian:
+ *       siguen siendo repeticiones). Sube por lo mismo que la 6.
  *
  * Las fotos de los ejercicios NO van aquí: se guardan aparte en IndexedDB
  * (base "gymapp-photos"), con el id del ejercicio del catálogo como clave.
@@ -82,7 +91,7 @@
   const { nameKey } = window.GymApp.utils;
 
   const STORAGE_KEY = 'gymapp:data';
-  const SCHEMA_VERSION = 6;
+  const SCHEMA_VERSION = 7;
   const CUSTOM_SPLIT = 'custom';
   const NOTE_MAX = 60;   // letras de la "Nota de la máquina"
 
@@ -178,6 +187,14 @@
     return data;
   }
 
+  // Versión 6 → 7: llegan los ejercicios por tiempo y por lado. Lo antiguo
+  // sigue siendo por repeticiones y sin lado: no cambia nada más que el
+  // número de versión.
+  function migrateV6toV7(data) {
+    data.schemaVersion = 7;
+    return data;
+  }
+
   // Lo apuntado en un bloque de cardio: solo números mayores que 0 de la
   // lista CARDIO_KEYS (lo demás se quita), y done si está marcado.
   const CARDIO_KEYS = ['seconds', 'distance', 'speed', 'incline', 'level', 'floors', 'steps', 'calories', 'heartRate'];
@@ -213,6 +230,7 @@
     if (version < 4) migrateV3toV4(data);
     if (version < 5) migrateV4toV5(data);
     if (version < 6) migrateV5toV6(data);
+    if (version < 7) migrateV6toV7(data);
     data.profile = cleanProfile(data.profile);   // por si una copia lo trae estropeado
     return data;
   }
@@ -274,6 +292,9 @@
         // done (serie hecha, el ✓) solo se guarda si está marcada.
         sets: (ex.sets || []).map(s => {
           const set = { reps: Number(s.reps) || 0, kg: Number(s.kg) || 0 };
+          // seconds (ejercicios por tiempo) solo se guarda si hay tiempo.
+          const seconds = Math.round(Number(s.seconds));
+          if (seconds > 0) set.seconds = seconds;
           if (s.done === true) set.done = true;
           return set;
         })
@@ -348,10 +369,17 @@
     ['muscle', 'musclePart', 'secondaryMuscles', 'equipment', 'restSeconds', 'cardio'].forEach(field => {
       if (field in changes) entry[field] = changes[field];
     });
-    // hidden: escondida de "Tus máquinas" (solo se guarda si es true).
-    if ('hidden' in changes) {
-      if (changes.hidden === true) entry.hidden = true;
-      else delete entry.hidden;
+    // hidden: escondida de "Tus máquinas"; perSide: por lado (solo se
+    // guardan si son true).
+    ['hidden', 'perSide'].forEach(field => {
+      if (!(field in changes)) return;
+      if (changes[field] === true) entry[field] = true;
+      else delete entry[field];
+    });
+    // measure: "time" = por tiempo; cualquier otra cosa = repeticiones (sin campo).
+    if ('measure' in changes) {
+      if (changes.measure === 'time') entry.measure = 'time';
+      else delete entry.measure;
     }
     // note: "Nota de la máquina" (texto corto; vacía = sin nota).
     if ('note' in changes) {

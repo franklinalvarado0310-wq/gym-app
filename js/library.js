@@ -213,7 +213,8 @@
       ['Sentadilla goblet', 'dumbbell', 'vasti'],
       ['Zancadas con mancuernas', 'dumbbell', 'vasti'],
       ['Zancadas con barra', 'barbell', 'vasti'],
-      ['Sentadilla con peso corporal', 'bodyweight', 'vasti']
+      ['Sentadilla con peso corporal', 'bodyweight', 'vasti'],
+      ['Sentadilla en pared', 'bodyweight', 'vasti']
     ]),
     hamstrings: list([
       ['Peso muerto rumano con barra', 'barbell', null, ['glutes', 'lower_back', 'forearms']],
@@ -268,6 +269,30 @@
     ])
   };
 
+  // Ejercicios que se apuntan en segundos, no en repeticiones (aguantar
+  // una postura).
+  const TIMED = new Set([
+    'Plancha', 'Plancha lateral', 'Plancha de Copenhague', 'Sentadilla en pared',
+    'Colgarse de la barra', 'Paseo del granjero'
+  ]);
+
+  // Ejercicios que se hacen con un brazo o una pierna cada vez: las
+  // repeticiones (o los segundos) se apuntan por lado.
+  const PER_SIDE = new Set([
+    'Remo con mancuerna a una mano', 'Curl concentrado', 'Curl en banco Scott con mancuerna',
+    'Patada de tríceps', 'Extensión en polea a una mano con agarre invertido',
+    'Pronación y supinación con mancuerna', 'Flexión lateral con mancuerna', 'Leñador en polea',
+    'Press Pallof', 'Crunch oblicuo', 'Plancha lateral', 'Perro de caza (bird dog)',
+    'Puente de glúteos a una pierna', 'Patada de glúteo en polea', 'Patada de glúteo en máquina',
+    'Sentadilla búlgara con mancuernas', 'Subidas al cajón con mancuernas',
+    'Extensión de cuádriceps a una pierna', 'Zancadas con mancuernas', 'Zancadas con barra',
+    'Curl femoral de pie', 'Curl femoral en polea', 'Elevación de talones a una pierna',
+    'Aducción en polea', 'Zancada lateral con mancuernas', 'Zancada lateral',
+    'Plancha de Copenhague', 'Aducción tumbado de lado', 'Abducción en polea',
+    'Abducción tumbado de lado', 'Almeja (clamshell) con banda', 'Abducción de pie con banda',
+    'Patada de perro (fire hydrant)'
+  ]);
+
   // Máquinas de cardio (de catalog.js), en la sección "Cardio": muscle es
   // "cardio" y "cardio" dice qué máquina es. "Otra máquina de cardio" no va
   // aquí: su nombre lo escribe el usuario.
@@ -276,14 +301,19 @@
     .filter(m => m.code !== catalogInfo.OTHER_MACHINE)
     .map(m => ({ name: m.label, equipment: null, part: null, secondary: [], cardio: m.code, note: m.note || '' }));
 
-  // Todos los recomendados en una lista: [{ name, key, muscle, part, equipment }]
-  // (los de cardio, además, con cardio y note).
+  // Todos los recomendados en una lista: [{ name, key, muscle, part, equipment,
+  // measure, perSide }] (measure: "time" o null; los de cardio, además, con
+  // cardio y note).
   // Al añadir uno se busca por su nombre exacto (sin mirar mayúsculas ni
   // tildes): "Bicicleta" sigue siendo de Abdominales y solo "Bicicleta
   // estática" es cardio.
   const ALL = [
     ...Object.entries(LIBRARY).flatMap(([muscle, items]) =>
-      items.map(item => ({ ...item, muscle, key: nameKey(item.name) }))),
+      items.map(item => ({
+        ...item, muscle, key: nameKey(item.name),
+        measure: TIMED.has(item.name) ? 'time' : null,
+        perSide: PER_SIDE.has(item.name)
+      }))),
     ...CARDIO_ITEMS.map(item => ({ ...item, muscle: catalogInfo.CARDIO, key: nameKey(item.name) }))
   ];
 

@@ -538,6 +538,29 @@
   //          onHideExercise(catalogId, name, isMachine) (quitarlo de "Tus ejercicios" / "Tus máquinas")
   function showWorkout(view, actions, options = {}) {
     const { workout, lastTimes, details, suggestions, recommended, sections } = view;
+    // Filtro de equipo de "Recomendados" (null = Todo), el mismo en todas
+    // las secciones; al cambiarlo se vuelven a dibujar sus listas.
+    let recEquip = C.EQUIPMENT.some(e => e.code === view.recEquipment) ? view.recEquipment : null;
+    const listUpdaters = [];
+    function setRecEquip(code) {
+      recEquip = code;
+      if (actions.onRecEquipment) actions.onRecEquipment(code);
+      listUpdaters.forEach(update => update());
+    }
+
+    // Botones "Equipo: Todo · Máquina · Barra…" encima de Recomendados: solo
+    // los equipos que hay en esa sección (y el elegido, aunque no haya).
+    function equipFilter(items) {
+      const present = C.EQUIPMENT.filter(e => e.code === recEquip || items.some(r => r.equipment === e.code));
+      if (present.length < 2 && !recEquip) return null;
+      const chip = (code, text) => el('button', {
+        class: 'equip-chip' + (recEquip === code ? ' is-on' : ''), type: 'button',
+        'aria-pressed': String(recEquip === code), onclick: () => { if (recEquip !== code) setRecEquip(code); }
+      }, text);
+      return el('div', { class: 'equip-filter', role: 'group', 'aria-label': 'Filtrar por equipo' },
+        el('span', { class: 'equip-filter-label', text: 'Equipo:' }),
+        chip(null, 'Todo'), present.map(e => chip(e.code, e.label)));
+    }
     const isCardioWorkout = workout.split === C.CARDIO;
     const hasCardioSection = sections.some(s => s.muscle === C.CARDIO);
     // "2 ejercicios" o, en un entreno solo de cardio, "2 máquinas".
@@ -812,12 +835,21 @@
         } else {
           // "Sin músculo": todos tus ejercicios, sin Recomendados.
           const mine = (section ? suggestions.filter(s => s.muscle === section) : suggestions).filter(match);
-          const recs = section ? recommended.filter(r => r.muscle === section && match(r)) : [];
+          // Recomendados: con el filtro de equipo (al escribir no se filtra:
+          // se busca en todos).
+          const allRecs = section ? recommended.filter(r => r.muscle === section && match(r)) : [];
+          const recs = typed || !recEquip ? allRecs : allRecs.filter(r => r.equipment === recEquip);
+          const equipName = recEquip ? C.equipmentLabel(recEquip) : '';
           main = [
             mine.length ? [listTitle('Tus ejercicios'), el('div', { class: 'suggestions' }, mine.map(s => myRow(s, section, !section)))] : null,
-            recs.length === 0 ? null
-              : typed ? [listTitle('Recomendados'), recGroups(recs, section)]
-              : recFold('Recomendados (' + recs.length + ')', recOpen(section), recToggle(section), recGroups(recs, section))
+            allRecs.length === 0 ? null
+              : typed ? [listTitle('Recomendados'), recGroups(allRecs, section)]
+              : recFold('Recomendados (' + (recs.length === allRecs.length ? allRecs.length : recs.length + ' de ' + allRecs.length) + ')',
+                  recOpen(section), recToggle(section), [
+                    equipFilter(allRecs),
+                    recs.length ? recGroups(recs, section)
+                      : el('p', { class: 'rec-empty', text: 'Ningún recomendado de ' + label.toLowerCase() + ' con ' + equipName.toLowerCase() + '. Toca "Todo" para verlos todos.' })
+                  ])
           ];
         }
         // Al escribir: también los que coinciden de otras secciones (se
@@ -838,6 +870,7 @@
             : null));
       }
       nameInput.addEventListener('input', update);
+      listUpdaters.push(update);
       update();
       return el('div', { class: 'add-exercise-box' }, form, lists);
     }
@@ -1012,7 +1045,17 @@
 
   // "Última vez · fecha" + lo que se hizo; si nunca, una ayuda corta (help).
   // Texto pequeño y gris (no es una casilla).
+  // Si no hay "Última vez", la ayuda corta; showHelp(false) la esconde (en
+  // cuanto hay una serie con ✓ o la máquina tiene ✓ Hecho) y showHelp(true)
+  // la vuelve a enseñar.
   function lastTimeLine(lastTime, help) {
+    const line = lastTimeLineEl(lastTime, help);
+    line.showHelp = visible => {
+      if (line.classList.contains('last-time-none')) line.style.display = visible ? '' : 'none';
+    };
+    return line;
+  }
+  function lastTimeLineEl(lastTime, help) {
     return lastTime
       ? el('div', { class: 'last-time' },
           el('span', { class: 'last-time-label', text: 'Última vez · ' + lastTime.dateText }),
@@ -1225,7 +1268,9 @@
     const current = {
       muscle: (info && info.muscle) || null,
       musclePart: (info && info.musclePart) || null,
-      equipment: (info && info.equipment) || null
+      equipment: (info && info.equipment) || null,
+      measure: (info && info.measure) || 'reps',
+      perSide: Boolean(info && info.perSide)
     };
 
     const toggle = el('button', { class: 'tags-btn', type: 'button' });
@@ -1277,6 +1322,23 @@
       return { wrap, fill };
     }
 
+    // Dos o tres botones juntos, uno encendido (cómo se apunta). Al elegir
+    // otro se guarda y la pantalla se vuelve a dibujar (cambian las casillas).
+    function choiceField(field, label, sub, options) {
+      const buttons = options.map(o => el('button', {
+        class: 'segmented-btn' + (o.value === current[field] ? ' is-on' : ''), type: 'button',
+        'aria-pressed': String(o.value === current[field]),
+        onclick: () => {
+          if (o.value === current[field]) return;
+          run(() => actions.onUpdateDetails(ex.exerciseId, { [field]: o.value }));
+        }
+      }, o.text));
+      return el('div', { class: 'field choice-field' },
+        el('span', { text: label }),
+        el('span', { class: 'segmented', role: 'group', 'aria-label': label }, buttons),
+        sub ? el('span', { class: 'field-hint', text: sub }) : null);
+    }
+
     const partField = selectField('musclePart', 'Parte', [], 'Todo');
     const partDiagramSlot = el('div', { class: 'part-diagram-slot' });
     const editor = el('div', { class: 'details-editor' },
@@ -1284,6 +1346,10 @@
       partField.wrap,
       partDiagramSlot,
       selectField('equipment', 'Equipo', C.EQUIPMENT).wrap,
+      choiceField('measure', 'Se apunta en', 'Segundos: para aguantar una postura, como la plancha', [
+        { value: 'reps', text: 'Repeticiones' }, { value: 'time', text: 'Segundos' }]),
+      choiceField('perSide', 'Por lado', 'Sí: un brazo o una pierna cada vez; apuntas las de un lado', [
+        { value: false, text: 'No' }, { value: true, text: 'Sí' }]),
       el('button', {
         class: 'btn btn-secondary btn-block', type: 'button',
         onclick: () => { editor.hidden = true; }
@@ -1298,13 +1364,27 @@
 
   function exerciseCard({ ex, lastTime, info, openDetails, actions, run, onDetailsChanged }) {
     const details = detailsBlock({ ex, info, openDetails, actions, run, onDetailsChanged });
+    // Cómo se apunta: repeticiones o segundos (por tiempo); el peso es
+    // "lastre" (opcional) en los de peso corporal.
+    const timed = Boolean(info && info.measure === 'time');
+    const ballast = Boolean(info && info.equipment === 'bodyweight');
+    const amountField = timed ? 'seconds' : 'reps';
+    const lastLine = lastTimeLine(lastTime, timed ? 'Apunta los segundos y pulsa ✓'
+      : ballast ? 'Apunta tus repeticiones y pulsa ✓ (el lastre es opcional)'
+      : 'Apunta tus series y pulsa ✓');
+    // La ayuda corta se va en cuanto hay alguna serie marcada.
+    const syncHelp = () => lastLine.showHelp(!rows.some(r => r.classList.contains('is-done')));
     const rows = ex.sets.map((set, index) => {
-      const repsInput = numberInput(set.reps, 'numeric', 'Repeticiones de la serie ' + (index + 1));
+      const n = index + 1;
+      const repsInput = timed
+        ? numberInput(set.seconds, 'numeric', 'Segundos de la serie ' + n)
+        : numberInput(set.reps, 'numeric', 'Repeticiones de la serie ' + n);
       // El peso se guarda en kilos y se ve en las unidades del perfil (kg o lb).
-      const kgInput = numberInput(set.kg, 'decimal', 'Peso de la serie ' + (index + 1) + ' en ' + U.get(), U.display);
+      const kgInput = numberInput(set.kg, 'decimal',
+        (ballast ? 'Lastre de la serie ' : 'Peso de la serie ') + n + ' en ' + U.get(), U.display);
 
       // Al terminar de escribir, se guarda y se muestra el número "limpio".
-      [[repsInput, 'reps'], [kgInput, 'kg']].forEach(([input, field]) => {
+      [[repsInput, amountField], [kgInput, 'kg']].forEach(([input, field]) => {
         input.addEventListener('change', async () => {
           const saved = await run(() => actions.onUpdateSet(ex.id, index, field, input.value));
           if (saved !== undefined) input.value = field === 'kg' ? U.display(saved) : W.displayNumber(saved);
@@ -1322,6 +1402,7 @@
           if (done === undefined) return;
           row.classList.toggle('is-done', done);
           doneBtn.setAttribute('aria-pressed', String(done));
+          syncHelp();
         }
       }, '✓');
 
@@ -1337,6 +1418,7 @@
       );
       return row;
     });
+    syncHelp();
 
     // Arriba, a todo lo ancho (para que quepan en un móvil estrecho): el
     // nombre (abre "Ver ejercicio") y, debajo, músculo y equipo (✎ los cambia).
@@ -1353,15 +1435,16 @@
       el('div', { class: 'exercise-info' },
         details.figure,
         el('div', { class: 'exercise-info-main' },
-          lastTimeLine(lastTime, 'Apunta tus series y pulsa ✓')
+          lastLine
         ),
         photoSlot({ ex, actions, run })
       ),
       noteField(ex, info, actions, run),
       ex.sets.length
         ? el('div', { class: 'set-row set-head' },
-            el('span', { text: 'Serie' }), el('span', { text: 'Reps' }),
-            el('span', { text: U.columnLabel() }), el('span'), el('span'))
+            el('span', { text: 'Serie' }),
+            el('span', { text: (timed ? 'Seg' : 'Reps') + (info && info.perSide ? '/lado' : '') }),
+            el('span', { text: ballast ? 'Lastre ' + U.get() : U.columnLabel() }), el('span'), el('span'))
         : null,
       rows,
       el('button', {
@@ -1466,6 +1549,8 @@
       return el('label', { class: 'cardio-field' }, el('span', { class: 'cardio-label', text: label }), input);
     });
 
+    const lastLine = lastTimeLine(lastTime, 'Apunta al menos el tiempo y pulsa ✓ Hecho');
+
     // ✓ Hecho: sin tiempo no se marca. No empieza el descanso.
     const doneBtn = el('button', {
       class: 'btn btn-block cardio-done-btn', type: 'button',
@@ -1488,6 +1573,7 @@
     function setDone(done) {
       card.classList.toggle('is-done', done);
       doneBtn.setAttribute('aria-pressed', String(done));
+      lastLine.showHelp(!done);
     }
 
     const card = el('section', { class: 'card exercise cardio-card' },
@@ -1502,7 +1588,7 @@
       ),
       // "Última vez" y, a la derecha, la foto de la máquina.
       el('div', { class: 'exercise-info' },
-        el('div', { class: 'exercise-info-main' }, lastTimeLine(lastTime, 'Apunta al menos el tiempo y pulsa ✓ Hecho')),
+        el('div', { class: 'exercise-info-main' }, lastLine),
         photoSlot({ ex, actions, run })
       ),
       noteField(ex, info, actions, run),
@@ -1740,8 +1826,11 @@
   // progress: ver workouts.getExerciseView (null si nunca se ha hecho).
 
   // Un valor de la gráfica en texto: "100 kg", "220,5 lb" o "15 reps".
+  // Por tiempo: "1 min 30 s"; por lado: "12 reps por lado".
   function progressValueText(progress, value) {
-    return progress.byReps ? value + ' reps' : U.format(value);
+    const side = progress.perSide ? ' por lado' : '';
+    if (progress.kind === 'time') return W.secondsText(value) + side;
+    return progress.byReps ? value + ' reps' + side : U.format(value);
   }
 
   function progressSection(progress) {
@@ -1758,28 +1847,90 @@
       block.append(el('p', { class: 'muscle-line dim',
         text: 'Haz este ejercicio en un entreno más para ver la gráfica.' }));
     } else {
-      block.append(progressChart({
+      const weightChart = () => progressChart({
         points,
-        title: progress.byReps ? 'Repeticiones máximas por entreno' : 'Peso máximo por entreno (' + U.get() + ')',
+        title: (progress.kind === 'time' ? 'Más tiempo por entreno (segundos)'
+          : progress.byReps ? 'Repeticiones máximas por entreno'
+          : 'Peso máximo por entreno (' + U.get() + ')') + (progress.perSide && progress.kind !== 'weight' ? ', por lado' : ''),
         // Valores en las unidades que se ven (kg o lb).
-        shown: v => (progress.byReps ? v : U.fromKg(v)),
+        shown: v => (progress.kind === 'weight' ? U.fromKg(v) : v),
+        integer: progress.kind !== 'weight',
         text: v => progressValueText(progress, v)
-      }));
+      });
+      const rm = progress.oneRm;
+      if (rm && rm.points.length > 1) block.append(chartSwitch(weightChart, () => progressChart({
+        points: rm.points,
+        title: '1RM estimado por entreno (' + U.get() + ')',
+        shown: v => Math.round(U.fromKg(v)),
+        text: oneRmText,
+        integer: true
+      })));
+      else block.append(weightChart());
     }
     block.append(recordCards(progress));
+    if (progress.oneRm) {
+      block.append(el('p', { class: 'muscle-line dim one-rm-note',
+        text: 'El 1RM es lo que podrías levantar una sola vez, calculado con tus series de 1 a 12 repeticiones. Es una estimación: no intentes levantarlo sin ayuda.' }));
+    }
     return block;
   }
 
-  // Récords: peso máximo y mejor serie (o más repeticiones, en peso corporal).
+  // 1RM en texto, redondeado (es un cálculo aproximado): "93 kg", "205 lb".
+  function oneRmText(kg) {
+    return Math.round(U.fromKg(kg)) + ' ' + U.get();
+  }
+
+  // Dos botones encima de la gráfica: "Peso máximo" (al entrar) y
+  // "1RM estimado". Cambiar de botón cambia solo la gráfica.
+  function chartSwitch(weightChart, oneRmChart) {
+    const box = el('div', { class: 'chart-switch' });
+    let chart = weightChart();
+    const buttons = [['Peso máximo', weightChart], ['1RM estimado', oneRmChart]].map(([text, make], i) =>
+      el('button', {
+        class: 'segmented-btn' + (i === 0 ? ' is-on' : ''), type: 'button', 'aria-pressed': String(i === 0),
+        onclick: () => {
+          buttons.forEach((b, j) => {
+            b.classList.toggle('is-on', j === i);
+            b.setAttribute('aria-pressed', String(j === i));
+          });
+          const next = make();
+          chart.replaceWith(next);
+          chart = next;
+        }
+      }, text));
+    box.append(el('div', { class: 'segmented chart-tabs', role: 'group', 'aria-label': 'Qué enseña la gráfica' }, buttons), chart);
+    return box;
+  }
+
+  // Récords: peso máximo y mejor serie; en peso corporal, más repeticiones
+  // y más lastre (si se ha usado); por tiempo, más tiempo.
   function recordCards(progress) {
     const r = progress.records;
     const card = recordCard;
-    const setText = rec => U.format(rec.kg) + ' × ' + rec.reps;
+    const side = progress.perSide ? ' por lado' : '';
+    const setText = rec => U.format(rec.kg) + ' × ' + rec.reps + side;
+    if (progress.kind === 'time') {
+      return el('div', { class: 'record-cards' },
+        card('Más tiempo', W.secondsText(r.maxTime.seconds) + side, r.maxTime.date));
+    }
     return el('div', { class: 'record-cards' },
       progress.byReps
-        ? card('Más repeticiones', r.maxReps.reps + ' reps', r.maxReps.date)
+        ? [card('Más repeticiones', r.maxReps.reps + ' reps' + side, r.maxReps.date),
+           r.maxBallast ? card('Más lastre', U.format(r.maxBallast.kg), r.maxBallast.date) : null]
         : [card('Peso máximo', U.format(r.maxWeight.kg), r.maxWeight.date),
-           card('Mejor serie', setText(r.bestSet), r.bestSet.date)]);
+           card('Mejor serie', setText(r.bestSet), r.bestSet.date),
+           progress.oneRm ? oneRmCard(progress.oneRm.record, side) : null]);
+  }
+
+  // Tarjeta "1RM estimado" a todo lo ancho: "93 kg  con 70 kg × 10".
+  // side: " por lado" en los ejercicios por lado.
+  function oneRmCard(rec, side = '') {
+    return el('div', { class: 'record-card record-card-wide' },
+      el('span', { class: 'record-label', text: '1RM estimado' }),
+      el('span', { class: 'record-value-line' },
+        el('strong', { class: 'record-value', text: oneRmText(rec.value) }),
+        el('span', { class: 'record-from', text: 'con ' + U.format(rec.kg) + ' × ' + rec.reps + side })),
+      el('span', { class: 'record-date', text: W.shortDate(rec.date) }));
   }
 
   // "Tu progreso" de una máquina de cardio: minutos por día (total de la
@@ -1826,11 +1977,13 @@
   }
 
   // Marcas de un eje con números redondos (1, 2, 2,5 o 5 × 10ⁿ).
-  function niceTicks(min, max) {
+  // integer: solo números enteros (sin 92,5).
+  function niceTicks(min, max, integer = false) {
     if (min === max) { min = Math.max(0, min - 1); max = max + 1; }
     const rough = (max - min) / 3;
     const mag = 10 ** Math.floor(Math.log10(rough));
-    const step = [1, 2, 2.5, 5, 10].map(f => f * mag).find(s => s >= rough);
+    const step = [1, 2, 2.5, 5, 10].map(f => f * mag)
+      .find(s => s >= rough && (!integer || Number.isInteger(s))) || 1;
     const from = Math.floor(min / step) * step;
     const to = Math.ceil(max / step) * step;
     const ticks = [];
@@ -1843,7 +1996,8 @@
   // enseña su fecha y valor debajo.
   // points: [{ date, value }] (lo guardado); shown(value): número del eje
   // (kg o lb, minutos...); text(value): el valor en texto ("100 kg", "25 min").
-  function progressChart({ points, title, shown, text }) {
+  // integer: eje vertical solo con números enteros.
+  function progressChart({ points, title, shown, text, integer = false }) {
     const NS = 'http://www.w3.org/2000/svg';
     const svgEl = (tag, attrs) => {
       const node = document.createElementNS(NS, tag);
@@ -1853,7 +2007,7 @@
     const pts = points.map(p => ({ ...p, y: shown(p.value), t: Date.parse(p.date) }));
 
     const Wd = 320, Ht = 180, left = 40, right = 14, top = 22, bottom = 26;
-    const ticks = niceTicks(Math.min(...pts.map(p => p.y)), Math.max(...pts.map(p => p.y)));
+    const ticks = niceTicks(Math.min(...pts.map(p => p.y)), Math.max(...pts.map(p => p.y)), integer);
     const yMin = ticks[0], yMax = ticks[ticks.length - 1];
     const t0 = pts[0].t, t1 = pts[pts.length - 1].t;
     const x = t => left + (t - t0) / (t1 - t0) * (Wd - left - right);

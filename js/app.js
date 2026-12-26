@@ -20,7 +20,7 @@
   const { countText } = window.GymApp.utils;
 
   // Versión que se ve en Ajustes. Subirla al publicar cambios visibles.
-  const APP_VERSION = '1.8';
+  const APP_VERSION = '1.9';
 
   // Correo al que llega "Enviar opinión". Vacío = aún sin poner: el botón
   // avisa de que no está disponible. (Será público: sale en la app y en GitHub.)
@@ -60,7 +60,10 @@
   async function showWorkout(id, options = {}) {
     const redraw = (opts = {}) => showWorkout(id, opts);
     const view = await workouts.getWorkoutView(id);
+    // Filtro de equipo de "Recomendados" (se recuerda en este móvil).
+    view.recEquipment = (await storage.getDeviceSettings()).recEquipment || null;
     ui.showWorkout(view, {
+      onRecEquipment: code => storage.setDeviceSetting('recEquipment', code),
       // muscle: la sección donde se añade (null = "Sin músculo").
       onAddExercise: async (name, muscle) => {
         const added = await workouts.addExercise(id, name, muscle);
@@ -101,6 +104,9 @@
         const saved = await catalog.updateDetails(catalogId, changes);
         if ('muscle' in changes) {
           await workouts.addMuscle(id, saved.muscle);
+          await redraw({ openDetailsFor: catalogId, openMuscle: saved.muscle });
+        } else if ('measure' in changes || 'perSide' in changes || 'equipment' in changes) {
+          // Cambian las casillas de las series (segundos, "por lado", lastre).
           await redraw({ openDetailsFor: catalogId, openMuscle: saved.muscle });
         }
         return saved;
@@ -170,10 +176,13 @@
   // Aviso al batir un récord al marcar ✓ (ver workouts.checkRecord).
   function celebrateRecord(record) {
     if (!record) return;
+    const side = record.perSide ? ' por lado' : '';
     const text = {
       weight: '🏆 ¡Nuevo récord en ' + record.name + '!\n' + units.format(record.kg),
-      set: '🏆 ¡Nueva mejor serie en ' + record.name + '!\n' + units.format(record.kg) + ' × ' + record.reps,
-      reps: '🏆 ¡Nuevo récord en ' + record.name + '!\n' + record.reps + ' repeticiones',
+      set: '🏆 ¡Nueva mejor serie en ' + record.name + '!\n' + units.format(record.kg) + ' × ' + record.reps + side,
+      reps: '🏆 ¡Nuevo récord en ' + record.name + '!\n' + record.reps + ' repeticiones' + side,
+      ballast: '🏆 ¡Nuevo récord en ' + record.name + '!\n' + units.format(record.kg) + ' de lastre',
+      hold: '🏆 ¡Nuevo récord en ' + record.name + '!\nMás tiempo: ' + workouts.secondsText(record.seconds) + side,
       time: '🏆 ¡Nuevo récord en ' + record.name + '!\nMás tiempo: ' + workouts.cardioValueText('time', record.seconds),
       distance: '🏆 ¡Nuevo récord en ' + record.name + '!\nMás distancia: ' + workouts.cardioValueText('distance', record.distance),
       both: '🏆 ¡Nuevo récord en ' + record.name + '!\n' + workouts.cardioValueText('time', record.seconds) + ' · ' + workouts.cardioValueText('distance', record.distance)

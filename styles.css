@@ -444,6 +444,10 @@ main {
   background: var(--bg);
   border-radius: var(--radius);
 }
+/* Cómo se apunta (Repeticiones / Segundos, Por lado): botones a todo lo ancho */
+.choice-field .segmented { width: 100%; background: var(--surface); }
+.choice-field .segmented-btn { flex: 1; padding: 0 6px; }
+.choice-field .field-hint { font-size: 0.85rem; }
 .select {
   width: 100%;
   min-height: var(--tap);
@@ -885,6 +889,13 @@ button.settings-row:active, a.settings-row:active { background: var(--surface-2)
 .record-label { font-size: 0.8rem; color: var(--text-dim); }
 .record-value { font-size: 1.15rem; }
 .record-date { font-size: 0.8rem; color: var(--text-dim); }
+/* 1RM estimado: tarjeta a todo lo ancho, botones de la gráfica y nota */
+.record-card-wide { grid-column: 1 / -1; }
+.record-value-line { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.record-from { font-size: 0.85rem; color: var(--text-dim); }
+.chart-tabs { margin: 0 0 10px; }
+.chart-tabs .segmented-btn { flex: 1; }
+.one-rm-note { margin-top: 10px; font-size: 0.85rem; }
 
 /* Aviso de récord (más llamativo que el normal) */
 .toast-record { border-color: var(--warning); font-weight: 700; width: max-content; text-align: center; white-space: pre-line; }
@@ -1033,3 +1044,14 @@ body.has-rest-bar .toast { bottom: calc(16px + var(--rest-bar-h) + env(safe-area
 }
 .help-steps { margin: 0; padding: 0 16px 16px 40px; display: grid; gap: 10px; line-height: 1.5; }
 .help-steps li::marker { color: var(--accent); font-weight: 700; }
+
+/* Filtro de equipo de "Recomendados" (Todo · Máquina · Barra…) */
+.equip-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 10px; }
+.equip-filter-label { color: var(--text-dim); font-size: 0.9rem; margin-right: 2px; }
+.equip-chip {
+  min-height: 40px; padding: 0 14px; border-radius: 20px;
+  border: 1px solid var(--surface-2); background: var(--bg); color: var(--text);
+  font: inherit; font-size: 0.9rem; cursor: pointer;
+}
+.equip-chip.is-on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+.rec-empty { color: var(--text-dim); font-size: 0.9rem; margin: 4px 2px 8px; }

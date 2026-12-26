@@ -21,6 +21,9 @@
         'Cada fila es una serie: escribe las repeticiones (Reps) y el peso (kg o lb).',
         'Al terminar la serie, toca ✓: la fila se pone verde y empieza el descanso.',
         '"+ Añadir serie" copia la serie anterior. La ✕ de la fila la borra.',
+        'En los ejercicios por tiempo, como la Plancha, se apuntan segundos (Seg) en vez de repeticiones: 90 es minuto y medio. Para cambiar cómo se apunta un ejercicio, toca la línea de su músculo (✎) › "Se apunta en".',
+        'En los ejercicios con tu peso corporal (Dominadas, Flexiones, Fondos…), la columna del peso es "Lastre": déjala vacía o apunta el peso que añades (cinturón, chaleco…).',
+        'En los ejercicios por lado (Zancadas, Remo a una mano…) la columna dice "Reps/lado": apunta las repeticiones de UN lado (si haces 10 con cada pierna, escribe 10).',
         'Encima de las series verás lo que hiciste la última vez en ese ejercicio.'
       ]
     },
@@ -30,6 +33,7 @@
         'Toca el nombre de un músculo para abrirlo. Debajo verás "Tus ejercicios" (los que ya has hecho) y "Recomendados".',
         'Toca el + para añadir uno. ¿No está? Escribe su nombre y toca "Añadir".',
         'La ⓘ de un recomendado te enseña qué músculos trabaja y cómo se hace.',
+        'Dentro de "Recomendados", los botones de "Equipo" (Máquina, Barra, Mancuernas…) enseñan solo los de ese equipo; "Todo" los enseña todos. El móvil recuerda lo que elijas.',
         '"Quitar" (en la tarjeta) lo quita del entreno de hoy. La ✕ de "Tus ejercicios" lo quita de tu lista; tus entrenos anteriores no se borran.'
       ]
     },
@@ -37,7 +41,7 @@
       title: 'El descanso',
       steps: [
         'Al tocar ✓ en una serie, empieza la cuenta atrás abajo de la pantalla.',
-        'El cronómetro de cada ejercicio (al lado de "Quitar") abre un panel para elegir el tiempo y tocar "Comenzar". Cada ejercicio recuerda su último tiempo.',
+        'El botón "⏱ Descanso" de cada ejercicio abre un panel para elegir el tiempo y tocar "Comenzar". Cada ejercicio recuerda su último tiempo.',
         'En la barra de abajo, −15 y +15 cambian el tiempo y "Saltar" quita el descanso.',
         'Al terminar suenan tres pitidos. Si no quieres que empiece solo: Ajustes › Descanso › "Empezar al marcar una serie" en No.',
         'Deja la pantalla encendida durante el descanso: con el móvil bloqueado puede que no suene.'
@@ -58,6 +62,7 @@
         'Toca el nombre de un ejercicio (el que lleva ›) para abrir su ficha.',
         'En "Tu progreso" verás una gráfica de tu peso máximo cada día (en cardio, minutos y distancia). Hace falta haberlo hecho al menos dos días.',
         'Debajo, tus récords: peso máximo y mejor serie (en cardio, más tiempo y más distancia).',
+        'En "Tu progreso" verás también tu 1RM estimado: el peso que podrías levantar una sola vez, calculado con tus series. Es solo una estimación.',
         'Si al tocar ✓ superas un récord, sale un aviso con 🏆.',
         'En la portada, "Tu semana" pinta cada músculo según las series que le has hecho esa semana (de lunes a domingo): verde suave de 1 a 9 y verde fuerte 10 o más. Toca un músculo para ver sus series y usa ‹ › para ver otras semanas.'
       ]

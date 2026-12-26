@@ -202,7 +202,7 @@
       split: original.split,
       muscles: original.muscles,
       exercises: original.exercises.map(ex => {
-        const copy = { exerciseId: ex.exerciseId, name: ex.name, sets: ex.sets.map(s => ({ reps: s.reps, kg: s.kg })) };
+        const copy = { exerciseId: ex.exerciseId, name: ex.name, sets: ex.sets.map(s => ({ reps: s.reps, kg: s.kg, seconds: s.seconds })) };
         // Cardio: los mismos números, sin el ✓.
         if (ex.cardio) {
           const { done, ...values } = ex.cardio;
@@ -263,10 +263,10 @@
   }
 
   // ¿Tiene algo apuntado un ejercicio del entreno? Pesas: alguna serie con
-  // repeticiones o peso. Cardio: algún dato.
+  // repeticiones, segundos o peso. Cardio: algún dato.
   function exerciseHasData(ex) {
     if (ex.cardio) return cardioHasData(ex.cardio);
-    return ex.sets.some(s => s.reps > 0 || s.kg > 0);
+    return ex.sets.some(s => setHasWork(s) || s.kg > 0);
   }
 
   // ¿Tiene algo apuntado el entreno?
@@ -336,6 +336,55 @@
     return integer ? Math.round(n) : Math.round(n * 100) / 100;
   }
 
+  // ---------- Cómo se mide un ejercicio ----------
+  // Por repeticiones (lo normal), por tiempo (measure "time": Plancha) y,
+  // en los dos casos, por lado (perSide: Zancadas). Los de peso corporal
+  // (equipo "Peso corporal") apuntan el peso como lastre opcional.
+
+  const MAX_SET_SECONDS = 3600;   // una serie por tiempo: 1 hora como mucho
+
+  const isTimed = entry => Boolean(entry) && entry.measure === 'time';
+  const isBodyweight = entry => Boolean(entry) && entry.equipment === 'bodyweight';
+
+  // ¿Tiene la serie algo hecho? (repeticiones o segundos)
+  const setHasWork = s => s.reps > 0 || s.seconds > 0;
+
+  // Segundos en texto: "45 s", "2 min", "1 min 30 s".
+  function secondsText(total) {
+    const min = Math.floor(total / 60), sec = Math.round(total % 60);
+    if (min === 0) return sec + ' s';
+    return sec ? min + ' min ' + sec + ' s' : min + ' min';
+  }
+
+  // Segundos en la casilla: 90 -> "1:30"; 45 -> "45"; 0 -> "".
+  function secondsInput(total) {
+    if (!total) return '';
+    const min = Math.floor(total / 60), sec = total % 60;
+    return min ? min + ':' + String(sec).padStart(2, '0') : String(sec);
+  }
+
+  // Lo escrito en la casilla de segundos: "45" (segundos) o "1:30"
+  // (minutos y segundos).
+  function parseSeconds(raw) {
+    const text = String(raw).trim();
+    // "1:30", "1:5" o, con coma o punto, solo con dos cifras: "1,30", "1.30".
+    const clock = text.match(/^(\d+)(?::(\d{1,2})|[.,](\d{2}))$/);
+    if (clock) return Number(clock[1]) * 60 + Math.min(59, Number(clock[2] || clock[3]));
+    return parseNumber(text, { integer: true });
+  }
+
+  // Una serie en texto, según cómo se mide el ejercicio (entry del catálogo):
+  // "8 × 60 kg", "8 reps", "10 por lado con 20 kg", "12 reps por lado",
+  // "8 reps + 10 kg de lastre", "45 s", "45 s por lado", "1 min con 10 kg".
+  function setText(set, entry) {
+    const side = entry && entry.perSide ? ' por lado' : '';
+    const kg = set.kg > 0 ? units.format(set.kg) : '';
+    if (isTimed(entry)) return secondsText(set.seconds || 0) + side + (kg ? ' con ' + kg : '');
+    if (!kg) return set.reps + ' reps' + side;
+    if (isBodyweight(entry)) return set.reps + ' reps' + side + ' + ' + kg + ' de lastre';
+    return side ? set.reps + side + ' con ' + kg : set.reps + ' × ' + kg;
+  }
+
   // Número para mostrar: 62.5 -> "62,5"; 0 -> "" (casilla vacía)
   function displayNumber(n) {
     return n ? String(n).replace('.', ',') : '';
@@ -376,7 +425,8 @@
         entry = await storage.updateCatalogExercise(entry.id, { cardio: recommended.cardio });
       } else if (recommended) {
         entry = await storage.updateCatalogExercise(entry.id, {
-          muscle: recommended.muscle, musclePart: recommended.part, equipment: recommended.equipment
+          muscle: recommended.muscle, musclePart: recommended.part, equipment: recommended.equipment,
+          measure: recommended.measure || 'reps', perSide: recommended.perSide === true
         });
       } else if (created && muscle === CARDIO) {
         entry = await storage.updateCatalogExercise(entry.id, { cardio: catalogInfo.OTHER_MACHINE });
@@ -559,29 +609,32 @@
       const mine = w.exercises.filter(e => e.exerciseId === exerciseId);
       const blocks = mine.filter(e => cardioHasData(e.cardio)).map(e => e.cardio);
       if (blocks.length) return { date: w.date, blocks };
-      const ex = mine.find(e => e.sets.some(s => s.reps > 0));
+      const ex = mine.find(e => e.sets.some(setHasWork));
       if (ex) return { date: w.date, sets: ex.sets };
     }
     return null;
   }
 
   // Series en texto: "3 series: 8 × 60 kg" o "8 × 60 kg, 6 × 62,5 kg"
-  // (en libras si el perfil está en libras).
-  function formatSets(sets) {
-    const valid = sets.filter(s => s.reps > 0);
+  // (en libras si el perfil está en libras). entry: el ejercicio del
+  // catálogo, para saber cómo se mide (ver setText).
+  function formatSets(sets, entry) {
+    const valid = sets.filter(s => setHasWork(s) && (isTimed(entry) ? s.seconds > 0 : s.reps > 0));
     if (valid.length === 0) return '';
-    const one = s => s.kg ? s.reps + ' × ' + units.format(s.kg) : s.reps + ' reps';
-    const allSame = valid.every(s => s.reps === valid[0].reps && s.kg === valid[0].kg);
+    const one = s => setText(s, entry);
+    const allSame = valid.every(s => one(s) === one(valid[0]));
     if (allSame && valid.length > 1) return valid.length + ' series: ' + one(valid[0]);
     return valid.map(one).join(', ');
   }
 
-  // machineCode: la máquina, si es cardio (varios bloques: "25 min · 3 km / 10 min").
-  function lastTimeView(found, machineCode) {
+  // entry: el ejercicio del catálogo (o null). Si es cardio, sus bloques
+  // ("25 min · 3 km / 10 min"); si no, sus series.
+  function lastTimeView(found, entry) {
     if (!found) return null;
     const text = found.blocks
-      ? found.blocks.map(b => cardioText(b, machineCode)).join(' / ')
-      : formatSets(found.sets);
+      ? found.blocks.map(b => cardioText(b, entry && entry.cardio)).join(' / ')
+      : formatSets(found.sets, entry);
+    if (!text) return null;
     return { dateText: formatDate(found.date), setsText: text };
   }
 
@@ -645,7 +698,7 @@
       // Sección donde se añade si se pulsa "+ Añadir a este entreno".
       muscleForAdd: muscle,
       // "Tu progreso": solo si ya está en el catálogo (si no, nunca se ha hecho).
-      progress: entry ? progressOf(await storage.getAllWorkouts(), entry.id) : null
+      progress: entry ? progressOf(await storage.getAllWorkouts(), entry) : null
     };
   }
 
@@ -654,7 +707,7 @@
   // Series que cuentan de un ejercicio en un entreno: las marcadas con ✓;
   // si no hay ninguna marcada (p. ej. entrenos antiguos), todas las apuntadas.
   function countedSets(ex) {
-    const valid = ex.sets.filter(s => s.reps > 0);
+    const valid = ex.sets.filter(setHasWork);
     const done = valid.filter(s => s.done);
     return done.length ? done : valid;
   }
@@ -665,28 +718,48 @@
     return set.reps > 1 ? set.kg * (1 + set.reps / 30) : set.kg;
   }
 
+  // 1RM estimado: el peso que se podría levantar una sola vez. Solo con
+  // series de 1 a 12 repeticiones (con más, la fórmula se equivoca mucho);
+  // con 1 repetición es el propio peso. null si la serie no vale.
+  const ONE_RM_MAX_REPS = 12;
+  function oneRepMax(set) {
+    if (!(set.kg > 0) || !(set.reps >= 1) || set.reps > ONE_RM_MAX_REPS) return null;
+    return set.reps === 1 ? set.kg : strength(set);
+  }
+
   // ¿La serie "a" es mejor que "b" en peso? (a igual peso, más repeticiones)
   const heavier = (a, b) => a.kg > b.kg || (a.kg === b.kg && a.reps > b.reps);
 
-  // Progreso de un ejercicio del catálogo en todos los entrenos.
-  // Devuelve { byReps, points: [{ date, value }], records }:
-  // - byReps: true si nunca se ha apuntado peso (peso corporal): se cuenta
-  //   en repeticiones.
-  // - points: un punto por día, del más antiguo al más nuevo, con el peso
-  //   máximo (o las repeticiones máximas) de ese día.
-  // - records: { maxWeight, bestSet } (o { maxReps } si byReps), cada uno
-  //   { kg, reps, date }: la PRIMERA vez que se consiguió.
-  function progressOf(allWorkouts, catalogId) {
+  // ¿Cuenta esta serie para el progreso de un ejercicio que se mide así?
+  // (por tiempo: con segundos; si no, con repeticiones)
+  const measuredSet = entry => (isTimed(entry) ? s => s.seconds > 0 : s => s.reps > 0);
+
+  // Progreso de un ejercicio del catálogo (entry) en todos los entrenos.
+  // Devuelve { kind, byReps, points: [{ date, value }], records, oneRm }:
+  // - kind: "time" (por tiempo: segundos), "reps" (peso corporal o nunca se
+  //   ha apuntado peso: repeticiones) o "weight" (kilos). byReps = kind "reps".
+  // - points: un punto por día, del más antiguo al más nuevo, con lo máximo
+  //   de ese día (segundos, repeticiones o kilos).
+  // - records, cada uno con la PRIMERA vez que se consiguió:
+  //   "weight": { maxWeight, bestSet } ({ kg, reps, date });
+  //   "reps": { maxReps, maxBallast } (maxBallast: más lastre, o null);
+  //   "time": { maxTime } ({ seconds, kg, date }).
+  // - oneRm: { points, record: { value, kg, reps, date } } con el 1RM
+  //   estimado (oneRepMax), o null (no es de kilos o sin series de 1–12 reps).
+  function progressOf(allWorkouts, entry) {
+    const counts = measuredSet(entry);
     const sessions = [];   // [{ date, sets }] del más antiguo al más nuevo
     allWorkouts.slice().sort((a, b) => (isBefore(a, b) ? -1 : 1)).forEach(w => {
       const sets = w.exercises
-        .filter(ex => ex.exerciseId === catalogId)
-        .flatMap(countedSets);
+        .filter(ex => ex.exerciseId === entry.id)
+        .flatMap(countedSets)
+        .filter(counts);
       if (sets.length) sessions.push({ date: w.date, sets });
     });
 
-    const byReps = !sessions.some(s => s.sets.some(set => set.kg > 0));
-    const value = set => (byReps ? set.reps : set.kg);
+    const anyKg = sessions.some(s => s.sets.some(set => set.kg > 0));
+    const kind = isTimed(entry) ? 'time' : (isBodyweight(entry) || !anyKg) ? 'reps' : 'weight';
+    const value = set => (kind === 'time' ? set.seconds : kind === 'reps' ? set.reps : set.kg);
 
     const points = [];
     sessions.forEach(({ date, sets }) => {
@@ -696,49 +769,81 @@
       else points.push({ date, value: best });
     });
 
-    let maxWeight = null, bestSet = null;
+    let first = null, second = null;   // los dos récords de cada tipo
     sessions.forEach(({ date, sets }) => sets.forEach(set => {
-      const rec = { kg: set.kg, reps: set.reps, date };
-      if (byReps) {
-        if (!maxWeight || set.reps > maxWeight.reps) maxWeight = rec;
-        return;
+      const rec = { kg: set.kg, reps: set.reps, seconds: set.seconds || 0, date };
+      if (kind === 'time') {
+        if (!first || rec.seconds > first.seconds) first = rec;
+      } else if (kind === 'reps') {
+        if (!first || set.reps > first.reps) first = rec;
+        if (set.kg > 0 && (!second || set.kg > second.kg)) second = rec;
+      } else {
+        if (!first || heavier(set, first)) first = rec;
+        if (!second || strength(set) > strength(second)) second = rec;
       }
-      if (!maxWeight || heavier(set, maxWeight)) maxWeight = rec;
-      if (!bestSet || strength(set) > strength(bestSet)) bestSet = rec;
     }));
+    const records = kind === 'time' ? { maxTime: first }
+      : kind === 'reps' ? { maxReps: first, maxBallast: second }
+      : { maxWeight: first, bestSet: second };
 
-    return {
-      byReps,
-      points,
-      records: byReps ? { maxReps: maxWeight } : { maxWeight, bestSet }
-    };
+    // 1RM estimado: un punto por día con el mejor de ese día y el récord
+    // (la primera vez que se consiguió). null si ninguna serie vale.
+    let oneRm = null;
+    if (kind === 'weight') {
+      const rmPoints = [];
+      let record = null;
+      sessions.forEach(({ date, sets }) => sets.forEach(set => {
+        const value = oneRepMax(set);
+        if (value === null) return;
+        const last = rmPoints[rmPoints.length - 1];
+        if (last && last.date === date) last.value = Math.max(last.value, value);
+        else rmPoints.push({ date, value });
+        if (!record || value > record.value) record = { value, kg: set.kg, reps: set.reps, date };
+      }));
+      if (record) oneRm = { points: rmPoints, record };
+    }
+
+    return { kind, byReps: kind === 'reps', points, records, oneRm, perSide: entry.perSide === true };
   }
 
   // Tras marcar ✓ una serie: ¿bate un récord de ese ejercicio? Se compara
   // con todas las demás series que cuentan (otros entrenos y las otras
   // marcadas de este). La primera vez que se hace un ejercicio no cuenta
   // (todo sería récord); empatar tampoco.
-  // Devuelve null o { type: "weight" | "set" | "reps", name, kg, reps }.
+  // Devuelve null o { type, name, kg, reps, seconds, perSide }; type:
+  // "weight" (más peso), "set" (mejor serie), "reps" (más repeticiones),
+  // "ballast" (más lastre, peso corporal) o "hold" (más tiempo, por tiempo).
   async function checkRecord(workoutId, exerciseId, index) {
     const [all, catalog] = await Promise.all([storage.getAllWorkouts(), storage.getCatalog()]);
     const workout = all.find(w => w.id === workoutId);
     const ex = workout && findExercise(workout, exerciseId);
     const set = ex && ex.sets[index];
-    if (!set || !set.done || !(set.reps > 0)) return null;
+    const entry = ex && catalog.find(c => c.id === ex.exerciseId);
+    const counts = measuredSet(entry);
+    if (!set || !set.done || !counts(set)) return null;
 
     const others = [];
     all.forEach(w => w.exercises.forEach(e => {
       if (e.exerciseId !== ex.exerciseId) return;
-      if (e === ex) others.push(...e.sets.filter((s, i) => i !== index && s.done && s.reps > 0));
-      else others.push(...countedSets(e));
+      if (e === ex) others.push(...e.sets.filter((s, i) => i !== index && s.done && counts(s)));
+      else others.push(...countedSets(e).filter(counts));
     }));
     if (others.length === 0) return null;
 
-    const entry = catalog.find(c => c.id === ex.exerciseId);
-    const result = type => ({ type, name: entry ? entry.name : '', kg: set.kg || 0, reps: set.reps });
+    const result = type => ({
+      type, name: entry ? entry.name : '', kg: set.kg || 0, reps: set.reps,
+      seconds: set.seconds || 0, perSide: Boolean(entry && entry.perSide)
+    });
     const maxKg = Math.max(...others.map(s => s.kg || 0));
+    if (isTimed(entry)) {
+      return set.seconds > Math.max(...others.map(s => s.seconds)) ? result('hold') : null;
+    }
+    if (isBodyweight(entry)) {
+      if (set.kg > 0 && set.kg > maxKg) return result('ballast');
+      return set.reps > Math.max(...others.map(s => s.reps)) ? result('reps') : null;
+    }
     if (!(set.kg > 0)) {
-      // Sin peso: solo cuenta si el ejercicio es de peso corporal.
+      // Sin peso: solo cuenta si el ejercicio nunca ha llevado peso.
       return maxKg === 0 && set.reps > Math.max(...others.map(s => s.reps)) ? result('reps') : null;
     }
     if (set.kg > maxKg) return result('weight');
@@ -906,12 +1011,12 @@
     // Solo cuentan los entrenos anteriores a este (por si estás viendo uno antiguo).
     const earlier = all.filter(w => w.id !== id && isBefore(w, workout));
 
-    // Máquina de cada ejercicio de cardio del catálogo (por su id).
-    const machineOf = new Map(catalog.filter(entry => entry.cardio).map(entry => [entry.id, entry.cardio]));
+    // Cada ejercicio del catálogo por su id (cómo se mide, si es cardio...).
+    const entryOf = new Map(catalog.map(entry => [entry.id, entry]));
 
     const lastTimes = {};
     workout.exercises.forEach(ex => {
-      const view = lastTimeView(findLastTime(earlier, ex.exerciseId), machineOf.get(ex.exerciseId));
+      const view = lastTimeView(findLastTime(earlier, ex.exerciseId), entryOf.get(ex.exerciseId));
       if (view) lastTimes[ex.id] = view;
     });
 
@@ -935,7 +1040,7 @@
         catalogId: entry.id,
         muscle: entry.muscle || null,
         detailsText: catalogInfo.detailsText(entry),
-        lastTime: lastTimeView(findLastTime(earlier, entry.id), entry.cardio)
+        lastTime: lastTimeView(findLastTime(earlier, entry.id), entry)
       }));
 
     const details = {};
@@ -943,6 +1048,8 @@
       details[entry.id] = {
         muscle: entry.muscle, musclePart: entry.musclePart || null, equipment: entry.equipment,
         cardio: entry.cardio || null,
+        measure: entry.measure === 'time' ? 'time' : 'reps',
+        perSide: entry.perSide === true,
         note: entry.note || ''   // "Nota de la máquina"
       };
     });
@@ -960,10 +1067,15 @@
         muscle: item.muscle,
         part: item.part,
         // Debajo del nombre: el equipo (en cardio, la nota: "Sin motor").
-        equipmentText: item.cardio ? item.note : catalogInfo.equipmentLabel(item.equipment),
+        // (y si es por tiempo o por lado: "Peso corporal · Por tiempo").
+        equipmentText: item.cardio ? item.note
+          : [catalogInfo.equipmentLabel(item.equipment), item.measure === 'time' ? 'Por tiempo' : '',
+              item.perSide ? 'Por lado' : ''].filter(Boolean).join(' · '),
+        equipment: item.equipment || null,
         hasVideo: window.GymApp.guide.hasVideo(item.name),
         detailsText: catalogInfo.detailsText({
-          muscle: item.muscle, musclePart: item.part, equipment: item.equipment, cardio: item.cardio
+          muscle: item.muscle, musclePart: item.part, equipment: item.equipment, cardio: item.cardio,
+          measure: item.measure, perSide: item.perSide
         })
       }));
 
@@ -1000,7 +1112,7 @@
       .sort((a, b) => (lastWithData[a.id] === lastWithData[b.id]
         ? a.name.localeCompare(b.name, 'es') : lastWithData[a.id] < lastWithData[b.id] ? 1 : -1))
       .map(entry => {
-        const last = lastTimeView(findLastTime(earlier, entry.id), entry.cardio);
+        const last = lastTimeView(findLastTime(earlier, entry.id), entry);
         return { name: entry.name, catalogId: entry.id, sub: last ? 'Última vez: ' + last.setsText : '' };
       });
     const mineKeys = new Set(mine.map(m => nameKey(m.name)));
@@ -1054,7 +1166,7 @@
     return changeWorkout(workoutId, w => {
       const ex = findExercise(w, exerciseId);
       const last = ex.sets[ex.sets.length - 1];
-      ex.sets.push(last ? { reps: last.reps, kg: last.kg } : { reps: 0, kg: 0 });
+      ex.sets.push(last ? { reps: last.reps, kg: last.kg, seconds: last.seconds } : { reps: 0, kg: 0 });
     });
   }
 
@@ -1076,10 +1188,14 @@
     });
   }
 
-  // field es "reps" o "kg". Devuelve el número que ha quedado guardado.
-  // El peso se escribe en las unidades del perfil y se guarda en kilos.
+  // field es "reps", "seconds" o "kg". Devuelve el número que ha quedado
+  // guardado. El peso se escribe en las unidades del perfil y se guarda en
+  // kilos. Los segundos se pueden escribir también como "1:30".
   function updateSet(workoutId, exerciseId, index, field, raw) {
-    const typed = parseNumber(raw, { integer: field === 'reps' });
+    if (!['reps', 'seconds', 'kg'].includes(field)) return Promise.reject(new Error('Casilla no válida.'));
+    const typed = field === 'seconds'
+      ? Math.min(parseSeconds(raw), MAX_SET_SECONDS)
+      : parseNumber(raw, { integer: field === 'reps' });
     const value = field === 'kg' ? units.toKg(typed) : typed;
     return changeWorkout(workoutId, w => {
       const set = findExercise(w, exerciseId).sets[index];
@@ -1096,6 +1212,9 @@
     exerciseCountText,
     listSubtitle,
     displayNumber,
+    secondsText,
+    secondsInput,
+    setText,
     listWorkouts,
     startToday,
     daysAgo,

@@ -219,14 +219,19 @@
   }
 
   // "Hombros (lateral) · Mancuernas", "Pecho", "" ...
+  // Por tiempo o por lado, al final: "Abdominales · Peso corporal · Por tiempo".
   // Las máquinas de cardio: "Cardio".
   function detailsText(entry) {
     if (entry.cardio) return 'Cardio';
-    return [muscleText(entry), equipmentLabel(entry.equipment)].filter(Boolean).join(' · ');
+    return [muscleText(entry), equipmentLabel(entry.equipment),
+      entry.measure === 'time' ? 'Por tiempo' : '', entry.perSide ? 'Por lado' : '']
+      .filter(Boolean).join(' · ');
   }
 
-  // Cambia el músculo principal, su parte y/o el equipo de un ejercicio del catálogo.
-  // changes: { muscle?: código o null, musclePart?: código o null, equipment?: código o null }
+  // Cambia el músculo principal, su parte, el equipo, cómo se mide y/o si
+  // es por lado, de un ejercicio del catálogo.
+  // changes: { muscle?: código o null, musclePart?: código o null, equipment?: código o null,
+  //   measure?: "time" o "reps", perSide?: true / false }
   // Al cambiar el músculo, la parte vuelve a "Todo" (salvo que venga también).
   async function updateDetails(exerciseId, changes) {
     const clean = {};
@@ -250,6 +255,8 @@
       if (changes.equipment && !equipmentLabel(changes.equipment)) throw new Error('Equipo no válido.');
       clean.equipment = changes.equipment || null;
     }
+    if ('measure' in changes) clean.measure = changes.measure === 'time' ? 'time' : 'reps';
+    if ('perSide' in changes) clean.perSide = changes.perSide === true;
     return storage.updateCatalogExercise(exerciseId, clean);
   }
 

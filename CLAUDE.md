@@ -4,9 +4,11 @@ App web para el móvil para apuntar entrenos de gimnasio. Se llama **"Fibra a Fi
 
 - **App publicada:** https://franklinalvarado0310-wq.github.io/gym-app/
 - **Repositorio:** https://github.com/franklinalvarado0310-wq/gym-app (público, rama `main`, GitHub Pages desde `main` / raíz)
-- **Estado:** todos los pasos (1–24) publicados en GitHub Pages; el último, la versión 1.8 (paso 24 + trabajo anterior), el 26 dic 2026, `CACHE_VERSION` = `v20`.
+- **Estado:** todos los pasos (1–29) publicados en GitHub Pages; el último, la versión 1.9 (pasos 25–29), el 26 dic 2026, `CACHE_VERSION` = `v21`.
 
 ## Dónde lo dejamos (26 dic 2026)
+- **Versión 1.9, publicada** (26 dic 2026, `APP_VERSION` '1.9', `CACHE_VERSION` v21): pasos 25–29 (1RM estimado, por tiempo, peso corporal, por lado, filtro de equipo), hechos con la forma de trabajar de la tanda (ver "Reglas" y "Decisiones tomadas"). Probados en la app de pruebas: prueba completa como usuario nuevo 25 de 25, y Claude en su navegador 9 de 10 (la copia de seguridad no la probó; la prueba completa sí la prueba). Antes de publicar, tres arreglos pedidos por Franklin: ayuda del tema 4 con el botón "⏱ Descanso"; tarjeta del 1RM "con 12 kg × 12 por lado"; la ayuda corta de la tarjeta ("Apunta tus series y pulsa ✓", y la del cardio) se esconde en cuanto hay una serie con ✓ o la máquina tiene ✓ Hecho, y vuelve si se desmarcan (`showHelp` de `lastTimeLine` en `ui.js`). **Pendiente: que Franklin lo pruebe en el móvil.** La tanda 25–29 terminó: vuelve a valer la regla 9.
+- **Paso 25 "1RM estimado" (versión 1.9), hecho y subido a la app de pruebas (26 dic 2026, 19:18), sin commit; pendiente de la prueba en el navegador y de "publica".** Retoque de Franklin: eje de la gráfica del 1RM solo con números enteros (`integer` en `progressChart` / `niceTicks`). Plan aprobado por Franklin el 26 dic 2026: en "Ver ejercicio › Tu progreso", tarjeta "1RM estimado" a todo lo ancho ("100 kg con 100 kg × 1" + fecha) debajo de Peso máximo / Mejor serie; botones "Peso máximo" | "1RM estimado" encima de la gráfica (solo si hay 1RM en 2 días o más; `chartSwitch` en `ui.js`); nota "El 1RM es lo que podrías levantar una sola vez… no intentes levantarlo sin ayuda". Cálculo `oneRepMax` en `workouts.js` (`progressOf` → `oneRm: { points, record }`): solo series de 1 a 12 repeticiones (`ONE_RM_MAX_REPS`) con peso; con 1 repetición, el propio peso (cambio de Franklin); si no, kg × (1 + reps/30). Mismas series que cuentan (`countedSets`). Redondeado a entero en kg o lb (`oneRmText`). No sale en peso corporal, cardio ni sin series de 1–12. Aviso 🏆 sin cambios. Frase nueva en la ayuda (tema 6, 3.er paso). Sin cambios en los datos. Probado con datos inventados (kg y lb) y capturas de los dos temas. **Franklin: la app de pruebas no la abre en el móvil; la prueba Claude en su navegador. Al decir "sube a pruebas", dar el INFORME PARA CLAUDE.**
 - **Versión 1.8, publicada** (26 dic 2026, `APP_VERSION` '1.8', `CACHE_VERSION` v20): el paso 24 y el trabajo anterior (ver "Publicado en la 1.8" más abajo), sin las imágenes de prueba. **Pendiente: que Franklin lo pruebe en el móvil.**
 - **Paso 24 "Detalles de la 1.7 en el móvil", terminado y publicado en la 1.8.** Plan aprobado por Franklin el 26 dic 2026; capturas aprobadas.
   - (1) "↻ Repetir este entreno" solo en entrenos de días anteriores (`workout.date < W.todayISO()` en `showWorkout`); no en el de hoy ni en uno con fecha futura.
@@ -111,6 +113,14 @@ App web para el móvil para apuntar entrenos de gimnasio. Se llama **"Fibra a Fi
 ## Para probar en el ordenador
 Doble clic en `index.html`. El servidor local (`servidor-local.ps1`) también vale, pero el service worker puede servir la versión guardada hasta que se suba `CACHE_VERSION`.
 
+## App de pruebas
+- **Repositorio:** `gym-app-pruebas` (público), publicada con GitHub Pages en https://franklinalvarado0310-wq.github.io/gym-app-pruebas/. Carpeta en el PC: `C:\Users\Franklin\Documents\gym-app-pruebas` (fuera de esta, con su propio Git; mismo autor que la app de verdad).
+- **No se edita a mano:** `subir-a-pruebas.ps1` (en esa carpeta) copia los archivos de `APP_FILES` de `sw.js` (más `sw.js`) desde esta carpeta, con lo que haya sin commit, y les hace los cambios de pruebas; si alguno no encuentra exactamente lo que busca, se para sin subir nada. Uso: `powershell -ExecutionPolicy Bypass -File subir-a-pruebas.ps1 -Mensaje "Paso 25"` (`-SinSubir` solo prepara la copia). Hace commit y push con reintentos.
+- **Cambios de pruebas:** las dos apps están en la misma web (`franklinalvarado0310-wq.github.io`) y el móvil guarda los datos por web, no por carpeta, así que la de pruebas usa claves propias: `gymapp-pruebas:data`, `gymapp-pruebas:device` y la base de fotos `gymapp-pruebas-photos`. Su copia sin internet se llama `fibra-pruebas-` + `CACHE_VERSION` + `-p` + fecha y hora (el `sw.js` de la app de verdad borra las cachés que empiezan por `mis-entrenos-`). Además: franja naranja "VERSIÓN DE PRUEBAS - no usar · 26 dic. 18:44" dentro de la barra de arriba, nombre "PRUEBAS · Fibra a Fibra" / "PRUEBAS" (manifest, pestaña, iPhone), copias de seguridad `PRUEBAS-fibra-a-fibra-…json` (misma `APP_ID`: se pueden importar copias de la app de verdad para probar con datos reales) y `noindex`.
+- Si cambian en la app de verdad las líneas que el programa busca (claves de `storage.js`, `CACHE_NAME`/`startsWith`/`CACHE_VERSION` de `sw.js`, nombre del archivo de copia en `backup.js`, `manifest.json`, `<title>`, `<header class="topbar">`), hay que actualizar el programa.
+- En este PC, `Remove-Item` y borrar archivos desde el PowerShell de Claude dan "Acceso denegado" en esa carpeta: el programa sobrescribe los archivos y solo intenta quitar los que ya no son de la app (si no puede, avisa).
+- El programa tiene que guardarse en UTF-8 **con BOM** (PowerShell 5.1); editarlo con Bash/sed, que lo conserva.
+
 ## Más adelante
 Pendiente de decidir: los vídeos de "Ver ejercicio" (paso 18c). Ideas que Franklin podría pedir: varias fotos por ejercicio, pasar los `confirm` restantes a `ui.ask`.
 
@@ -119,12 +129,30 @@ Pendiente de decidir: los vídeos de "Ver ejercicio" (paso 18c). Ideas que Frank
 - **IMPORTANTE: solo nos inspiramos en sus ideas.** Prohibido copiar su código, textos, imágenes o animaciones: la licencia AGPL nos obligaría a publicar todo el código de Fibra a Fibra.
 - **Nuestra diferencia:** Fibra a Fibra es sencilla, en español, para principiantes y personas mayores, se instala con un enlace sin servidor y muestra las partes de cada músculo con colores.
 
-**Ideas, por orden de prioridad:**
-1. Mapa de músculos entrenados en la semana, con nuestra figura del cuerpo (en la portada). → paso 23, publicado (versión 1.7).
-2. 1RM estimado en "Tu progreso", con la fórmula que ya usamos para la mejor serie (kg × (1 + reps/30), `strength` en `workouts.js`).
-3. Ejercicios por tiempo (plancha, sentadilla isométrica en pared): se apunta el tiempo, no las repeticiones.
-4. Peso corporal con gráfica y objetivo.
-5. Plan semanal: qué se entrena cada día.
+**Hoja de ruta "lo bueno de openGym"** (aprobada por Franklin el 26 dic 2026; un paso cada vez, en orden):
+
+**Hecho:** 23. Mapa de músculos de la semana ("Tu semana", versión 1.7). 25–29 (versión 1.9).
+
+**Pequeños:**
+25. 1RM estimado en "Tu progreso" (fórmula de `strength` en `workouts.js`).
+26. Ejercicios por tiempo (plancha, sentadilla en pared): segundos en vez de repeticiones.
+27. Ejercicios con el peso corporal (flexiones, dominadas, fondos): sin kilos o con lastre opcional.
+28. Repeticiones por lado (zancadas, remo a una mano).
+29. Filtrar Recomendados por equipo (mancuernas, barra, máquina, polea, sin material…).
+
+**Medianos:**
+30. Peso corporal con gráfica y objetivo.
+31. Pesos sugeridos: al añadir un ejercicio, proponer los kilos y repeticiones de la última vez.
+32. Superseries: dos ejercicios seguidos sin descanso entre ellos.
+
+**Grandes:**
+33. Plan semanal / rutinas (qué se entrena cada día).
+34. Progresión automática (cuándo subir peso). Necesita el 33.
+35. Compartir una rutina (archivo o PDF).
+36. Vídeos de los ejercicios (se hacen aparte, con Blender).
+37. Otros idiomas (español latino, inglés).
+
+**No haremos:** servidor propio, Docker, huella/passkeys, escalas RIR/RPE, importar de otras apps.
 
 ## Qué hace
 ### Versión 1
@@ -197,6 +225,14 @@ Pendiente de decidir: los vídeos de "Ver ejercicio" (paso 18c). Ideas que Frank
 - Tocar un músculo enseña sus series ("Pecho: 12 series"); debajo, entrenos, series y minutos de cardio de la semana. Flechas ‹ › para ver semanas anteriores; mensaje si la semana no tiene entrenos.
 - Los minutos de cardio se cuentan igual en todas partes (lista, "Tu semana" y "Tu progreso"): las máquinas con ✓ Hecho, o todas las que tienen tiempo si esa máquina no tiene ninguna marcada.
 
+### Versión 1.9 — progreso y formas de apuntar
+- "Tu progreso": 1RM estimado (tarjeta y gráfica con los botones "Peso máximo" / "1RM estimado"), solo con series de 1 a 12 repeticiones.
+- Ejercicios por tiempo (Plancha, Sentadilla en pared…): se apuntan segundos ("Seg"); récord "Más tiempo".
+- Ejercicios con el peso corporal (Dominadas, Flexiones, Fondos…): el peso es "Lastre", opcional; progreso en repeticiones y récord "Más lastre".
+- Ejercicios por lado (Zancadas, Remo a una mano…): "Reps/lado".
+- En cada ejercicio, ✎ › "Se apunta en: Repeticiones / Segundos" y "Por lado: No / Sí".
+- Filtro "Equipo" en Recomendados (Máquina, Barra, Mancuernas, Polea, Peso corporal); el móvil lo recuerda.
+
 ### Versión 1.8 — detalles en el móvil
 - "Repetir este entreno" solo en entrenos de días anteriores.
 - "Tu semana": tocar cerca de un músculo lo elige (el más cercano; una mano, Antebrazos); frente y espalda del mismo tono; en el tema claro, verde fuerte más vivo.
@@ -234,6 +270,11 @@ Peso guardado siempre en **kilos**; en Ajustes se puede elegir verlo y escribirl
 22. ✅ Máquinas de cardio y ayuda "Cómo se usa" (versión 1.6) — publicado
 23. ✅ Tu semana: mapa de músculos de la semana en la portada (versión 1.7) — publicado
 24. ✅ Detalles en el móvil (Repetir, tocar cerca, tono, tarjeta) + hombro lateral, rojo/naranja en "Ver ejercicio" (versión 1.8) — publicado
+25. ✅ 1RM estimado en "Tu progreso" (versión 1.9) — publicado
+26. ✅ Ejercicios por tiempo (versión 1.9) — publicado
+27. ✅ Ejercicios con el peso corporal y lastre (versión 1.9) — publicado
+28. ✅ Repeticiones por lado (versión 1.9) — publicado
+29. ✅ Filtro de Recomendados por equipo (versión 1.9) — publicado
 
 ## Requisitos técnicos
 - Solo HTML, CSS y JavaScript puro. Sin frameworks, sin librerías, sin instalaciones ni paso de compilación.
@@ -249,7 +290,8 @@ styles.css      estilos (modo oscuro, móvil primero)
 manifest.json   ficha de instalación de la PWA
 sw.js           service worker (funcionamiento sin internet)
 icons/          iconos (fibras verdes sobre #0d0f12; ver "Nombre e icono")
-servidor-local.ps1  servidor de pruebas en http://localhost:8080 (no hay Python ni Node en este PC)
+servidor-local.ps1  servidor de pruebas en http://localhost:8080 (no hay Python; Node sí, v26)
+pruebas/        pruebas de Claude (no se sube: está en .gitignore); pruebas/prueba-completa.mjs prueba la app de pruebas publicada como un usuario nuevo: `node pruebas/prueba-completa.mjs [url]`
 creditos.html   pantalla "Créditos" (origen y licencia de los dibujos de la figura)
 privacidad.html política de privacidad (página fija, se abre desde Ajustes)
 licencias/      copia literal de LICENSE y NOTICE de body-muscles
@@ -274,7 +316,7 @@ js/app.js       arranque y cambio de pantallas
 ```
 Los JS son scripts clásicos (no `type="module"`), para que la app se pueda abrir con doble clic (`file://`) al probar. Cada archivo se cuelga del objeto global `window.GymApp` (p. ej. `GymApp.storage`) y se cargan en orden en `index.html`: en el `<head>`, utils → storage → theme (para poner el tema antes de dibujar); al final del `<body>`, units → catalog → library → guide → help → body-paths → body → photo → workouts → notify → timer → profile → ui → backup → app.
 
-Músculos, partes y equipos se guardan por su **código** (p. ej. `chest`, `upper`, `barbell`), nunca por el nombre visible; la figura del cuerpo usa esos códigos. Las divisiones igual (`upper`, `push`, `custom`...). Datos en la versión 6 (`schemaVersion: 6`: la 3 añadió `musclePart`; la 4 añade `split` y `muscles` a cada entreno, y los entrenos antiguos pasan a `custom` con los músculos de sus ejercicios; la 5 añade `profile`, el perfil de Ajustes, que viaja en la copia; la 6 añade el cardio, `cardio` en el catálogo y en los bloques del entreno, sin cambiar los datos antiguos). Los ajustes de cada móvil (fecha de la última copia, tema y bienvenida vista) van aparte, en la clave `gymapp:device`, y no viajan en la copia.
+Músculos, partes y equipos se guardan por su **código** (p. ej. `chest`, `upper`, `barbell`), nunca por el nombre visible; la figura del cuerpo usa esos códigos. Las divisiones igual (`upper`, `push`, `custom`...). Datos en la versión 7 (`schemaVersion: 7`: la 3 añadió `musclePart`; la 4 añade `split` y `muscles` a cada entreno, y los entrenos antiguos pasan a `custom` con los músculos de sus ejercicios; la 5 añade `profile`, el perfil de Ajustes, que viaja en la copia; la 6 añade el cardio, `cardio` en el catálogo y en los bloques del entreno, sin cambiar los datos antiguos; la 7 añade `measure` y `perSide` en el catálogo y `seconds` en las series, sin cambiar los datos antiguos). Los ajustes de cada móvil (fecha de la última copia, tema y bienvenida vista) van aparte, en la clave `gymapp:device`, y no viajan en la copia.
 
 Las funciones de `storage.js` devuelven promesas (async) aunque localStorage sea síncrono, para poder cambiar a un servidor en el futuro sin tocar el resto.
 
@@ -298,6 +340,28 @@ Las credenciales de GitHub las guarda Git Credential Manager (el primer inicio d
 7. Al cambiar archivos de la app, subir la versión de la caché en `sw.js` para que el móvil reciba la actualización.
 8. Al terminar cada paso confirmado, guardarlo con un commit de Git **solo cuando Franklin lo pida** (ver regla 9).
 9. **Antes de cambiar cualquier archivo, enséñame siempre un plan y espera a que yo lo apruebe. Nunca hagas commit ni publiques sin que yo lo pida.**
+
+### Tanda de los pasos 25 a 29 (forma de trabajar aprobada por Franklin el 26 dic 2026; sustituye a las reglas 2, 3, 8 y 9 SOLO para esta tanda)
+1. Hacerlos todos seguidos, en orden, **sin preguntar ni enseñar planes**. Las decisiones pequeñas las toma Claude con sentido común, pensando en usuarios principiantes y mayores, y las apunta en la lista "Decisiones tomadas" (más abajo).
+2. En cada paso: pruebas automáticas, capturas a 375 px en los dos temas y commit **solo en la app de pruebas** (`subir-a-pruebas.ps1`).
+3. Al terminar los cinco: probar la app de pruebas completa **como un usuario nuevo** (bienvenida, entreno de pesas, cardio, ejercicios por tiempo, peso corporal, por lado, filtro de equipo, Tu progreso, Tu semana, ayuda, ajustes, copia de seguridad exportar e importar), corregir los fallos y repetir la prueba.
+4. Al final, un único **INFORME PARA CLAUDE**: qué hace cada paso, "Decisiones tomadas", fallos encontrados y corregidos, y qué debe probar Claude.
+
+**Límites que no se saltan nunca:** no publicar nada en la app de verdad (gym-app) hasta que Franklin diga "publica"; no cambiar cómo se guardan los datos sin migración automática que conserve todos los entrenos antiguos y las copias de seguridad; no copiar nada de openGym (AGPL); si algo no se puede hacer bien o es peligroso, saltarlo, apuntarlo en el informe y seguir con el siguiente.
+
+**Decisiones tomadas** (tanda 25–29):
+- 25: el 1RM solo con series de 1 a 12 repeticiones; con 1 repetición, el propio peso (Franklin); redondeado a entero; eje de su gráfica con enteros (Franklin).
+- 26 datos: versión 7 (`schemaVersion: 7`) con migración que no cambia nada (lo antiguo sigue en repeticiones). Catálogo: `measure: "time"` (por tiempo) y `perSide: true` (por lado, paso 28), opcionales. Serie: `seconds` (solo si > 0). Sube la versión para que una app antigua no acepte una copia nueva y pierda los segundos.
+- 26 por tiempo en Recomendados: Plancha, Plancha lateral, Plancha de Copenhague, Colgarse de la barra, Paseo del granjero y uno nuevo, "Sentadilla en pared" (Cuádriceps, vastos, peso corporal). Su etiqueta y su fila en Recomendados dicen "Por tiempo".
+- 26 casilla "Seg": se escriben segundos (teclado de números: 90 = minuto y medio); también vale "1:30" o "1,30". La casilla enseña segundos; los textos ("Última vez", récords, avisos) dicen "1 min 30 s". Tope: 1 hora por serie. La casilla de peso se queda (peso o lastre opcional).
+- 26 los ejercicios que ya tenías no cambian solos: en el editor (✎), "Se apunta en: Repeticiones / Segundos". Al cambiarlo, las series anteriores no se convierten (se conservan y vuelven a verse si se cambia otra vez); "Última vez" solo enseña las del mismo tipo.
+- 26 progreso por tiempo: gráfica "Más tiempo por entreno (segundos)", récord "Más tiempo" y aviso 🏆 "Más tiempo: 1 min 30 s". Sin 1RM. En "Tu semana" cuentan como series.
+- 27 peso corporal = ejercicios con equipo "Peso corporal" (los recomendados ya lo traen; en los tuyos, ✎ › Equipo › Peso corporal). Sin cambio de datos: el peso de la serie es el lastre. Columna "Lastre kg" (o lb), con el 0 gris de siempre (la palabra "opcional" no cabía); la ayuda corta dice "(el lastre es opcional)".
+- 27 progreso de peso corporal: siempre en repeticiones (aunque lleve lastre): gráfica de repeticiones, récords "Más repeticiones" y "Más lastre" (si se ha usado), sin 1RM. Avisos 🏆: "12 repeticiones" o "10 kg de lastre". "Última vez": "6 reps + 10 kg de lastre".
+- 27 "Dominadas asistidas" sigue siendo de Máquina (el peso es la ayuda de la máquina; no se trata aparte).
+- 28 por lado = `perSide: true` en el catálogo (en la versión 7 del 26). 33 recomendados vienen ya por lado (zancadas, búlgara, remo a una mano, curl concentrado, patadas, planchas laterales, abducción/aducción tumbado o en polea…); en los tuyos, ✎ › "Por lado: No / Sí". Se apuntan las repeticiones (o segundos) de UN lado; columna "Reps/lado" o "Seg/lado"; textos "10 por lado con 12 kg", "45 s por lado"; récords y avisos con "por lado". En "Tu semana" una serie por lado cuenta como una serie. El 1RM y el peso se calculan igual (el peso es el de un lado).
+- 29 filtro de Recomendados: botones "Equipo: Todo · Máquina · Barra · Mancuernas · Polea · Peso corporal" dentro del plegable de cada músculo (solo los equipos que hay en ese músculo, más el elegido); el mismo filtro en todas las secciones; se recuerda en el móvil (`recEquipment` en `gymapp:device`, no viaja en la copia); el título dice "Recomendados (3 de 14)"; si no queda ninguno, mensaje "Ningún recomendado de … con …. Toca "Todo"…". Al escribir en la casilla no se filtra (se busca en todos). Cardio no tiene filtro.
+- 28 y 29 se subieron a la app de pruebas en un solo commit (los cambios del 29 ya estaban en los mismos archivos).
 
 ## Imágenes y vídeos de ejercicios
 1. **Código de cada ejercicio:** cada ejercicio tiene un código fijo de tres letras y tres números (PEC-001, BIC-001, HOM-001, PIE-001...). Sus archivos se llaman con ese código (por ejemplo `PEC-001.png` y `PEC-001.mp4`).
