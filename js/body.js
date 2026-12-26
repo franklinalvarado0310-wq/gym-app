@@ -263,6 +263,34 @@
   // Lados del dibujo de detalle cuando no valen los dos: los gemelos se ven
   // de frente solo como una tira fina; el detalle se entiende mejor de espaldas.
   const DETAIL_SIDES = { calves: ['back'] };
+  // ---------- Figura de "Tu semana" (portada) ----------
+  // levels: { código de músculo: 0 | 1 | 2 } (0 o sin poner = gris,
+  //   1 = verde suave, 2 = verde fuerte; ver workouts.weekLevel).
+  // label: texto para quien no ve la figura.
+  // Un trozo de dos músculos (el centro de la espalda: Trapecio y Espalda)
+  // toma el color del más alto. Frente y espalda, con su rótulo. El hombro
+  // lateral sale siempre grande, para que la figura no cambie de forma.
+  function weekFigure(levels, label) {
+    const classFor = targets => {
+      const level = Math.max(0, ...targets.map(t => levels[t.muscle] || 0));
+      return level === 2 ? 'body-zone is-on' : level === 1 ? 'body-zone is-planned' : 'body-zone';
+    };
+    const box = document.createElement('div');
+    box.className = 'body-figure body-figure-both week-figure';
+    box.setAttribute('role', 'img');
+    box.setAttribute('aria-label', label || 'Figura del cuerpo');
+    ['front', 'back'].forEach(s => {
+      const part = document.createElement('div');
+      part.className = 'body-side';
+      const caption = document.createElement('span');
+      caption.className = 'body-caption';
+      caption.textContent = s === 'front' ? 'Frente' : 'Espalda';
+      part.append(sideSvg(s, classFor, undefined, 'body-svg', true), caption);
+      box.append(part);
+    });
+    return box;
+  }
+
   const DETAIL_MARGIN = 1.8;   // aire alrededor del músculo (unidades de la figura)
   const MIN_RATIO = 0.75;      // ancho mínimo respecto al alto, para ver algo de alrededor
   const NARROW = { forearms: 0.5, quads: 0.5, calves: 0.5 };   // músculos largos y estrechos: zoom más alto
@@ -356,5 +384,5 @@
     return box;
   }
 
-  window.GymApp.body = { bodyFigure, sideFor, partDiagram };
+  window.GymApp.body = { bodyFigure, weekFigure, sideFor, partDiagram };
 })();

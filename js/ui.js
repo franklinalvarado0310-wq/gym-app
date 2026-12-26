@@ -127,7 +127,9 @@
   // backup: estado de la copia (ver backup.backupStatus); si toca hacer una,
   //   sale arriba un aviso con "Hacer copia ahora" (onBackup).
   // greeting: "Hola, Franklin" (o "" si no hay nombre en el perfil).
-  function showHome({ recent, lastBySplit, backup, greeting }, { onStartSplit, onCustom, onBackup }) {
+  // week: resumen de la semana para "Tu semana" (ver workouts.weekStats);
+  //   onWeek(offset) da el de otra semana (flechas ‹ ›).
+  function showHome({ recent, lastBySplit, backup, greeting, week }, { onStartSplit, onCustom, onBackup, onWeek }) {
     const B = window.GymApp.body;
 
     // Botón grande de una división: figura (frente y espalda), nombre y
@@ -156,6 +158,9 @@
       // 8 botones de dos en dos; Cardio y Personalizado, juntos en la última fila.
       el('div', { class: 'split-grid' }, C.SPLITS.map(splitTile)),
       el('div', { class: 'list-header' },
+        el('h2', { class: 'section-title', text: 'Tu semana' })),
+      weekCard(week, onWeek),
+      el('div', { class: 'list-header' },
         el('h2', { class: 'section-title', text: 'Últimos entrenos' }),
         el('a', { class: 'link-btn', href: '#/entrenos' }, 'Ver todos')
       ),
@@ -167,6 +172,93 @@
               el('div', { class: 'card-sub', text: W.listSubtitle(w) }))))),
       el('p', { class: 'credits-link' }, el('a', { href: 'creditos.html' }, 'Créditos'))
     );
+  }
+
+  // Tarjeta "Tu semana" de la portada: qué semana es, la figura con cada
+  // músculo pintado según sus series (gris / verde suave / verde fuerte),
+  // la leyenda, una línea que dice las series del músculo tocado y, abajo,
+  // entrenos, series y minutos de cardio de la semana.
+  // Flechas ‹ › para cambiar de semana: onWeek(offset) devuelve el resumen
+  // de esa semana y la tarjeta se cambia por la nueva (› no pasa de esta).
+  function weekCard(week, onWeek) {
+    const B = window.GymApp.body;
+    const { countText } = window.GymApp.utils;
+    const setsText = n => countText(n, 'serie', 'series');
+    const levels = {};
+    Object.entries(week.muscles).forEach(([code, n]) => { levels[code] = W.weekLevel(n); });
+
+    const trained = C.sortMuscles(Object.keys(week.muscles));
+    const label = trained.length
+      ? 'Series por músculo: ' + trained.map(m => C.muscleLabel(m) + ' ' + setsText(week.muscles[m])).join(', ')
+      : 'Ningún músculo entrenado';
+    const figure = B.weekFigure(levels, label);
+
+    const hint = 'Toca un músculo para ver sus series';
+    const tapLine = el('p', { class: 'week-tap', 'aria-live': 'polite', text: hint });
+
+    // Tocar un trozo de músculo: sus series en la línea de debajo y el
+    // músculo remarcado. El centro de la espalda es de dos músculos: salen los dos.
+    figure.addEventListener('click', (event) => {
+      const piece = event.target.closest('[data-muscle]');
+      if (!piece || week.workouts === 0) return;   // semana vacía: no hay series que enseñar
+      const codes = [...new Set(piece.getAttribute('data-muscle').split(' '))]
+        .sort((a, b) => (week.muscles[b] || 0) - (week.muscles[a] || 0));
+      tapLine.textContent = codes.map(m => C.muscleLabel(m) + ': ' + setsText(week.muscles[m] || 0)).join(' · ');
+      tapLine.classList.add('is-picked');
+      figure.querySelectorAll('[data-muscle]').forEach(node => {
+        const mine = node.getAttribute('data-muscle').split(' ');
+        node.classList.toggle('is-picked', mine.some(m => codes.includes(m)));
+      });
+    });
+
+    const stat = (number, text) => el('div', { class: 'week-stat' },
+      el('span', { class: 'week-stat-num', text: String(number) }),
+      el('span', { class: 'week-stat-label', text: text }));
+
+    let card;
+    let busy = false;
+    async function go(offset) {
+      if (busy) return;
+      busy = true;
+      try {
+        const next = weekCard(await onWeek(offset), onWeek);
+        card.replaceWith(next);
+        // Que el foco siga en la flecha tocada (para quien usa el lector de pantalla).
+        const same = next.querySelector(offset < week.offset ? '.week-prev' : '.week-next');
+        if (same && !same.disabled) same.focus({ preventScroll: true });
+      } catch (err) {
+        showError(err.message);
+      } finally {
+        busy = false;
+      }
+    }
+    const isCurrent = week.offset >= 0;
+
+    card = el('section', { class: 'week-card', 'aria-label': 'Tu semana' },
+      el('div', { class: 'week-nav' },
+        el('button', { class: 'week-arrow week-prev', type: 'button', 'aria-label': 'Semana anterior',
+          onclick: () => go(week.offset - 1) }, '‹'),
+        el('p', { class: 'week-label', 'aria-live': 'polite', text: week.label }),
+        el('button', Object.assign({ class: 'week-arrow week-next', type: 'button', 'aria-label': 'Semana siguiente',
+          onclick: () => go(week.offset + 1) }, isCurrent ? { disabled: '' } : {}), '›')),
+      figure,
+      // Semana sin entrenos: un mensaje en vez de la leyenda y los ceros.
+      week.workouts === 0
+        ? el('p', { class: 'week-empty', text: isCurrent
+            ? 'Esta semana aún no has entrenado. ¡Empieza con uno de los botones de arriba!'
+            : 'Esa semana no entrenaste' })
+        : [
+            el('div', { class: 'summary-legend week-legend' },
+              el('span', { class: 'legend-dot legend-soft' }), '1–9 series',
+              el('span', { class: 'legend-dot legend-on' }), '10 o más'),
+            tapLine,
+            el('div', { class: 'week-stats' },
+              stat(week.workouts, week.workouts === 1 ? 'entreno' : 'entrenos'),
+              stat(week.sets, week.sets === 1 ? 'serie' : 'series'),
+              stat(week.cardioMinutes, 'min de cardio'))
+          ]
+    );
+    return card;
   }
 
   // Dibujos de los botones sin figura del cuerpo, del verde de la app

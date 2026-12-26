@@ -20,7 +20,7 @@
   const { countText } = window.GymApp.utils;
 
   // Versión que se ve en Ajustes. Subirla al publicar cambios visibles.
-  const APP_VERSION = '1.6';
+  const APP_VERSION = '1.7';
 
   // Correo al que llega "Enviar opinión". Vacío = aún sin poner: el botón
   // avisa de que no está disponible. (Será público: sale en la app y en GitHub.)
@@ -237,8 +237,10 @@
     // "Últimos entrenos": solo los que tienen algo apuntado (no el que
     // está preparado pero aún vacío; se abre tocando su división).
     const recent = list.filter(workouts.workoutHasData);
-    ui.showHome({ recent, lastBySplit: workouts.lastTrainedBySplit(list), backup: backupInfo, greeting }, {
+    const week = await workouts.weekStats(0);   // "Tu semana": siempre empieza en esta semana
+    ui.showHome({ recent, lastBySplit: workouts.lastTrainedBySplit(list), backup: backupInfo, greeting, week }, {
       onBackup: exportBackup,
+      onWeek: (offset) => workouts.weekStats(offset),
       onStartSplit: async (code) => {
         try {
           const workout = await workouts.startToday(code);

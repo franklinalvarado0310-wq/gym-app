@@ -4,9 +4,18 @@ App web para el móvil para apuntar entrenos de gimnasio. Se llama **"Fibra a Fi
 
 - **App publicada:** https://franklinalvarado0310-wq.github.io/gym-app/
 - **Repositorio:** https://github.com/franklinalvarado0310-wq/gym-app (público, rama `main`, GitHub Pages desde `main` / raíz)
-- **Estado:** todos los pasos (1–22) publicados en GitHub Pages; el último, el paso 22 (máquinas de cardio y ayuda "Cómo se usa", versión 1.6), el 22 dic 2026, `CACHE_VERSION` = `v13`.
+- **Estado:** todos los pasos (1–23) publicados en GitHub Pages; el último, el paso 23 ("Tu semana", versión 1.7), el 26 dic 2026, `CACHE_VERSION` = `v19`.
 
-## Dónde lo dejamos (22 dic 2026)
+## Dónde lo dejamos (26 dic 2026)
+- **Paso 23 "Tu semana" (idea 1 de "Más adelante", versión 1.7), terminado y publicado** (26 dic 2026, `CACHE_VERSION` v19; se saltó de v13 a v19 porque en el ordenador ya se había llegado a v18 en pruebas). **Pendiente: que Franklin lo pruebe en el móvil.** Se publicó SOLO el paso 23 (decisión de Franklin): los cambios anteriores sin publicar (ver "Sin publicar" más abajo) se quedaron fuera del commit. Plan aprobado por Franklin el 26 dic 2026: tarjeta "Tu semana" en la portada, **debajo de "Entrenar hoy" y encima de "Últimos entrenos"** (cambio de Franklin: lo primero al abrir son los botones para entrenar). Semana de lunes a domingo. Figura frente + espalda (160 px de alto) con cada músculo según sus series de la semana: gris 0, verde suave (`--planned`) de 1 a 9, verde fuerte (`--figure-on`) 10 o más (aprobado por Franklin; `WEEK_STRONG_SETS` en `workouts.js`). Cuentan las series como en "Tu progreso" (`countedSets`) y solo el músculo principal del catálogo (no la parte ni los secundarios); los ejercicios sin músculo solo suman en el total. Tocar un músculo: "Pecho: 12 series" debajo y el músculo remarcado; el centro de la espalda (Trapecio + Espalda) enseña los dos. Debajo: entrenos con algo apuntado, series y minutos de cardio. Sin cambios en los datos guardados.
+  - **Decisión de Franklin (26 dic 2026): los minutos de cardio se cuentan igual en todas partes** ("Tu semana", "Tu progreso" y la lista: "Últimos entrenos" y "Ver todos"): en cada máquina de un entreno, los bloques con ✓ Hecho; si esa máquina no tiene ninguno marcado, todos los que tienen tiempo (`cardioSeconds` en `workouts.js`, que usa `countedBlocks`; lo usan `cardioMinutes`/`listSubtitle` y `weekStats`) → hecho, sin commit.
+  - 23a cálculo: `workouts.weekStats(offset)` (0 = esta semana, -1 = la pasada; nunca después de esta) → `{ start, end, label, workouts, sets, cardioMinutes, muscles }`; `weekLevel(n)` → 0/1/2; rótulos "Esta semana · 21–27 dic", "Semana pasada · …", "30 nov – 6 dic" → hecho, probado con datos inventados, sin commit.
+  - 23b tarjeta: `weekCard` en `ui.js`, `body.weekFigure(levels, label)` (hombro lateral siempre grande), estilos `.week-*` en `styles.css`; `app.js` pasa `week` a `showHome` → Franklin lo vio y le gusta; sin commit.
+  - 23c flechas ‹ › a los lados del rótulo de la semana (`.week-nav`; `onWeek(offset)` en `app.js` → `workouts.weekStats`; la tarjeta se cambia por la de la otra semana sin redibujar la portada). ‹ va hacia atrás sin límite; › se apaga en esta semana. Al volver a la portada, otra vez esta semana → hecho, probado, sin commit, **pendiente de que Franklin lo pruebe**.
+  - Mejoras del 23 (pedidas por Franklin, plan aprobado el 26 dic 2026): (1) semana sin entrenos (`week.workouts === 0`): figura en gris y, en vez de leyenda, "Toca un músculo…" y ceros, el mensaje "Esta semana aún no has entrenado. ¡Empieza con uno de los botones de arriba!" (esta semana) o "Esa semana no entrenaste" (anteriores; `.week-empty`); tocar la figura no hace nada. (2) Figuras de 260 px de alto (elegido por Franklin; la tarjeta mide unos 460 px). (3) Colores propios de "Tu semana" para que se distingan (medido el contraste): `--week-none`, `--week-soft`, `--week-strong`; oscuro `#3d444d` / `#26a35f` / `#3ddc84`; claro, de claro a oscuro, `#dde1e6` / `#4cba7c` / `#0f7a42`. Solo en "Tu semana" (la figura del entreno y "Ver ejercicio" no cambian) → hecho, sin commit; Franklin vio que el mensaje funciona.
+  - Arreglo (avisado por Franklin, 26 dic 2026): sin nada entrenado, el frente se veía más oscuro que la espalda, porque lo que no es músculo de la app (cara, manos, serrato, espinilla…, `body-base`, color `--surface-2`) es más oscuro y de frente hay mucho más. En "Tu semana" todo lo no entrenado va en `--week-none` (`.week-figure .body-base`). Medido en las capturas (brillo medio, 0–255): oscuro frente/espalda 56,2/60,9 → 61,1/63,0; claro 233,0/230,4 → 231,5/229,7; lo que queda son las líneas de separación (hacerlas más finas no lo mejoraba) → hecho, sin commit, **pendiente de que Franklin lo pruebe**.
+  - 23d frase de "Tu semana" como 5.º paso del tema 6 ("Tu progreso y récords") en `js/help.js`, con el texto de Franklin: 'En la portada, "Tu semana" pinta cada músculo según las series que le has hecho esa semana (de lunes a domingo): verde suave de 1 a 9 y verde fuerte 10 o más. Toca un músculo para ver sus series y usa ‹ › para ver otras semanas.' → hecho. Publicar: `APP_VERSION` '1.7', `CACHE_VERSION` v19 → ✅ publicado el 26 dic 2026.
+- **Sin publicar (de un trabajo anterior, sin commit; se quedaron fuera de la versión 1.7 por decisión de Franklin, 26 dic 2026):** hombro lateral grande en la figura (`shoulder-side-big`, `shoulder-side-back` en `body-paths.js`; `BIG_SIDE` / `bigSide` en `body.js`; "Tu semana" ya lo pide siempre con `bigSide` = true, y sin este cambio no hace nada); "Ver ejercicio" con el principal en rojo y los secundarios en naranja (`--muscle-main`, `--muscle-second`, `.exercise-muscles` en `styles.css` y cambios en `ui.js`); imágenes de inicio y final con fundido (`media: { type: 'images' }` en `guide.js`, `.exercise-move` en `styles.css`, `ui.exerciseMove`), ahora con las imágenes de prueba de "Elevaciones laterales con mancuernas" (`media/prueba-HOM-001-…`, sin licencia: NO publicar); los cuatro press de hombros en "Todo" (`library.js`); `/pruebas/` en `.gitignore`. Antes de publicarlos, preguntar a Franklin.
 - **Paso 22 "Máquinas de cardio" (versión 1.6), terminado y publicado** (22 dic 2026, `CACHE_VERSION` v13). **Pendiente: que Franklin lo pruebe en el móvil** (sobre todo el tema 10 de la ayuda con la app instalada). Plan aprobado por Franklin el 22 dic 2026 (con dos añadidos suyos: "Bicicleta" sigue en Abdominales, solo van a Cardio los nombres exactos de las máquinas; y "¿Seguro?" antes de guardar un número imposible).
   - 22a sección "Cardio" (la primera del entreno; cuándo sale: ver "Cambio del 22a"), 13 máquinas (`CARDIO_MACHINES` en `catalog.js`, en Recomendados vía `library.js`; "Otra máquina de cardio…" pide el nombre con `askText` en `ui.js`; escribir un nombre nuevo en Cardio también crea una "otra"), tarjeta `cardioCard` (tiempo en min + s a todo lo ancho; casillas de la máquina + calorías y pulso, de dos en dos; sin cronómetro ni figura; con foto), km/millas y km/h/mph (`units.fromKm` / `toKm`), "Última vez", Repetir (copia los números sin ✓), "Ver ejercicio" sencillo ("Qué se apunta"), "¿Seguro?" con límites en `CARDIO_FIELDS` (300 min, 100 km, 25 km/h, 40 %, nivel 30, 300 pisos, 20.000 pasos, 3.000 kcal, pulso 40–220). Datos v6: `cardio: "treadmill"` en el catálogo (muscle null) y `cardio: { seconds, distance (km), speed (km/h), incline, level, floors, steps, calories, heartRate }` en el bloque del entreno, con `sets: []`; los datos antiguos no cambian. → hecho, sin commit, **publicado, pendiente de probar en el móvil**.
   - Cambio del 22a (pedido por Franklin, 22 dic 2026): el cardio NO sale solo en las divisiones de pesas. División nueva "Cardio" (`cardio` en `SPLITS`, sin músculos; datos sin cambio de versión). Portada: 8 botones de dos en dos; la última fila es Cardio (corazón con línea de pulso) y Personalizado (lápiz), dibujos SVG en `--accent` (`SPLIT_ICONS` en `ui.js`; ya no hay botón ancho "Personalizado"). Entreno de Cardio: solo la sección Cardio, abierta y con Recomendados abiertos; sin figura ni "Sin músculo"; queda "+ Añadir otro músculo". Pesas: la sección Cardio solo sale si hay alguna máquina; abajo, "+ Añadir cardio" abre un panel (`pickMachine`) con tus máquinas primero, las recomendadas y "Otra máquina…". Lista: cardio "Lunes 22 dic · 30 min" (sin tiempo: "2 máquinas" / "Sin máquinas"); pesas "… · 5 ejercicios · 10 min de cardio" (`listSubtitle`; los bloques de cardio no cuentan como ejercicios). En entrenos solo de cardio, "Inicio" y "Descartar" dicen "máquinas". → hecho, sin commit, **publicado, pendiente de probar en el móvil**.
@@ -97,6 +106,18 @@ Doble clic en `index.html`. El servidor local (`servidor-local.ps1`) también va
 ## Más adelante
 Pendiente de decidir: los vídeos de "Ver ejercicio" (paso 18c). Ideas que Franklin podría pedir: varias fotos por ejercicio, pasar los `confirm` restantes a `ui.ask`.
 
+### Referencia: openGym
+- openGym (github.com/arvids-unavailable/openGym) es una app de gimnasio de código abierto con licencia AGPL-3.0.
+- **IMPORTANTE: solo nos inspiramos en sus ideas.** Prohibido copiar su código, textos, imágenes o animaciones: la licencia AGPL nos obligaría a publicar todo el código de Fibra a Fibra.
+- **Nuestra diferencia:** Fibra a Fibra es sencilla, en español, para principiantes y personas mayores, se instala con un enlace sin servidor y muestra las partes de cada músculo con colores.
+
+**Ideas, por orden de prioridad:**
+1. Mapa de músculos entrenados en la semana, con nuestra figura del cuerpo (en la portada). → paso 23, publicado (versión 1.7).
+2. 1RM estimado en "Tu progreso", con la fórmula que ya usamos para la mejor serie (kg × (1 + reps/30), `strength` en `workouts.js`).
+3. Ejercicios por tiempo (plancha, sentadilla isométrica en pared): se apunta el tiempo, no las repeticiones.
+4. Peso corporal con gráfica y objetivo.
+5. Plan semanal: qué se entrena cada día.
+
 ## Qué hace
 ### Versión 1
 - Crear un entreno: fecha (obligatoria), nombre y notas (opcionales).
@@ -163,6 +184,11 @@ Pendiente de decidir: los vídeos de "Ver ejercicio" (paso 18c). Ideas que Frank
 - Lo vacío se queda en el entreno de hoy y se borra solo al día siguiente.
 - Ayuda "Cómo se usa" (botón "?" arriba y en Ajustes), 10 temas.
 
+### Versión 1.7 — tu semana
+- Portada, debajo de "Entrenar hoy": tarjeta "Tu semana" (de lunes a domingo) con la figura de frente y espalda; cada músculo en gris (0 series), verde suave (1–9) o verde fuerte (10 o más). Cuentan las series como en "Tu progreso" y solo el músculo principal.
+- Tocar un músculo enseña sus series ("Pecho: 12 series"); debajo, entrenos, series y minutos de cardio de la semana. Flechas ‹ › para ver semanas anteriores; mensaje si la semana no tiene entrenos.
+- Los minutos de cardio se cuentan igual en todas partes (lista, "Tu semana" y "Tu progreso"): las máquinas con ✓ Hecho, o todas las que tienen tiempo si esa máquina no tiene ninguna marcada.
+
 Peso guardado siempre en **kilos**; en Ajustes se puede elegir verlo y escribirlo en libras (`js/units.js` convierte).
 
 **Músculos:** Pecho, Espalda, Trapecio, Hombros, Bíceps, Tríceps, Antebrazos, Abdominales, Lumbares, Glúteos, Cuádriceps, Isquiotibiales, Gemelos, Aductores, Abductores.
@@ -192,6 +218,7 @@ Peso guardado siempre en **kilos**; en Ajustes se puede elegir verlo y escribirl
 20. ✅ Temporizador de descanso (versión 1.4) — publicado
 21. ✅ Tu progreso: gráfica, récords y aviso de récord (versión 1.5) — publicado
 22. ✅ Máquinas de cardio y ayuda "Cómo se usa" (versión 1.6) — publicado
+23. ✅ Tu semana: mapa de músculos de la semana en la portada (versión 1.7) — publicado
 
 ## Requisitos técnicos
 - Solo HTML, CSS y JavaScript puro. Sin frameworks, sin librerías, sin instalaciones ni paso de compilación.

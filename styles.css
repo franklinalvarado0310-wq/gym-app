@@ -17,6 +17,11 @@
   --zone: #3d444d;      /* músculo sin marcar */
   --figure-on: #3ddc84; /* músculo con ejercicios */
   --planned: #23824f;   /* verde apagado (músculos sin ejercicios) */
+  /* "Tu semana" (portada): gris 0 series, verde suave 1–9, verde fuerte 10 o más.
+     Propios, para que los tres se distingan bien en cada tema. */
+  --week-none: #3d444d;
+  --week-soft: #26a35f;
+  --week-strong: #3ddc84;
   /* Partes en los dibujos de detalle: apagado (las demás) y fuerte (la elegida) */
   --part-1: #30634d;    /* verde: anterior / superior / dorsales */
   --part-2: #675c3a;    /* amarillo: lateral / medio / espalda media */
@@ -46,6 +51,9 @@
   --part-1: #bfe3cd;
   --part-2: #efe0b0;
   --part-3: #c3d6ee;
+  --week-none: #dde1e6;   /* de claro a oscuro: gris, verde suave, verde fuerte */
+  --week-soft: #4cba7c;
+  --week-strong: #0f7a42;
   --part-2-on: #e0a800;
   --part-3-on: #2f80e0;
 }
@@ -648,6 +656,59 @@ button.settings-row:active, a.settings-row:active { background: var(--surface-2)
   padding: 0; border: 1px solid var(--surface-2); overflow: hidden;
   background: var(--bg); cursor: pointer;
 }
+/* ===== Portada: "Tu semana" (ui.js, weekCard) ===== */
+.week-card {
+  padding: 10px 12px 12px;
+  background: var(--surface);
+  border: 1px solid var(--surface-2); border-radius: var(--radius);
+}
+/* Fila de arriba: ‹  Esta semana · 21–27 dic  › */
+.week-nav { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 6px; margin-bottom: 8px; }
+.week-label { margin: 0; text-align: center; color: var(--text); font-size: 0.95rem; font-weight: 600; }
+.week-arrow {
+  width: 44px; height: 44px; padding: 0 0 3px;
+  background: var(--surface-2); color: var(--text);
+  border: none; border-radius: 10px;
+  font: inherit; font-size: 1.7rem; line-height: 1; cursor: pointer;
+}
+.week-arrow:active { transform: scale(0.95); }
+.week-arrow:disabled { opacity: 0.3; cursor: default; transform: none; }
+.week-figure .body-svg { height: 260px; }   /* grande para ver los colores y tocar con el dedo */
+/* Lo no entrenado, todo del mismo gris: también lo que no es músculo de la
+   app (cara, manos, serrato...); si no, el frente, que tiene más de eso, se
+   ve más oscuro que la espalda. */
+.week-figure .body-zone,
+.week-figure .body-base { fill: var(--week-none); }
+.week-figure .body-zone.is-planned { fill: var(--week-soft); }
+.week-figure .body-zone.is-on { fill: var(--week-strong); }
+.week-figure [data-muscle] { cursor: pointer; }
+.week-figure .body-seam { pointer-events: none; }   /* el toque pasa al músculo */
+/* Músculo tocado: remarcado con el color del texto */
+.week-figure .body-zone.is-picked { stroke: var(--text); stroke-width: 0.5; }
+.week-legend { margin-top: 10px; }
+.week-legend .legend-on { margin-left: 12px; background: var(--week-strong); }
+.week-legend .legend-soft { background: var(--week-soft); }
+/* Semana sin entrenos: mensaje en vez de la leyenda y los ceros */
+.week-empty {
+  margin: 12px 0 0; padding-top: 10px;
+  border-top: 1px solid var(--surface-2);
+  text-align: center; color: var(--text-dim); font-size: 0.95rem; line-height: 1.45;
+}
+.week-tap {
+  margin: 8px 0 0; min-height: 1.4em;
+  text-align: center; color: var(--text-dim); font-size: 0.9rem; line-height: 1.4;
+}
+.week-tap.is-picked { color: var(--text); font-weight: 600; font-size: 1rem; }
+.week-stats {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  margin-top: 10px; padding-top: 10px;
+  border-top: 1px solid var(--surface-2);
+  text-align: center;
+}
+.week-stat { display: grid; gap: 2px; }
+.week-stat-num { font-size: 1.3rem; font-weight: 700; line-height: 1.2; }
+.week-stat-label { color: var(--text-dim); font-size: 0.8rem; line-height: 1.2; }
+
 .photo-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .photo-add {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;

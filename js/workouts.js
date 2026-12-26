@@ -54,10 +54,27 @@
     return n === 1 ? '1 ejercicio' : n + ' ejercicios';
   }
 
-  // Minutos de cardio de un entreno (suma de los bloques; redondeado).
+  // Segundos de cardio que cuentan en un entreno, con la misma regla que
+  // "Tu progreso" y "Tu semana": en cada máquina, los bloques con ✓ Hecho;
+  // si esa máquina no tiene ninguno marcado, todos los que tienen tiempo
+  // (ver countedBlocks).
+  function cardioSeconds(workout) {
+    const machines = new Map();   // bloques de cada máquina
+    workout.exercises.forEach(ex => {
+      if (!ex.cardio) return;
+      if (!machines.has(ex.exerciseId)) machines.set(ex.exerciseId, []);
+      machines.get(ex.exerciseId).push(ex);
+    });
+    let seconds = 0;
+    machines.forEach(blocks => {
+      countedBlocks(blocks).forEach(b => { seconds += b.cardio.seconds; });
+    });
+    return seconds;
+  }
+
+  // Minutos de cardio de un entreno (redondeado).
   function cardioMinutes(workout) {
-    const seconds = workout.exercises.reduce((sum, ex) => sum + ((ex.cardio && ex.cardio.seconds) || 0), 0);
-    return Math.round(seconds / 60);
+    return Math.round(cardioSeconds(workout) / 60);
   }
 
   // Línea de debajo del título en la lista. La división no se repite si ya
@@ -773,6 +790,79 @@
     };
   }
 
+  // ---------- Tu semana (portada) ----------
+
+  // Desde cuántas series a la semana un músculo sale en verde fuerte.
+  const WEEK_STRONG_SETS = 10;
+
+  // Color de un músculo en "Tu semana": 0 = gris (ninguna serie),
+  // 1 = verde suave (de 1 a 9), 2 = verde fuerte (10 o más).
+  function weekLevel(sets) {
+    if (!(sets > 0)) return 0;
+    return sets >= WEEK_STRONG_SETS ? 2 : 1;
+  }
+
+  // Semana de lunes a domingo. offset: 0 = esta semana, -1 = la pasada...
+  // Devuelve { start, end } (AAAA-MM-DD).
+  function weekRange(offset = 0) {
+    const now = new Date();
+    const monday = new Date(now.getFullYear(), now.getMonth(),
+      now.getDate() - (now.getDay() + 6) % 7 + 7 * offset);
+    const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
+    return { start: todayISO(monday), end: todayISO(sunday) };
+  }
+
+  // "Esta semana · 21–27 dic", "Semana pasada · 14–20 dic", "7–13 dic",
+  // "30 nov – 6 dic" (con el año si no es el actual).
+  function weekLabel(offset, start, end) {
+    const [, m1, d1] = start.split('-').map(Number);
+    const [y2, m2, d2] = end.split('-').map(Number);
+    const days = m1 === m2
+      ? d1 + '–' + d2 + ' ' + MONTHS[m2 - 1] + (y2 !== new Date().getFullYear() ? ' ' + y2 : '')
+      : shortDate(start) + ' – ' + shortDate(end);
+    if (offset === 0) return 'Esta semana · ' + days;
+    if (offset === -1) return 'Semana pasada · ' + days;
+    return days;
+  }
+
+  // Resumen de una semana (offset como en weekRange; nunca después de esta).
+  // Cuenta lo mismo que "Tu progreso": series con ✓ (o todas las que tienen
+  // repeticiones si ese ejercicio no tiene ninguna marcada en el entreno) y
+  // los minutos de cardio como la lista de entrenos (cardioSeconds). Las series van al
+  // músculo principal del ejercicio (el del catálogo); las de ejercicios sin
+  // músculo solo cuentan en el total.
+  // Devuelve { offset, start, end, label, workouts, sets, cardioMinutes,
+  //   muscles: { chest: 12, ... } }.
+  async function weekStats(offset = 0) {
+    offset = Math.min(0, Math.round(offset) || 0);
+    const [all, catalog] = await Promise.all([storage.getAllWorkouts(), storage.getCatalog()]);
+    const { start, end } = weekRange(offset);
+    const muscleOf = new Map(catalog.map(entry => [entry.id, entry.muscle]));
+    const muscles = {};
+    let workoutCount = 0, totalSets = 0, seconds = 0;
+    all.forEach(w => {
+      if (w.date < start || w.date > end || !workoutHasData(w)) return;
+      workoutCount++;
+      seconds += cardioSeconds(w);
+      w.exercises.forEach(ex => {
+        if (ex.cardio) return;
+        const n = countedSets(ex).length;
+        if (!n) return;
+        totalSets += n;
+        const muscle = muscleOf.get(ex.exerciseId);
+        if (muscle) muscles[muscle] = (muscles[muscle] || 0) + n;
+      });
+    });
+    return {
+      offset, start, end,
+      label: weekLabel(offset, start, end),
+      workouts: workoutCount,
+      sets: totalSets,
+      cardioMinutes: Math.round(seconds / 60),
+      muscles
+    };
+  }
+
   // ✓ Hecho de un bloque de cardio. Sin tiempo no se puede marcar.
   // Devuelve true si ha quedado marcado.
   function toggleCardioDone(workoutId, exerciseId) {
@@ -1011,6 +1101,8 @@
     daysAgo,
     agoText,
     lastTrainedBySplit,
+    weekStats,
+    weekLevel,
     getWorkout,
     getWorkoutView,
     getExerciseView,
