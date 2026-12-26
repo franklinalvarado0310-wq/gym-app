@@ -6,15 +6,20 @@
  * Por eso todas las funciones son "async": el resto de la app ya espera
  * respuestas que pueden tardar.
  *
- * Forma de los datos guardados (versión 7):
+ * Forma de los datos guardados (versión 8):
  * {
- *   schemaVersion: 7,
+ *   schemaVersion: 8,
  *   profile: {                         // perfil (Ajustes); viaja en la copia
  *     name: "",                        // "" si no hay
- *     bodyWeightKg: null,              // peso corporal, SIEMPRE en kilos (o null)
+ *     bodyWeightKg: null,              // peso corporal, SIEMPRE en kilos (o null): el
+ *                                      // último de bodyWeights (lo pone saveBodyWeight)
+ *     goalWeightKg: null,              // peso objetivo de "Mi peso", en kilos (o null)
  *     heightCm: null,                  // altura en centímetros (o null)
  *     units: "kg"                      // unidades que se ven: "kg" o "lb"
  *   },
+ *   bodyWeights: [                     // "Mi peso": un peso por día, del más antiguo
+ *     { date: "2026-12-20", kg: 78.4 } //   al más nuevo; viaja en la copia
+ *   ],
  *   exercises: [                       // catálogo: cada ejercicio una sola vez
  *     {
  *       id: "x_...",
@@ -51,6 +56,10 @@
  *           sets: [ { reps: 8, kg: 60, done: true }, ... ] },  // done: opcional, serie hecha (✓)
  *                                      // en los ejercicios por tiempo: { reps: 0, kg: 0, seconds: 45 }
  *                                      // (kg: lastre o peso opcional)
+ *                                      // suggested: true = serie sugerida (copiada de la
+ *                                      // última vez, en gris): no cuenta hasta tocarla
+ *           superset: { id: "g_...", order: 1 },  // opcional: superserie de 2
+ *                                      // ejercicios (order 1 = el primero, 2 = el segundo)
  *         { id: "e_...",               // un bloque de cardio: sin series (sets vacío)
  *           exerciseId: "x_...", name: "Cinta", sets: [],
  *           cardio: { seconds: 1500, distance: 3.2, speed: 8.5, incline: 2,
@@ -79,6 +88,10 @@
  *   7 → ejercicios por tiempo y por lado: "measure" y "perSide" en el
  *       catálogo y "seconds" en las series (los datos antiguos no cambian:
  *       siguen siendo repeticiones). Sube por lo mismo que la 6.
+ *   8 → "Mi peso" (bodyWeights y goalWeightKg en el perfil), series
+ *       sugeridas (suggested) y superseries (superset). Si el perfil ya
+ *       tenía peso, pasa a ser el primero de bodyWeights (con la fecha del
+ *       día de la conversión). Lo demás no cambia.
  *
  * Las fotos de los ejercicios NO van aquí: se guardan aparte en IndexedDB
  * (base "gymapp-photos"), con el id del ejercicio del catálogo como clave.
@@ -91,12 +104,12 @@
   const { nameKey } = window.GymApp.utils;
 
   const STORAGE_KEY = 'gymapp:data';
-  const SCHEMA_VERSION = 7;
+  const SCHEMA_VERSION = 8;
   const CUSTOM_SPLIT = 'custom';
   const NOTE_MAX = 60;   // letras de la "Nota de la máquina"
 
   function emptyData() {
-    return { schemaVersion: SCHEMA_VERSION, profile: cleanProfile(), exercises: [], workouts: [] };
+    return { schemaVersion: SCHEMA_VERSION, profile: cleanProfile(), bodyWeights: [], exercises: [], workouts: [] };
   }
 
   // Perfil con la forma correcta: lo que falte o esté mal se queda vacío.
@@ -106,6 +119,7 @@
     return {
       name: typeof src.name === 'string' ? src.name.trim().slice(0, 40) : '',
       bodyWeightKg: positive(src.bodyWeightKg),
+      goalWeightKg: positive(src.goalWeightKg),
       heightCm: positive(src.heightCm),
       units: src.units === 'lb' ? 'lb' : 'kg'
     };
@@ -195,6 +209,37 @@
     return data;
   }
 
+  // Fecha de hoy (AAAA-MM-DD, hora del móvil).
+  function todayISO() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  // Versión 7 → 8: llega "Mi peso". Si el perfil ya tenía un peso, es el
+  // primero de la lista (con la fecha de hoy: no se sabe cuándo se apuntó).
+  // Los entrenos no cambian (no tenían series sugeridas ni superseries).
+  function migrateV7toV8(data) {
+    if (!Array.isArray(data.bodyWeights)) data.bodyWeights = [];
+    const kg = data.profile && data.profile.bodyWeightKg;
+    if (data.bodyWeights.length === 0 && typeof kg === 'number' && kg > 0) {
+      data.bodyWeights.push({ date: todayISO(), kg });
+    }
+    data.schemaVersion = 8;
+    return data;
+  }
+
+  // Lista de pesos con la forma correcta: fechas válidas, kilos > 0, uno
+  // por día (el último gana), de la más antigua a la más nueva.
+  function cleanBodyWeights(list) {
+    const byDate = new Map();
+    (Array.isArray(list) ? list : []).forEach(item => {
+      if (!item || !/^\d{4}-\d{2}-\d{2}$/.test(item.date)) return;
+      const kg = Number(item.kg);
+      if (Number.isFinite(kg) && kg > 0) byDate.set(item.date, { date: item.date, kg });
+    });
+    return [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
+  }
+
   // Lo apuntado en un bloque de cardio: solo números mayores que 0 de la
   // lista CARDIO_KEYS (lo demás se quita), y done si está marcado.
   const CARDIO_KEYS = ['seconds', 'distance', 'speed', 'incline', 'level', 'floors', 'steps', 'calories', 'heartRate'];
@@ -232,6 +277,10 @@
     if (version < 6) migrateV5toV6(data);
     if (version < 7) migrateV6toV7(data);
     data.profile = cleanProfile(data.profile);   // por si una copia lo trae estropeado
+    if (version < 8) migrateV7toV8(data);
+    data.bodyWeights = cleanBodyWeights(data.bodyWeights);
+    // El peso del perfil es siempre el último apuntado.
+    if (data.bodyWeights.length) data.profile.bodyWeightKg = data.bodyWeights[data.bodyWeights.length - 1].kg;
     return data;
   }
 
@@ -296,9 +345,15 @@
           const seconds = Math.round(Number(s.seconds));
           if (seconds > 0) set.seconds = seconds;
           if (s.done === true) set.done = true;
+          else if (s.suggested === true) set.suggested = true;   // una serie hecha no es sugerida
           return set;
         })
       };
+      // Superserie: { id, order } (order 1 o 2).
+      const sup = ex.superset;
+      if (sup && typeof sup.id === 'string' && (sup.order === 1 || sup.order === 2)) {
+        item.superset = { id: sup.id, order: sup.order };
+      }
       // Bloque de cardio: lo apuntado en la máquina (sin series).
       if (ex.cardio && typeof ex.cardio === 'object') {
         item.sets = [];
@@ -547,6 +602,36 @@
     return clone(data.profile);
   }
 
+  // ---------- Mi peso ----------
+
+  async function getBodyWeights() {
+    return clone(readAll().bodyWeights);
+  }
+
+  // El peso del perfil es siempre el último apuntado (o null si no hay).
+  function syncProfileWeight(data) {
+    const last = data.bodyWeights[data.bodyWeights.length - 1];
+    data.profile.bodyWeightKg = last ? last.kg : null;
+  }
+
+  // Apunta el peso de un día (si ese día ya tenía, lo sustituye).
+  // Devuelve la lista guardada.
+  async function saveBodyWeight(date, kg) {
+    const data = readAll();
+    data.bodyWeights = cleanBodyWeights([...data.bodyWeights.filter(x => x.date !== date), { date, kg }]);
+    syncProfileWeight(data);
+    writeAll(data);
+    return clone(data.bodyWeights);
+  }
+
+  async function deleteBodyWeight(date) {
+    const data = readAll();
+    data.bodyWeights = data.bodyWeights.filter(x => x.date !== date);
+    syncProfileWeight(data);
+    writeAll(data);
+    return clone(data.bodyWeights);
+  }
+
   // ---------- Copia de seguridad ----------
 
   // Todo junto, para la copia de seguridad (sin fotos: van aparte con getAllPhotos).
@@ -563,7 +648,12 @@
   async function importData(data, photos) {
     const hasProfile = data && typeof data.profile === 'object' && data.profile !== null;
     const checked = migrate(clone(data));
-    if (!hasProfile) checked.profile = readAll().profile;
+    if (!hasProfile) {
+      // Copia anterior al perfil: se conservan el perfil y los pesos del móvil.
+      const current = readAll();
+      checked.profile = current.profile;
+      checked.bodyWeights = current.bodyWeights;
+    }
     // Primero las fotos (todas o ninguna): si no caben, no se ha tocado nada.
     if (photos && photos.length) {
       askPersistence();
@@ -626,6 +716,9 @@
     getDeviceSettings,
     setDeviceSetting,
     getProfile,
+    getBodyWeights,
+    saveBodyWeight,
+    deleteBodyWeight,
     saveProfile,
     getAllWorkouts,
     getWorkout,

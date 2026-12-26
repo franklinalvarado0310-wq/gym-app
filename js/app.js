@@ -11,6 +11,7 @@
  *   #/entreno/<id>/ejercicio/<nombre>  ver ejercicio (vídeo, músculos, consejos)
  *   #/ajustes              ajustes (perfil, apariencia, copia de seguridad, acerca de...)
  *   #/ayuda                "Cómo se usa" (temas de ayuda, de help.js)
+ *   #/peso                 "Mi peso" (pesos apuntados, gráfica y objetivo)
  * Así funciona el botón "atrás" del móvil.
  */
 (function () {
@@ -20,7 +21,7 @@
   const { countText } = window.GymApp.utils;
 
   // Versión que se ve en Ajustes. Subirla al publicar cambios visibles.
-  const APP_VERSION = '1.9';
+  const APP_VERSION = '2.0';
 
   // Correo al que llega "Enviar opinión". Vacío = aún sin poner: el botón
   // avisa de que no está disponible. (Será público: sale en la app y en GitHub.)
@@ -116,11 +117,50 @@
       onRemoveSet: async (exId, index) => { await workouts.removeSet(id, exId, index); await redraw(); },
       // ✓ de una serie. Al marcarla, el descanso empieza al momento (sin
       // panel) con el último tiempo de ese ejercicio. Desmarcar no hace más.
+      // En una superserie, el ✓ del 1.º no empieza el descanso: lleva al 2.º.
       onToggleSetDone: async (exId, index, catalogId) => {
         const done = await workouts.toggleSetDone(id, exId, index);
-        if (done && timer.getSettings().restAuto) timer.start(await timer.secondsFor(catalogId));
-        if (done) celebrateRecord(await workouts.checkRecord(id, exId, index));
+        if (done) {
+          const workout = await workouts.getWorkout(id);
+          const ex = workout.exercises.find(e => e.id === exId);
+          const partner = workouts.supersetPartner(workout, ex);
+          if (partner && ex.superset.order === 1) {
+            ui.showToast('Sin descanso: sigue con ' + partner.name);
+            ui.scrollToExercise(partner.id);
+          } else if (timer.getSettings().restAuto) {
+            timer.start(await timer.secondsFor(catalogId));
+          }
+          celebrateRecord(await workouts.checkRecord(id, exId, index));
+        }
         return done;
+      },
+      // "Unir": elige el otro ejercicio de pesas de este entreno (el que se
+      // hace justo después, sin descanso).
+      onLink: async (exId, name) => {
+        const workout = await workouts.getWorkout(id);
+        const candidates = workout.exercises.filter(e => e.id !== exId && !e.cardio && !e.superset);
+        if (candidates.length === 0) {
+          await ui.ask({
+            title: 'Superserie',
+            message: 'Una superserie son dos ejercicios seguidos, sin descansar entre ellos. Añade antes otro ejercicio de pesas a este entreno.',
+            buttons: [{ label: 'Entendido', value: true, kind: 'primary', focus: true }]
+          });
+          return;
+        }
+        const chosen = await ui.ask({
+          title: 'Unir en superserie',
+          message: 'Elige el ejercicio que harás justo después de ' + name + ', sin descansar entre los dos.',
+          buttons: [...candidates.map(c => ({ label: c.name, value: c.id })), { label: 'Cancelar', value: null, focus: true }]
+        });
+        if (!chosen) return;
+        await workouts.linkSuperset(id, exId, chosen);
+        await redraw();
+        ui.showToast('Superserie: ' + name + ' y ' + candidates.find(c => c.id === chosen).name);
+      },
+      onUnlink: async (exId) => {
+        await workouts.unlinkSuperset(id, exId);
+        await redraw();
+        ui.showToast('Superserie separada');
       },
       // Al cambiar un número no hace falta redibujar (así no se pierde el cursor).
       onUpdateSet: (exId, index, field, raw) => workouts.updateSet(id, exId, index, field, raw),
@@ -247,7 +287,8 @@
     // está preparado pero aún vacío; se abre tocando su división).
     const recent = list.filter(workouts.workoutHasData);
     const week = await workouts.weekStats(0);   // "Tu semana": siempre empieza en esta semana
-    ui.showHome({ recent, lastBySplit: workouts.lastTrainedBySplit(list), backup: backupInfo, greeting, week }, {
+    const weight = await profile.latestWeight();   // fila "Mi peso"
+    ui.showHome({ recent, lastBySplit: workouts.lastTrainedBySplit(list), backup: backupInfo, greeting, week, weight }, {
       onBackup: exportBackup,
       onWeek: (offset) => workouts.weekStats(offset),
       onStartSplit: async (code) => {
@@ -324,7 +365,8 @@
       onDeleteAll: deleteAllData,
       onFeedback: sendFeedback,
       onWelcome: () => ui.showWelcome({ healthNotice: HEALTH_NOTICE }),
-      onHelp: () => goTo('/ayuda')
+      onHelp: () => goTo('/ayuda'),
+      onWeight: () => goTo('/peso')
     });
   }
 
@@ -468,8 +510,50 @@
       || navigator.standalone === true;
   }
 
+  // Pantalla "Mi peso": apuntar, borrar y objetivo. Cada cambio la vuelve a dibujar.
+  async function showWeight() {
+    const redraw = async () => ui.showWeight(await profile.weightView(), actions);
+    const actions = {
+      onBack: () => goBackOr('/'),
+      // Apunta el peso de "date". Si el cambio es muy grande, pregunta antes.
+      onAdd: async (raw, date) => {
+        const { kg, warning } = await profile.checkWeight(raw, date);
+        if (warning) {
+          const sure = await ui.ask({
+            title: '¿Seguro?', message: warning,
+            buttons: [{ label: 'Sí, apuntar', value: true, kind: 'primary', focus: true }, { label: 'Corregir', value: false }]
+          });
+          if (!sure) return false;
+        }
+        await profile.addWeight(date, kg);
+        await redraw();
+        ui.showToast('Peso apuntado');
+        return true;
+      },
+      onDelete: async (date, text) => {
+        const yes = await ui.ask({
+          title: '¿Borrar este peso?', message: text,
+          buttons: [{ label: 'Borrar', value: true, kind: 'danger' }, { label: 'Cancelar', value: false, focus: true }]
+        });
+        if (!yes) return;
+        await profile.deleteWeight(date);
+        await redraw();
+        ui.showToast('Peso borrado');
+      },
+      onGoal: async (raw) => {
+        const saved = await profile.setGoal(raw);
+        await redraw();
+        ui.showToast(saved.goalWeightKg ? 'Objetivo guardado' : 'Objetivo quitado');
+      }
+    };
+    await redraw();
+  }
+
   async function render() {
     const path = location.hash.slice(1) || '/';
+    // Los avisos cortos son de la pantalla de antes: se quitan al cambiar.
+    // (Los de esta pantalla salen después de dibujarla.)
+    ui.hideToast();
     const match = path.match(/^\/entreno\/([^/]+)(\/editar|\/ejercicio\/(.+))?$/);
     try {
       // Antes de dibujar, para que la lista ya no lo muestre.
@@ -482,6 +566,8 @@
         await showList();
       } else if (path === '/ajustes') {
         await showSettings();
+      } else if (path === '/peso') {
+        await showWeight();
       } else if (path === '/ayuda') {
         ui.showHelp(help.topicsFor(isInstalled()), { onBack: () => goBackOr('/') });
       } else if (match) {
