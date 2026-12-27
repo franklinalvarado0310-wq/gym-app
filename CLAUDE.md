@@ -122,6 +122,7 @@ Doble clic en `index.html`. El servidor local (`servidor-local.ps1`) también va
 - Si cambian en la app de verdad las líneas que el programa busca (claves de `storage.js`, `CACHE_NAME`/`startsWith`/`CACHE_VERSION` de `sw.js`, nombre del archivo de copia en `backup.js`, `manifest.json`, `<title>`, `<header class="topbar">`), hay que actualizar el programa.
 - En este PC, `Remove-Item` y borrar archivos desde el PowerShell de Claude dan "Acceso denegado" en esa carpeta: el programa sobrescribe los archivos y solo intenta quitar los que ya no son de la app (si no puede, avisa).
 - El programa tiene que guardarse en UTF-8 **con BOM** (PowerShell 5.1); editarlo con Bash/sed, que lo conserva.
+- **Avast (protección contra ransomware)** puede bloquear la copia de imágenes y `.txt` en Documentos ("Acceso denegado"). Por eso el programa se salta los archivos idénticos por contenido (hash) y aplica siempre después los cambios de pruebas. Si vuelve a pasar: parar y avisar a Franklin, sin cambiar nada en Avast por cuenta propia.
 
 ## Más adelante
 Pendiente de decidir: los vídeos de "Ver ejercicio" (paso 18c). Ideas que Franklin podría pedir: varias fotos por ejercicio, pasar los `confirm` restantes a `ui.ask`.
