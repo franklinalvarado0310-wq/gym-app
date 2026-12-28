@@ -1283,8 +1283,9 @@
   // Devuelve una promesa con lo escrito (sin espacios de más), o null si
   // se cancela o se deja vacío. value: texto que ya había; deleteLabel: botón
   // para borrarlo (devuelve ""; también al aceptar con la casilla vacía);
-  // multiline: casilla de varias líneas, para ver entero un texto largo.
-  function askText({ title, label, placeholder, okLabel, value, deleteLabel, multiline }) {
+  // multiline: casilla de varias líneas, para ver entero un texto largo;
+  // maxLength: letras como mucho.
+  function askText({ title, label, placeholder, okLabel, value, deleteLabel, multiline, maxLength = 60 }) {
     return new Promise(resolve => {
       const previous = document.activeElement;
       const onKey = event => { if (event.key === 'Escape') close(null); };
@@ -1295,7 +1296,7 @@
         resolve(value);
       }
       const input = el(multiline ? 'textarea' : 'input', {
-        id: 'modal-text-input', maxlength: '60', autocomplete: 'off',
+        id: 'modal-text-input', maxlength: String(maxLength), autocomplete: 'off',
         enterkeyhint: 'done', placeholder: placeholder || ''
       });
       if (multiline) {
@@ -3078,8 +3079,42 @@
       el('section', { class: 'card routine-example' },
         el('h3', { class: 'card-title', text: 'Rutina de ejemplo para empezar' }),
         el('p', { class: 'card-sub', text: exampleText }),
-        el('button', { class: 'btn btn-secondary btn-block', type: 'button', onclick: actions.onExample }, 'Ver y copiar'))
+        el('button', { class: 'btn btn-secondary btn-block', type: 'button', onclick: actions.onExample }, 'Ver y copiar')),
+      el('button', { class: 'btn btn-secondary btn-block', type: 'button', onclick: actions.onPaste }, 'Me han pasado una rutina')
     );
+  }
+
+  // ---------- Pantalla: rutina recibida por un enlace ----------
+  // received: share.read(...); tip: { text, copy } o null (copy: enseña
+  // "Copiar enlace"). actions: onSave, onNo, onCopy.
+  function showSharedRoutine({ received, healthNotice, tip }, actions) {
+    const errorBox = el('p', { class: 'form-error', role: 'alert' });
+    const saveBtn = el('button', { class: 'btn btn-primary btn-block', type: 'button' }, 'Guardar en mis rutinas');
+    saveBtn.addEventListener('click', async () => {
+      saveBtn.disabled = true;   // para no guardarla dos veces
+      try { await actions.onSave(); } catch (err) { errorBox.textContent = err.message; saveBtn.disabled = false; }
+    });
+    screen('shared',
+      el('p', { class: 'shared-label', text: 'Te han pasado una rutina' }),
+      el('h2', { class: 'screen-title', text: received.name }),
+      tip ? el('div', { class: 'settings-note shared-tip' },
+        el('p', { text: tip.text }),
+        tip.copy ? el('button', { class: 'link-btn', type: 'button', onclick: actions.onCopy }, 'Copiar enlace') : null) : null,
+      ...received.days.map(d => el('section', { class: 'card shared-day' },
+        el('h3', { class: 'card-title', text: d.label + (d.splitLabel ? ' · ' + d.splitLabel : '') }),
+        d.items.length
+          ? el('ul', {}, d.items.map(x => el('li', {}, el('span', { text: x.name }), el('strong', { text: x.text }))))
+          : el('p', { class: 'routine-empty', text: 'Sin ejercicios.' }))),
+      el('div', { class: 'settings-note shared-tip' },
+        el('p', {}, el('strong', { text: 'Aviso de salud. ' }), healthNotice)),
+      el('p', { class: 'shared-what', text: (received.willBeActive
+        ? 'Será tu rutina en uso.'
+        : 'Se guarda como una más: la que usas ahora sigue en uso.')
+        + (received.savedName ? ' Ya tienes una con ese nombre, así que se llamará «' + received.savedName + '».' : '')
+        + ' Luego puedes cambiarla a tu gusto.' }),
+      errorBox,
+      el('div', { class: 'shared-actions' }, saveBtn,
+        el('button', { class: 'btn btn-secondary btn-block', type: 'button', onclick: actions.onNo }, 'No, gracias')));
   }
 
   // ---------- Pantalla: una rutina ----------
@@ -3087,7 +3122,7 @@
   // actions: onBack, onRename(name), onActive(on), onToggleDay(weekday),
   //   onSplit(dayId, code), onAddExercise(dayId), onTarget(dayId, index),
   //   onMove(dayId, index, delta), onRemoveExercise(dayId, index),
-  //   onTrain(dayId), onDelete().
+  //   onTrain(dayId), onShare(), onDelete().
   // Qué días están abiertos (se recuerda al volver a dibujar).
   const openedDays = new Map();
   function showRoutineEditor({ routine, days, today, healthNotice, exampleNote }, actions) {
@@ -3190,6 +3225,9 @@
       dayChips,
       errorBox,
       ...days.map(daySection),
+      days.some(d => d.items.length)
+        ? el('button', { class: 'btn btn-secondary btn-block routine-share', type: 'button', onclick: () => run(actions.onShare) }, 'Compartir rutina')
+        : null,
       el('button', { class: 'link-btn danger routine-delete', type: 'button', onclick: () => run(actions.onDelete) }, 'Borrar rutina')
     );
   }
@@ -3357,5 +3395,5 @@
       el('a', { class: 'back-link', href: '#/' }, '‹ Volver al inicio'));
   }
 
-  window.GymApp.ui = { navBar, showProgress, showHome, showList, showWorkoutForm, showWorkout, showExercise, showSettings, showWeight, showRoutines, showRoutineEditor, pickExercise, targetPicker, closeDialog, finishDialog, showHelp, scrollToExercise, showWelcome, showToast, hideToast, restBar, restPicker, showError, ask, forgetPhotos };
+  window.GymApp.ui = { navBar, showProgress, showHome, showList, showWorkoutForm, showWorkout, showExercise, showSettings, showWeight, showRoutines, showRoutineEditor, showSharedRoutine, askText, pickExercise, targetPicker, closeDialog, finishDialog, showHelp, scrollToExercise, showWelcome, showToast, hideToast, restBar, restPicker, showError, ask, forgetPhotos };
 })();

@@ -19,11 +19,11 @@
 (function () {
   'use strict';
 
-  const { storage, workouts, catalog, ui, backup, photo, profile, units, theme, timer, notify, help, routines } = window.GymApp;
+  const { storage, workouts, catalog, ui, backup, photo, profile, units, theme, timer, notify, help, routines, share } = window.GymApp;
   const { countText } = window.GymApp.utils;
 
   // Versión que se ve en Ajustes. Subirla al publicar cambios visibles.
-  const APP_VERSION = '2.2';
+  const APP_VERSION = '2.3';
 
   // Correo al que llega "Enviar opinión". Vacío = aún sin poner: el botón
   // avisa de que no está disponible. (Será público: sale en la app y en GitHub.)
@@ -534,7 +534,82 @@
       onBack: () => goBackOr('/'),
       onOpen: id => goTo(routinePath(id)),
       onNew: async () => goTo(routinePath(await routines.create())),
-      onExample: copyExample
+      onExample: copyExample,
+      onPaste: safely(pasteRoutine)
+    });
+  }
+
+  // ---------- Compartir una rutina ----------
+
+  // Copia un texto; si el móvil no deja, lo enseña para copiarlo a mano.
+  async function copyText(text, done) {
+    try {
+      await navigator.clipboard.writeText(text);
+      ui.showToast(done);
+    } catch (err) {
+      await ui.askText({ title: 'Copia este enlace', label: 'Mantén el dedo encima y elige «Copiar»', value: text, multiline: true, maxLength: 20000, okLabel: 'Listo' });
+    }
+  }
+
+  // Dice qué se manda y abre el menú de compartir del móvil (o copia el enlace).
+  async function shareRoutine(id) {
+    const link = await share.linkFor(id);
+    const canShare = typeof navigator.share === 'function';
+    const choice = await ui.ask({
+      title: 'Compartir «' + link.name + '»',
+      message: 'Se manda un enlace con los días, los ejercicios y los objetivos. Tus entrenos, tus kilos y tu nombre no se mandan.\n\nQuien tenga el enlace podrá ver la rutina.',
+      buttons: [
+        canShare ? { label: 'Enviar (WhatsApp, correo…)', value: 'send', kind: 'primary', focus: true } : null,
+        { label: 'Copiar enlace', value: 'copy', ...(canShare ? {} : { kind: 'primary', focus: true }) },
+        { label: 'Cancelar', value: null }
+      ].filter(Boolean)
+    });
+    if (choice === 'send') {
+      try {
+        await navigator.share({ title: link.name, text: link.text, url: link.url });
+        return;
+      } catch (err) {
+        if (err.name === 'AbortError') return;   // se ha cerrado el menú
+      }
+    }
+    if (choice) await copyText(link.text + ' ' + link.url, 'Enlace copiado: pégalo donde quieras');
+  }
+
+  // "Me han pasado una rutina": se pega el enlace (o el mensaje entero).
+  async function pasteRoutine() {
+    const text = await ui.askText({
+      title: 'Me han pasado una rutina', label: 'Pega aquí el enlace', placeholder: 'Mantén el dedo y elige «Pegar»',
+      okLabel: 'Ver la rutina', multiline: true, maxLength: 25000
+    });
+    if (text === null) return;
+    const code = share.codeIn(text);
+    if (code) goTo(share.PATH + code);
+    else ui.showToast('Ahí no hay ninguna rutina: copia el enlace entero');
+  }
+
+  // Pantalla de una rutina recibida: se ve entera antes de guardar nada.
+  async function showShared(code) {
+    let received;
+    try {
+      received = await share.read(code);
+    } catch (err) {
+      await ui.ask({ title: 'No se puede abrir la rutina', message: err.message, buttons: [{ label: 'Entendido', value: true, kind: 'primary', focus: true }] });
+      goTo('/rutinas', { replace: true });
+      return;
+    }
+    // En iPhone, Safari y la app instalada no comparten lo guardado.
+    const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const tip = isInstalled() ? null : iphone
+      ? { copy: true, text: 'En iPhone, lo que guardes aquí no sale en la app instalada. Copia el enlace, abre la app Fibra a Fibra y pégalo en «Mis rutinas» › «Me han pasado una rutina». ¿No la tienes? El botón ? de arriba explica cómo instalarla.' }
+      : { copy: false, text: 'Fibra a Fibra es una app gratis para apuntar tus entrenos. Puedes guardar la rutina y usarla aquí mismo; el botón ? de arriba explica cómo instalarla.' };
+    ui.showSharedRoutine({ received, healthNotice: HEALTH_NOTICE, tip }, {
+      onSave: async () => {
+        const id = await share.save(received);
+        goTo(routinePath(id), { replace: true });
+        ui.showToast('Rutina guardada');
+      },
+      onNo: () => goTo('/', { replace: true }),
+      onCopy: () => copyText(location.href, 'Enlace copiado')
     });
   }
 
@@ -608,6 +683,7 @@
         const workout = await routines.startDay(id, dayId);
         goTo(workoutPath(workout.id));
       },
+      onShare: () => shareRoutine(id),
       onDelete: async () => {
         const yes = await ui.ask({
           title: '¿Borrar la rutina «' + view.routine.name + '»?',
@@ -809,7 +885,7 @@
     const match = path.match(/^\/entreno\/([^/]+)(\/editar|\/ejercicio\/(.+))?$/);
     updateNavBar(match || path.startsWith('/nuevo') ? false
       : path === '/' ? 'home'
-      : path.startsWith('/rutina') ? 'routines'
+      : path.startsWith('/rutina') || path.startsWith(share.PATH) ? 'routines'
       : path.startsWith('/progreso') || path === '/peso' ? 'progress' : null);
     try {
       // Antes de dibujar, para que la lista ya no lo muestre.
@@ -832,6 +908,8 @@
         await showRoutines();
       } else if (path.startsWith('/rutina/')) {
         await showRoutine(decodeURIComponent(path.slice('/rutina/'.length)));
+      } else if (path.startsWith(share.PATH)) {
+        await showShared(path.slice(share.PATH.length));
       } else if (path === '/ayuda') {
         ui.showHelp(help.topicsFor(isInstalled()), { onBack: () => goBackOr('/') });
       } else if (match) {

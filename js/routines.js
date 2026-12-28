@@ -432,8 +432,8 @@
   }
 
   window.GymApp.routines = {
-    DAY_NAMES, DAY_SHORT, DAY_ABBR, LIMITS, EXAMPLE_TEXT, EXAMPLE_NOTE,
-    weekdayOf, kindOf, targetText, summary, splitLabel,
+    DAY_NAMES, DAY_SHORT, DAY_ABBR, LIMITS, DEFAULT_TARGET, EXAMPLE_TEXT, EXAMPLE_NOTE,
+    weekdayOf, kindOf, targetText, summary, splitLabel, freeName,
     list, find, create, copyExample, rename, setActive, toggleDay, setSplit,
     addExercise, removeExercise, moveExercise, setTarget, remove,
     editorView, pickerOptions, todayInfo, startDay,

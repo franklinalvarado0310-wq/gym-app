@@ -102,6 +102,8 @@
         '¿Empiezas? En "Mis rutinas" hay una rutina de ejemplo (Cuerpo completo, lunes, miércoles y viernes, casi todo en máquina). Cópiala y cámbiala a tu gusto.',
         'Con una rutina en uso, la portada dice "Hoy toca: Empuje". Tócalo y el entreno sale preparado, con los números de la última vez en gris. Si un día no entrenas, no pasa nada.',
         '¿Hoy prefieres otro día de tu rutina? En la portada, toca "Hacer otro día" y elígelo. Solo cambia el entreno de hoy; la rutina se queda igual.',
+        'Para pasarle tu rutina a alguien, ábrela y toca "Compartir rutina" (abajo): se manda un enlace, por ejemplo por WhatsApp. Solo lleva los días, los ejercicios y los objetivos; no tus entrenos ni tus kilos.',
+        '¿Te han pasado una rutina? Toca el enlace, mírala y elige "Guardar en mis rutinas". Si no se abre en tu app (pasa en iPhone), copia el enlace y pégalo en "Mis rutinas" › "Me han pasado una rutina".',
         'Subir de peso: cuando haces todas las series del objetivo con ✓ al máximo de repeticiones (por ejemplo 3 × 12), la próxima vez la app te propone subir un poco (nunca más del 10 %). Tú decides: "Subir" (las repeticiones vuelven al mínimo, por ejemplo 3 × 8, y vas subiendo otra vez) o "Seguir".',
         'Cuánto se sube con cada equipo (barra, mancuernas, máquina, polea) se cambia en Ajustes › Rutinas y progresión.'
       ]

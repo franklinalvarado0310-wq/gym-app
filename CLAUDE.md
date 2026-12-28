@@ -4,10 +4,15 @@ App web para el móvil para apuntar entrenos de gimnasio. Se llama **"Fibra a Fi
 
 - **App publicada:** https://franklinalvarado0310-wq.github.io/gym-app/
 - **Repositorio:** https://github.com/franklinalvarado0310-wq/gym-app (público, rama `main`, GitHub Pages desde `main` / raíz)
-- **Estado:** todos los pasos (1–34) y el diseño más claro publicados en GitHub Pages; lo último, la versión 2.2, el 28 dic 2026, `CACHE_VERSION` = `v24`.
+- **Estado:** todos los pasos (1–35) y el diseño más claro publicados en GitHub Pages; lo último, la versión 2.3, el 28 dic 2026, `CACHE_VERSION` = `v25`.
 
 ## Dónde lo dejamos (28 dic 2026)
-- **Versión 2.2, publicada** (28 dic 2026, `APP_VERSION` '2.2', `CACHE_VERSION` v24): diseño más claro y corto, partes 1–8. Sin cambios en los datos (siguen en la versión 9). Franklin probó la app de pruebas y dijo "publica"; los "Pendiente de que Franklin lo vea" de abajo ya no valen. El diseño terminó: vuelve a valer la regla 9. Siguiente de la hoja de ruta: 35, compartir una rutina. Dibujos en `pruebas/disenos/` (no se suben).
+- **Versión 2.3, publicada** (28 dic 2026, `APP_VERSION` '2.3', `CACHE_VERSION` v25): paso 35 "Compartir una rutina". Plan aprobado por Franklin; lo probó en la app de pruebas. Siguiente: 36 vídeos (propuesto: empezar con un solo ejercicio de prueba) o 37 idiomas. La rutina va dentro del enlace (`#/compartida/<datos>.<control>`), sin servidor y sin cambios en los datos guardados.
+  - `js/share.js` (nuevo, en `APP_FILES`): `linkFor`, `codeIn`, `read` (lo comprueba todo: viene de fuera) y `save`. **Los enlaces ya enviados tienen que seguir valiendo:** no cambiar el formato ni los nombres de los recomendados sin tenerlo en cuenta (`VERSION`). Viajan nombre de la rutina, días, divisiones, ejercicios (los propios, con músculo, equipo, por tiempo y por lado) y objetivos; no el nombre del usuario, entrenos, kilos, notas ni fotos.
+  - Mandar: "Compartir rutina" al final de la rutina (`shareRoutine` en `app.js`): dice qué se manda y abre el menú del móvil, o copia el enlace. Recibir: pantalla `showSharedRoutine` (se ve entera con el aviso de salud antes de guardar); se guarda como una más y solo queda en uso si no hay otra; nombre repetido → "… 2". Si quien la recibe ya tiene el ejercicio, manda cómo lo apunta él.
+  - "Me han pasado una rutina" en "Mis rutinas": pegar el enlace o el mensaje entero (en iPhone, Safari y la app instalada no comparten datos; la pantalla lo explica). Ayuda y `privacidad.html` actualizadas. El PDF, para más adelante.
+  - Pruebas: `pruebas/prueba-compartir.mjs [url]` (dos móviles, enlaces rotos, iPhone; ~40 s) 22 de 22 y prueba completa 66 de 66.
+- **Versión 2.2, publicada** (28 dic 2026, `APP_VERSION` '2.2', `CACHE_VERSION` v24): diseño más claro y corto, partes 1–8. Sin cambios en los datos (siguen en la versión 9). Franklin probó la app de pruebas y dijo "publica"; los "Pendiente de que Franklin lo vea" de abajo ya no valen. El diseño terminó: vuelve a valer la regla 9. Dibujos en `pruebas/disenos/` (no se suben).
   1. Tarjeta del ejercicio de pesas: hecha y subida a pruebas (27 dic, 14:33; prueba completa 43 de 43). Aprobada por Franklin (27 dic 2026).
   2. Portada: "Hoy toca" en verde relleno, divisiones bajas con la figura (76 px) al lado del nombre, y fila de días L M X J V S D en "Tu semana" (✓ los entrenados, otra marca los que tocan por la rutina; los días que no se fue no se marcan). Dibujo aprobado. Hecha (27 dic 2026): `weekStats` devuelve `days` (`weekDays` en `workouts.js`: `trained`, `planned` solo hoy o más adelante con la rutina en uso, `today`), `weekDaysRow` en `ui.js`, `.split-tile` / `.split-tile-icon` / `.week-days` / `.routine-today.is-training` en `styles.css`; "Ver todos" liso; `--accent` del tema claro `#0e763f` (contraste 4,59 sobre gris); frase en el tema 6 de la ayuda. Sin cambios en los datos. Subida a pruebas; prueba completa 43 de 43. Aprobada por Franklin (27 dic 2026).
   3. Avance del entreno: arriba, "5 de 12 series" con una barra que se llena. Dibujo hecho (`pruebas/disenos/avance-*.png`: debajo de la fecha, se queda pegada bajo la barra del título al bajar; las máquinas de cardio cuentan aparte; solo en el entreno de hoy), aprobado. Hecho (27 dic 2026): `workoutProgress` en `workouts.js` (series con ✓ y máquinas con ✓ Hecho, del total, también las grises), `.workout-progress` en `showWorkout` (`refreshProgress`, `onDoneChanged` en las tarjetas; pegado con `--topbar-height`), `scrollToExercise` tiene en cuenta la barra, frase en el tema 2 de la ayuda. Con todo hecho: "✓ ¡Entreno completo! 12 de 12 series" (con pesas y cardio, solo "✓ ¡Entreno completo!", porque no cabe). Sin cambios en los datos. Subido a pruebas (27 dic, 16:02); prueba completa 44 de 44 (una comprobación nueva). Retoque pedido por Franklin (opción B, `pruebas/disenos/color-musculo-*.png`): la figura de arriba del entreno a 250 px (antes 190) y con colores propios (`.workout-summary`): claro `#0f8f47` / `#cdebd9`, oscuro `#3ddc84` / `#1f5a3b`; las demás figuras no cambian; prueba completa 44 de 44. Aprobado por Franklin (27 dic 2026).
@@ -166,7 +171,7 @@ Pendiente de decidir: los vídeos de "Ver ejercicio" (paso 18c). Ideas que Frank
 
 **Hoja de ruta "lo bueno de openGym"** (aprobada por Franklin el 26 dic 2026; un paso cada vez, en orden):
 
-**Hecho:** 23. Mapa de músculos de la semana ("Tu semana", versión 1.7). 25–29 (versión 1.9). 30–32 (versión 2.0). 33–34 (versión 2.1).
+**Hecho:** 23. Mapa de músculos de la semana ("Tu semana", versión 1.7). 25–29 (versión 1.9). 30–32 (versión 2.0). 33–34 (versión 2.1). 35 (versión 2.3).
 
 **Pequeños:**
 25. 1RM estimado en "Tu progreso" (fórmula de `strength` en `workouts.js`).
@@ -280,6 +285,10 @@ Pendiente de decidir: los vídeos de "Ver ejercicio" (paso 18c). Ideas que Frank
 - Progresión: al hacer todas las series al máximo del rango con el mismo peso, "💪 ¡Ya puedes probar con …!" con Subir (las repeticiones vuelven al mínimo) o Seguir. Nunca más del 10 % del peso ni menos del salto real del equipo; si no se puede subir, "¡Muy bien! Sigue así unas semanas más.".
 - Ajustes › Rutinas y progresión: Proponer subir peso Sí / No y la subida de barra, mancuernas, máquina y polea.
 
+### Versión 2.3 — compartir una rutina
+- "Compartir rutina" al final de cada rutina: manda un enlace (WhatsApp, correo… o copiarlo) con días, ejercicios y objetivos; nada personal.
+- Quien lo toca ve la rutina entera y elige "Guardar en mis rutinas" o "No, gracias". "Me han pasado una rutina" para pegar el enlace.
+
 ### Versión 2.2 — más clara y corta
 - Portada con "Hoy toca" en verde, botones más bajos que dicen qué trabaja cada uno, días de la semana en "Tu semana", "Hacer otro día" y "¿Primera vez?".
 - Barra fija abajo (Inicio, Rutinas, Entrenar, Progreso) y pantalla "Progreso" con tus ejercicios y récords.
@@ -333,6 +342,7 @@ Peso guardado siempre en **kilos**; en Ajustes se puede elegir verlo y escribirl
 32. ✅ Superseries (versión 2.0) — publicado
 33. ✅ Mis rutinas: plan semanal con objetivos y rutina de ejemplo (versión 2.1) — publicado
 34. ✅ Progresión: cuándo subir peso (versión 2.1) — publicado
+35. ✅ Compartir una rutina con un enlace (versión 2.3) — publicado
 
 ## Requisitos técnicos
 - Solo HTML, CSS y JavaScript puro. Sin frameworks, sin librerías, sin instalaciones ni paso de compilación.
@@ -366,6 +376,7 @@ js/body.js      figura del cuerpo (qué músculo es cada trazo y colorearlo) y d
 js/photo.js     elegir una foto (cámara o galería) y reducirla de tamaño (no guarda nada)
 js/workouts.js  lógica de entrenos, ejercicios, series, sugerencias, "la última vez", progreso y récords
 js/routines.js  "Mis rutinas" (días, objetivos, rutina de ejemplo, "Hoy toca") y progresión (cuándo proponer subir peso)
+js/share.js     compartir una rutina con un enlace: crearlo, leerlo (comprobándolo) y guardarla
 js/notify.js    avisos del sistema (notificaciones) al terminar el descanso: permiso, mostrar y quitar
 js/timer.js     temporizador de descanso (cuenta con la hora de fin; vibración, pitido, pantalla encendida; no dibuja)
 js/profile.js   perfil de Ajustes (nombre, peso corporal, altura): comprobar y guardar
@@ -373,7 +384,7 @@ js/ui.js        dibuja las pantallas
 js/backup.js    exportar / importar
 js/app.js       arranque y cambio de pantallas
 ```
-Los JS son scripts clásicos (no `type="module"`), para que la app se pueda abrir con doble clic (`file://`) al probar. Cada archivo se cuelga del objeto global `window.GymApp` (p. ej. `GymApp.storage`) y se cargan en orden en `index.html`: en el `<head>`, utils → storage → theme (para poner el tema antes de dibujar); al final del `<body>`, units → catalog → library → guide → help → body-paths → body → photo → workouts → routines → notify → timer → profile → ui → backup → app.
+Los JS son scripts clásicos (no `type="module"`), para que la app se pueda abrir con doble clic (`file://`) al probar. Cada archivo se cuelga del objeto global `window.GymApp` (p. ej. `GymApp.storage`) y se cargan en orden en `index.html`: en el `<head>`, utils → storage → theme (para poner el tema antes de dibujar); al final del `<body>`, units → catalog → library → guide → help → body-paths → body → photo → workouts → routines → share → notify → timer → profile → ui → backup → app.
 
 Músculos, partes y equipos se guardan por su **código** (p. ej. `chest`, `upper`, `barbell`), nunca por el nombre visible; la figura del cuerpo usa esos códigos. Las divisiones igual (`upper`, `push`, `custom`...). Datos en la versión 9 (`schemaVersion: 9`: la 3 añadió `musclePart`; la 4 añade `split` y `muscles` a cada entreno, y los entrenos antiguos pasan a `custom` con los músculos de sus ejercicios; la 5 añade `profile`, el perfil de Ajustes, que viaja en la copia; la 6 añade el cardio, `cardio` en el catálogo y en los bloques del entreno, sin cambiar los datos antiguos; la 7 añade `measure` y `perSide` en el catálogo y `seconds` en las series, sin cambiar los datos antiguos; la 8 añade `bodyWeights` (pesos de "Mi peso") y `profile.goalWeightKg`, `suggested` en las series y `superset` en los ejercicios del entreno, sin cambiar los datos antiguos; la 9 añade `routines` ("Mis rutinas"), `routineDay`, `target` y `progressionKept` en los entrenos y `profile.progression`, sin cambiar los datos antiguos). Los ajustes de cada móvil (fecha de la última copia, tema y bienvenida vista) van aparte, en la clave `gymapp:device`, y no viajan en la copia.
 

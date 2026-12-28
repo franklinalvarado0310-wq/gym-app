@@ -7,7 +7,7 @@
  * copia antigua. Los DATOS del usuario no están aquí (están en localStorage y las fotos en IndexedDB)
  * y no se tocan al actualizar.
  */
-const CACHE_VERSION = 'v24';
+const CACHE_VERSION = 'v25';
 const CACHE_NAME = 'mis-entrenos-' + CACHE_VERSION;
 
 // Todos los archivos que necesita la app para funcionar.
@@ -29,6 +29,7 @@ const APP_FILES = [
   './js/photo.js',
   './js/workouts.js',
   './js/routines.js',
+  './js/share.js',
   './js/notify.js',
   './js/timer.js',
   './js/profile.js',

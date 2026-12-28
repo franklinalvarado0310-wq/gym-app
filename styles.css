@@ -1255,7 +1255,8 @@ body:is(.has-rest-bar, .has-nav) .toast { bottom: calc(16px + var(--rest-space) 
   background: var(--accent); color: var(--accent-text); font-size: 0.75rem; font-weight: 700;
 }
 .routines-new { margin: 14px 0 18px; }
-.routine-example { display: grid; gap: 10px; }
+.routine-example { display: grid; gap: 10px; margin-bottom: 18px; }
+.routine-example .card-title { margin: 0; }
 .routine-example .card-sub { margin: 0; line-height: 1.45; }
 .routine-example-note { margin: 0 0 16px; }
 .routine-example-note p { margin: 0 0 6px; }
@@ -1293,6 +1294,21 @@ body:is(.has-rest-bar, .has-nav) .toast { bottom: calc(16px + var(--rest-space) 
   background: var(--bg); color: var(--accent); font: inherit; font-weight: 700; cursor: pointer;
 }
 .routine-train { justify-self: start; }
+/* Compartir: botón y pantalla de la rutina recibida */
+.routine-share { margin-top: 20px; }
+.shared-label { margin: 0 0 4px; color: var(--text-dim); }
+.shared-tip { margin: 0 0 14px; background: var(--surface); border-radius: 14px; }
+.shared-tip p { margin: 0; }
+.shared-tip .link-btn { margin-top: 10px; }
+.shared-day { margin-bottom: 12px; }
+.shared-day .card-title { margin: 0; }
+.shared-day ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.shared-day li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--surface-2); line-height: 1.35; }
+.shared-day li span { min-width: 0; overflow-wrap: anywhere; }
+.shared-day li strong { flex: none; max-width: 50%; text-align: right; }
+.shared-what { line-height: 1.45; }
+.shared-actions { display: grid; gap: 10px; }
+
 .routine-delete { display: block; margin: 20px auto 8px; }
 .link-btn.danger { color: var(--danger); }
 /* Ventana para elegir ejercicio */
