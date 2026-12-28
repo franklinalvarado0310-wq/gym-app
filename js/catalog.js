@@ -101,18 +101,19 @@
 
   // Divisiones de entrenamiento y los músculos que traen ya marcados.
   // "custom" (Personalizado) no trae ninguno: los elige el usuario.
+  // hint: qué se trabaja, en pocas palabras (portada, si aún no se ha entrenado).
   const SPLITS = [
-    { code: 'upper', label: 'Tren superior',
+    { code: 'upper', label: 'Tren superior', hint: 'Pecho, espalda y brazos',
       muscles: ['chest', 'back', 'traps', 'shoulders', 'biceps', 'triceps', 'forearms'] },
-    { code: 'lower', label: 'Tren inferior',
+    { code: 'lower', label: 'Tren inferior', hint: 'Piernas y abdomen',
       muscles: ['glutes', 'quads', 'hamstrings', 'calves', 'adductors', 'abductors', 'lower_back', 'abs'] },
-    { code: 'legs', label: 'Piernas',
+    { code: 'legs', label: 'Piernas', hint: 'Muslos y glúteos',
       muscles: ['quads', 'hamstrings', 'glutes', 'calves'] },
-    { code: 'push', label: 'Empuje',
+    { code: 'push', label: 'Empuje', hint: 'Pecho, hombros y tríceps',
       muscles: ['chest', 'shoulders', 'triceps'] },
-    { code: 'pull', label: 'Jalón',
+    { code: 'pull', label: 'Jalón', hint: 'Espalda y bíceps',
       muscles: ['back', 'traps', 'biceps', 'forearms'] },
-    { code: 'full', label: 'Cuerpo completo',
+    { code: 'full', label: 'Cuerpo completo', hint: 'Un poco de todo',
       muscles: ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'quads', 'hamstrings', 'glutes', 'calves', 'abs'] },
     // Cardio: entreno solo de máquinas de cardio (sin músculos).
     { code: 'cardio', label: 'Cardio', muscles: [] },

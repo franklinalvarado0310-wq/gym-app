@@ -120,6 +120,70 @@
     return createWorkout({ date: today, split, muscles: catalogInfo.splitMuscles(split) });
   }
 
+  // El entreno de hoy de esa división que ya tiene algo apuntado, o null.
+  async function startedToday(split) {
+    const today = todayISO();
+    return (await listWorkouts()).find(w => w.date === today && w.split === split && workoutHasData(w)) || null;
+  }
+
+  // Resumen para "Terminar entreno": { title, sets, kg (kilos movidos: peso ×
+  // repeticiones, los dos lados), cardioSeconds, pending (series y máquinas
+  // sin hacer), records }. records: como checkRecord, uno por ejercicio,
+  // comparado con los demás entrenos.
+  async function finishSummary(id) {
+    const [all, catalog] = await Promise.all([storage.getAllWorkouts(), storage.getCatalog()]);
+    const workout = all.find(w => w.id === id);
+    const others = all.filter(w => w.id !== id);
+    let sets = 0, kg = 0, pending = 0;
+    const records = [], seen = new Set();
+    for (const ex of workout.exercises) {
+      const entry = catalog.find(c => c.id === ex.exerciseId);
+      if (ex.cardio) {
+        if (!(ex.cardio.seconds > 0)) pending++;
+        else if (!seen.has(ex.exerciseId)) records.push(await checkCardioRecord(id, ex.id));
+        seen.add(ex.exerciseId);
+        continue;
+      }
+      const done = countedSets(ex);
+      sets += done.length;
+      pending += ex.sets.length - done.length;
+      if (!isBodyweight(entry) && !isTimed(entry)) {
+        done.forEach(s => { kg += (s.kg || 0) * s.reps * (entry && entry.perSide ? 2 : 1); });
+      }
+      if (seen.has(ex.exerciseId)) continue;
+      seen.add(ex.exerciseId);
+      const same = e => e.exerciseId === ex.exerciseId;
+      const counts = measuredSet(entry);
+      records.push(bestOf(entry,
+        workout.exercises.filter(same).flatMap(countedSets).filter(counts),
+        others.flatMap(w => w.exercises.filter(same)).flatMap(countedSets).filter(counts)));
+    }
+    return {
+      title: workoutTitle(workout), sets, kg, cardioSeconds: cardioSeconds(workout),
+      pending, records: records.filter(Boolean)
+    };
+  }
+
+  // El récord de "mine" (series de un entreno) frente a "others" (las de los
+  // demás), con la misma forma que checkRecord; null si no lo hay o si es la
+  // primera vez que se hace el ejercicio.
+  function bestOf(entry, mine, others) {
+    if (!mine.length || !others.length) return null;
+    const top = (list, value) => list.reduce((a, b) => (value(b) > value(a) ? b : a));
+    const beats = (type, value) => {
+      const set = top(mine, value);
+      return value(set) > value(top(others, value)) ? {
+        type, name: entry ? entry.name : '', kg: set.kg || 0, reps: set.reps,
+        seconds: set.seconds || 0, perSide: Boolean(entry && entry.perSide)
+      } : null;
+    };
+    const byKg = s => s.kg || 0, byReps = s => s.reps;
+    if (isTimed(entry)) return beats('hold', s => s.seconds);
+    if (isBodyweight(entry)) return beats('ballast', byKg) || beats('reps', byReps);
+    if (![...mine, ...others].some(s => s.kg > 0)) return beats('reps', byReps);
+    return beats('weight', byKg) || beats('set', s => (s.kg > 0 ? strength(s) : 0));
+  }
+
   // Días que van de una fecha (AAAA-MM-DD) a hoy.
   function daysAgo(iso) {
     const toDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
@@ -284,6 +348,29 @@
     return ex.sets.some(s => !s.suggested && (setHasWork(s) || s.kg > 0));
   }
 
+  // Avance de un entreno: series con ✓ y máquinas con ✓ Hecho, del total que
+  // hay (también las sugeridas en gris). Devuelve { part (0 a 1), complete,
+  // text: "5 de 12 series · 1 de 2 máquinas" } o null si no hay nada que contar.
+  function workoutProgress(exercises) {
+    const sets = exercises.filter(ex => !ex.cardio).flatMap(ex => ex.sets);
+    const machines = exercises.filter(ex => ex.cardio);
+    const total = sets.length + machines.length;
+    if (total === 0) return null;
+    const setsDone = sets.filter(s => s.done).length;
+    const machinesDone = machines.filter(ex => ex.cardio.done).length;
+    // "¡Entreno completo!" solo si hay un objetivo de rutina: añadiendo las
+    // series una a una no se sabe si ya se ha terminado.
+    const complete = setsDone + machinesDone === total && exercises.some(ex => ex.target);
+    const count = [
+      sets.length ? setsDone + ' de ' + sets.length + (sets.length === 1 ? ' serie' : ' series') : '',
+      machines.length ? machinesDone + ' de ' + machines.length + (machines.length === 1 ? ' máquina' : ' máquinas') : ''
+    ].filter(Boolean);
+    // Completo y con pesas y cardio: sin las cuentas, que no caben en una línea.
+    const text = !complete ? count.join(' · ')
+      : '✓ ¡Entreno completo!' + (count.length === 1 ? ' ' + count[0] : '');
+    return { part: (setsDone + machinesDone) / total, complete, text };
+  }
+
   // ¿Tiene algo apuntado el entreno?
   function workoutHasData(workout) {
     return workout.exercises.some(exerciseHasData);
@@ -313,7 +400,8 @@
       let removedExercises = 0, deletedWorkouts = 0;
       for (const workout of await storage.getAllWorkouts()) {
         if (workout.date >= today) continue;
-        const kept = workout.exercises.filter(exerciseHasData);
+        // Uno con alguna serie con ✓ se hizo de verdad: no se quita aunque no tenga números.
+        const kept = workout.exercises.filter(ex => exerciseHasData(ex) || ex.sets.some(s => s.done));
         // Las series sugeridas que no se tocaron se quitan (sin aviso).
         let leftovers = false;
         kept.forEach(ex => {
@@ -397,6 +485,22 @@
     const clock = text.match(/^(\d+)(?::(\d{1,2})|[.,](\d{2}))$/);
     if (clock) return Number(clock[1]) * 60 + Math.min(59, Number(clock[2] || clock[3]));
     return parseNumber(text, { integer: true });
+  }
+
+  // Mira lo escrito en una casilla de una serie antes de guardarlo:
+  // { valid: false } si no es un número ("6O", "-5"); warning: pregunta para
+  // "¿Seguro?" si es mucho más de lo normal. Vacía vale (es 0).
+  const MAX_NORMAL_REPS = 100, MAX_NORMAL_KG = 500;
+  function checkSetInput(field, raw) {
+    const text = String(raw).trim();
+    const valid = text === '' || /^\d+([.,]\d*)?$/.test(text) || (field === 'seconds' && /^\d+:\d{1,2}$/.test(text));
+    let warning = null;
+    if (valid && field === 'reps' && parseNumber(text) > MAX_NORMAL_REPS) {
+      warning = 'Has puesto ' + text + ' repeticiones en una serie. Es más de lo normal. ¿Lo guardas así?';
+    } else if (valid && field === 'kg' && units.toKg(parseNumber(text)) > MAX_NORMAL_KG) {
+      warning = 'Has puesto ' + text + ' ' + units.get() + '. Es más de lo normal. ¿Lo guardas así?';
+    }
+    return { valid, warning };
   }
 
   // Una serie en texto, según cómo se mide el ejercicio (entry del catálogo):
@@ -748,7 +852,7 @@
       ? found.blocks.map(b => cardioText(b, entry && entry.cardio)).join(' / ')
       : formatSets(found.sets, entry);
     if (!text) return null;
-    return { dateText: formatDate(found.date), setsText: text };
+    return { dateText: formatDate(found.date), shortDate: shortDate(found.date), setsText: text };
   }
 
   // Todo lo que necesita la pantalla de un entreno:
@@ -762,8 +866,10 @@
   // usuario. Consejos, equipo necesario y vídeo, de guide.js.
   // Devuelve { name, muscle, part, secondary, equipmentText, tips, media,
   //   inWorkout, muscleForAdd }.
+  // workoutId null: desde "Progreso", sin ningún entreno al que añadirlo.
   async function getExerciseView(workoutId, name) {
-    const workout = await getWorkout(workoutId);
+    const workout = workoutId ? await getWorkout(workoutId) : null;
+    const isIn = entry => !workout || (Boolean(entry) && workout.exercises.some(ex => ex.exerciseId === entry.id));
     const catalog = await storage.getCatalog();
     const key = nameKey(name);
     const entry = catalog.find(x => nameKey(x.name) === key) || null;
@@ -784,7 +890,7 @@
         cardio: machine,
         cardioFieldsText: ['Tiempo', ...fields].join(', ').replace(/, ([^,]*)$/, ' y $1'),
         muscle: null, part: null, secondary: [], equipmentText: '', tips: [], media: null,
-        inWorkout: Boolean(entry) && workout.exercises.some(ex => ex.exerciseId === entry.id),
+        inWorkout: isIn(entry),
         muscleForAdd: catalogInfo.CARDIO,
         progress: entry ? cardioProgressOf(await storage.getAllWorkouts(), entry.id) : null
       };
@@ -807,7 +913,7 @@
       equipmentText: (guide && guide.equipment) || catalogInfo.equipmentLabel(equipment) || '',
       tips: guide ? guide.tips.slice() : [],
       media: guide ? guide.media : null,
-      inWorkout: Boolean(entry) && workout.exercises.some(ex => ex.exerciseId === entry.id),
+      inWorkout: isIn(entry),
       // Sección donde se añade si se pulsa "+ Añadir a este entreno".
       muscleForAdd: muscle,
       // "Tu progreso": solo si ya está en el catálogo (si no, nunca se ha hecho).
@@ -1008,6 +1114,20 @@
     };
   }
 
+  // Pantalla "Progreso": todo lo que se ha hecho alguna vez, lo más reciente
+  // primero. Lista de { name, cardio, days, lastDate, progress }.
+  async function progressList() {
+    const [all, catalog] = await Promise.all([storage.getAllWorkouts(), storage.getCatalog()]);
+    return catalog
+      .map(entry => {
+        const progress = entry.cardio ? cardioProgressOf(all, entry.id) : progressOf(all, entry);
+        const last = progress && progress.points[progress.points.length - 1];
+        return last && { name: entry.name, cardio: Boolean(entry.cardio), days: progress.points.length, lastDate: last.date, progress };
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.lastDate.localeCompare(a.lastDate) || a.name.localeCompare(b.name, 'es'));
+  }
+
   // ---------- Tu semana (portada) ----------
 
   // Desde cuántas series a la semana un músculo sale en verde fuerte.
@@ -1043,6 +1163,22 @@
     return days;
   }
 
+  // Los siete días de una semana, de lunes a domingo, para la fila de días de
+  // "Tu semana": { date, trained (algún entreno con algo apuntado), planned
+  // (toca por la rutina en uso: solo hoy o más adelante, y si aún no se ha
+  // entrenado), today }. Un día pasado en el que tocaba y no se fue no se marca.
+  function weekDays(start, trainedDates, routine) {
+    const [y, m, d] = start.split('-').map(Number);
+    const today = todayISO();
+    return Array.from({ length: 7 }, (_, i) => {
+      const date = todayISO(new Date(y, m - 1, d + i));
+      const trained = trainedDates.has(date);
+      const planned = !trained && date >= today
+        && Boolean(routine && routine.days.some(day => day.weekday === i + 1 && day.split));
+      return { date, trained, planned, today: date === today };
+    });
+  }
+
   // Resumen de una semana (offset como en weekRange; nunca después de esta).
   // Cuenta lo mismo que "Tu progreso": series con ✓ (o todas las que tienen
   // repeticiones si ese ejercicio no tiene ninguna marcada en el entreno) y
@@ -1050,17 +1186,20 @@
   // músculo principal del ejercicio (el del catálogo); las de ejercicios sin
   // músculo solo cuentan en el total.
   // Devuelve { offset, start, end, label, workouts, sets, cardioMinutes,
-  //   muscles: { chest: 12, ... } }.
+  //   muscles: { chest: 12, ... }, days (ver weekDays) }.
   async function weekStats(offset = 0) {
     offset = Math.min(0, Math.round(offset) || 0);
-    const [all, catalog] = await Promise.all([storage.getAllWorkouts(), storage.getCatalog()]);
+    const [all, catalog, routines] = await Promise.all([
+      storage.getAllWorkouts(), storage.getCatalog(), storage.getRoutines()]);
     const { start, end } = weekRange(offset);
+    const trainedDates = new Set();
     const muscleOf = new Map(catalog.map(entry => [entry.id, entry.muscle]));
     const muscles = {};
     let workoutCount = 0, totalSets = 0, seconds = 0;
     all.forEach(w => {
       if (w.date < start || w.date > end || !workoutHasData(w)) return;
       workoutCount++;
+      trainedDates.add(w.date);
       seconds += cardioSeconds(w);
       w.exercises.forEach(ex => {
         if (ex.cardio) return;
@@ -1077,7 +1216,8 @@
       workouts: workoutCount,
       sets: totalSets,
       cardioMinutes: Math.round(seconds / 60),
-      muscles
+      muscles,
+      days: weekDays(start, trainedDates, offset === 0 ? routines.find(r => r.active) : null)
     };
   }
 
@@ -1339,7 +1479,14 @@
 
   function removeSet(workoutId, exerciseId, index) {
     return changeWorkout(workoutId, w => {
-      findExercise(w, exerciseId).sets.splice(index, 1);
+      return findExercise(w, exerciseId).sets.splice(index, 1)[0];
+    });
+  }
+
+  // "Deshacer": vuelve a poner en su sitio la serie quitada.
+  function restoreSet(workoutId, exerciseId, index, set) {
+    return changeWorkout(workoutId, w => {
+      findExercise(w, exerciseId).sets.splice(index, 0, set);
     });
   }
 
@@ -1389,6 +1536,7 @@
     agoText,
     lastTrainedBySplit,
     weekStats,
+    progressList,
     weekLevel,
     getWorkout,
     getWorkoutView,
@@ -1406,6 +1554,10 @@
     prepareCatalogEntry,
     startRoutineDay,
     setSuggestedWeight,
+    startedToday,
+    finishSummary,
+    checkSetInput,
+    restoreSet,
     keepWeight,
     findLastTime,
     isBefore,
@@ -1419,6 +1571,7 @@
     addSet,
     removeSet,
     toggleSetDone,
+    workoutProgress,
     checkRecord,
     toggleCardioDone,
     checkCardioRecord,

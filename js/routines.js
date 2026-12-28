@@ -301,12 +301,11 @@
     const todayIso = W.todayISO();
     const today = weekdayOf(todayIso);
     const day = routine.days.find(d => d.weekday === today && d.split) || null;
-    let done = false;
-    if (day) {
-      const workout = (await storage.getAllWorkouts()).find(w => w.date === todayIso
-        && w.routineDay && w.routineDay.routineId === routine.id && w.routineDay.dayId === day.id);
-      done = Boolean(workout && W.workoutHasData(workout));
-    }
+    // Entrenado hoy con esta rutina: el día que toca o, si se ha cambiado, otro.
+    const trained = (await storage.getAllWorkouts()).filter(w => w.date === todayIso
+      && w.routineDay && w.routineDay.routineId === routine.id && W.workoutHasData(w));
+    const own = day && trained.find(w => w.routineDay.dayId === day.id);
+    const other = !own && trained[0];
     let next = null;
     for (let i = 1; i <= 7 && !next; i++) {
       const wd = ((today - 1 + i) % 7) + 1;
@@ -317,7 +316,11 @@
       routine: { id: routine.id, name: routine.name },
       day: day ? { ...day, splitLabel: splitLabel(day.split) } : null,
       count: day ? day.exercises.length : 0,
-      done,
+      done: trained.length > 0,
+      doneOther: other ? W.workoutTitle(other) : null,   // "Piernas" si hoy se hizo otro día
+      // Todos los días de la rutina, para poder hacer otro sin cambiarla.
+      days: routine.days.filter(d => d.split).sort((a, b) => a.weekday - b.weekday)
+        .map(d => ({ id: d.id, today: d === day, label: splitLabel(d.split) + ' (' + DAY_NAMES[d.weekday].toLowerCase() + ')' })),
       next,
       hasDays: routine.days.some(d => d.split)
     };
@@ -412,7 +415,7 @@
       const toKg = U.toKg(shown + raise);
       const todayKgs = ex.sets.filter(s => s.kg > 0).map(s => s.kg);
       if (todayKgs.some(v => v >= toKg - 1e-6)) {
-        result[ex.id] = { kind: 'note', text: 'Hoy pruebas con ' + U.format(toKg) + '. Si te cuesta, vuelve a ' + U.format(kg) + ' sin problema.' };
+        result[ex.id] = { kind: 'note', raised: true, text: 'Hoy pruebas con ' + U.format(toKg) + '. Si te cuesta, vuelve a ' + U.format(kg) + ' sin problema.' };
         return;
       }
       if (ex.progressionKept) return;

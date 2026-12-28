@@ -72,7 +72,7 @@
     if (kg === null) throw new Error('Escribe tu peso.');
     const W = window.GymApp.workouts;
     const near = (await storage.getBodyWeights())
-      .filter(x => x.date !== date && Math.abs(W.daysAgo(x.date) - W.daysAgo(date)) <= JUMP_DAYS)
+      .filter(x => Math.abs(W.daysAgo(x.date) - W.daysAgo(date)) <= JUMP_DAYS)
       .sort((a, b) => Math.abs(W.daysAgo(a.date) - W.daysAgo(date)) - Math.abs(W.daysAgo(b.date) - W.daysAgo(date)))[0];
     const warning = near && Math.abs(near.kg - kg) > JUMP_KG
       ? 'El ' + W.shortDate(near.date) + ' apuntaste ' + window.GymApp.units.format(near.kg) + '. ¿Seguro que son '

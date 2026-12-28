@@ -23,7 +23,7 @@
   const { countText } = window.GymApp.utils;
 
   // Versión que se ve en Ajustes. Subirla al publicar cambios visibles.
-  const APP_VERSION = '2.1';
+  const APP_VERSION = '2.2';
 
   // Correo al que llega "Enviar opinión". Vacío = aún sin poner: el botón
   // avisa de que no está disponible. (Será público: sale en la app y en GitHub.)
@@ -65,6 +65,8 @@
     const view = await workouts.getWorkoutView(id);
     // Progresión: qué decir en cada ejercicio con objetivo de rutina.
     view.progression = await routines.progressionFor(view.workout);
+    // Cuánto cambian el peso los botones − y + (según el equipo, en kg o lb).
+    view.steps = (await routines.getProgression())[units.get()];
     // Filtro de equipo de "Recomendados" (se recuerda en este móvil).
     view.recEquipment = (await storage.getDeviceSettings()).recEquipment || null;
     ui.showWorkout(view, {
@@ -77,6 +79,38 @@
         const openDetailsFor = added.created && !added.prefilled ? added.exerciseId : null;
         await redraw({ openDetailsFor, openMuscle: added.muscle });
         if (added.moved) ui.showToast(added.name + ' se ha guardado en ' + catalog.sectionLabel(added.muscle));
+      },
+      // "Terminar entreno": avisa si no hay nada apuntado o quedan series, para
+      // el descanso y enseña el resumen. No cambia nada del entreno.
+      onFinish: async () => {
+        const done = await workouts.finishSummary(id);
+        if (done.sets === 0 && done.cardioSeconds === 0) {
+          await ui.ask({
+            title: 'Aún no has apuntado nada', message: 'Toca ✓ al hacer cada serie. En las máquinas de cardio, apunta el tiempo.',
+            buttons: [{ label: 'Entendido', value: true, kind: 'primary', focus: true }]
+          });
+          return;
+        }
+        if (done.pending > 0) {
+          const end = await ui.ask({
+            title: done.pending === 1 ? 'Te queda 1 sin hacer' : 'Te quedan ' + done.pending + ' sin hacer',
+            message: 'No pasa nada: lo que no hayas hecho no cuenta.',
+            buttons: [{ label: 'Terminar', value: true, kind: 'primary', focus: true }, { label: 'Seguir entrenando', value: false }]
+          });
+          if (!end) return;
+        }
+        timer.skip();
+        const plan = await routines.todayInfo();
+        const stats = [];
+        if (done.sets) stats.push({ value: String(done.sets), label: done.sets === 1 ? 'serie' : 'series' });
+        if (done.kg) stats.push({ value: Math.round(units.fromKg(done.kg)).toLocaleString('es-ES'), label: units.get() + ' movidos' });
+        if (done.cardioSeconds) stats.push({ value: String(Math.max(1, Math.round(done.cardioSeconds / 60))), label: 'min de cardio' });
+        const goHome = await ui.finishDialog({
+          title: done.title, stats,
+          records: done.records.map(r => ({ name: r.name, text: recordText(r).split('\n')[1] })),
+          next: plan && plan.next ? plan.next.when + ': ' + plan.next.day.splitLabel : null
+        });
+        if (goHome) goTo('/');
       },
       // Borra el entreno (la pantalla ya ha pedido confirmación si hacía
       // falta) y vuelve a la pantalla anterior.
@@ -118,10 +152,20 @@
       },
       onRemoveExercise: async (exId) => { await workouts.removeExercise(id, exId); await redraw(); },
       onAddSet: async (exId) => { await workouts.addSet(id, exId); await redraw(); },
-      onRemoveSet: async (exId, index) => { await workouts.removeSet(id, exId, index); await redraw(); },
+      // Una serie con algo apuntado se puede recuperar unos segundos ("Deshacer").
+      onRemoveSet: async (exId, index) => {
+        const set = await workouts.removeSet(id, exId, index);
+        await redraw();
+        if (!set || set.suggested || !(set.done || set.reps > 0 || set.seconds > 0 || set.kg > 0)) return;
+        ui.showToast('Serie ' + (index + 1) + ' quitada', { action: { label: 'Deshacer', onClick: safely(async () => {
+          await workouts.restoreSet(id, exId, index, set);
+          await redraw();
+        }) } });
+      },
       // ✓ de una serie. Al marcarla, el descanso empieza al momento (sin
       // panel) con el último tiempo de ese ejercicio. Desmarcar no hace más.
       // En una superserie, el ✓ del 1.º no empieza el descanso: lleva al 2.º.
+      // El del 2.º descansa y vuelve al 1.º si le quedan series.
       onToggleSetDone: async (exId, index, catalogId) => {
         const done = await workouts.toggleSetDone(id, exId, index);
         if (done) {
@@ -134,6 +178,7 @@
           } else if (timer.getSettings().restAuto) {
             timer.start(await timer.secondsFor(catalogId));
           }
+          if (partner && ex.superset.order === 2 && partner.sets.some(s => !s.done)) ui.scrollToExercise(partner.id);
           celebrateRecord(await workouts.checkRecord(id, exId, index));
         }
         return done;
@@ -227,9 +272,13 @@
 
   // Aviso al batir un récord al marcar ✓ (ver workouts.checkRecord).
   function celebrateRecord(record) {
-    if (!record) return;
+    if (record) ui.showToast(recordText(record), { celebrate: true });
+  }
+
+  // "🏆 ¡Nuevo récord en Press banca!" y, en otra línea, cuál.
+  function recordText(record) {
     const side = record.perSide ? ' por lado' : '';
-    const text = {
+    return {
       weight: '🏆 ¡Nuevo récord en ' + record.name + '!\n' + units.format(record.kg),
       set: '🏆 ¡Nueva mejor serie en ' + record.name + '!\n' + units.format(record.kg) + ' × ' + record.reps + side,
       reps: '🏆 ¡Nuevo récord en ' + record.name + '!\n' + record.reps + ' repeticiones' + side,
@@ -239,10 +288,70 @@
       distance: '🏆 ¡Nuevo récord en ' + record.name + '!\nMás distancia: ' + workouts.cardioValueText('distance', record.distance),
       both: '🏆 ¡Nuevo récord en ' + record.name + '!\n' + workouts.cardioValueText('time', record.seconds) + ' · ' + workouts.cardioValueText('distance', record.distance)
     }[record.type];
-    ui.showToast(text, { celebrate: true });
   }
 
   // Pantalla "Ver ejercicio", abierta desde el entreno "id".
+  // Progreso: la lista y, al tocar un ejercicio, su ficha (sin entreno).
+  async function showProgress() {
+    ui.showProgress({ list: await workouts.progressList(), weight: await profile.latestWeight() });
+  }
+
+  async function showProgressExercise(name) {
+    ui.showExercise(await workouts.getExerciseView(null, name), { onBack: () => goBackOr('/progreso') });
+  }
+
+  // Empieza (o abre) el entreno de hoy de un día de la rutina en uso.
+  async function startRoutineDay(info, dayId) {
+    const workout = await routines.startDay(info.routine.id, dayId);
+    goTo(workoutPath(workout.id));
+  }
+
+  // "Hacer otro día": elige otro día de la rutina para hoy. La rutina no cambia.
+  async function pickOtherDay() {
+    const info = await routines.todayInfo();
+    const dayId = await ui.ask({
+      title: '¿Qué día haces hoy?',
+      message: 'Solo cambia el entreno de hoy. Tu rutina se queda igual.',
+      buttons: [...info.days.filter(d => !d.today).map(d => ({ label: d.label, value: d.id })), { label: 'Cancelar', value: null, focus: true }]
+    });
+    if (dayId) await startRoutineDay(info, dayId);
+  }
+
+  // "Entrenar" (barra de abajo): seguir el entreno de hoy, hacer lo que toca
+  // en la rutina o elegir otro.
+  async function trainMenu() {
+    const today = (await workouts.listWorkouts()).find(w => w.date === workouts.todayISO() && w.exercises.length > 0);
+    const info = await routines.todayInfo();
+    const planned = info && info.day && !info.done
+      && !(today && today.routineDay && today.routineDay.dayId === info.day.id) ? info.day : null;
+    const first = [];
+    if (today) first.push({ label: 'Seguir: ' + workouts.workoutTitle(today), value: () => goTo(workoutPath(today.id)) });
+    if (planned) first.push({ label: 'Hoy toca: ' + planned.splitLabel, value: () => startRoutineDay(info, planned.id) });
+    const cancel = { label: 'Cancelar', value: null };
+    const splits = catalog.SPLITS.map(s => ({
+      label: s.label,
+      value: async () => {
+        if (s.code === 'custom') goTo('/nuevo/personalizado');
+        else await startSplit(s.code);
+      }
+    }));
+    const chooseSplit = () => ui.ask({ title: '¿Qué entrenas hoy?', buttons: [...splits, cancel] });
+    let choice;
+    if (first.length) {
+      first[0].kind = 'primary';
+      choice = await ui.ask({ title: 'Entrenar', buttons: [...first, { label: 'Otro entreno…', value: 'other' }, cancel] });
+      if (choice === 'other') choice = await chooseSplit();
+    } else {
+      choice = await chooseSplit();
+    }
+    if (choice) await choice();
+  }
+
+  // Los fallos de un botón se enseñan en la pantalla.
+  const safely = task => async () => {
+    try { await task(); } catch (err) { ui.showError(err.message); }
+  };
+
   async function showExercise(id, name) {
     const view = await workouts.getExerciseView(id, name);
     ui.showExercise(view, {
@@ -301,27 +410,35 @@
     const week = await workouts.weekStats(0);   // "Tu semana": siempre empieza en esta semana
     const weight = await profile.latestWeight();   // fila "Mi peso"
     const routine = await routines.todayInfo();     // "Hoy toca"
-    ui.showHome({ recent, lastBySplit: workouts.lastTrainedBySplit(list), backup: backupInfo, greeting, week, weight, routine }, {
-      onRoutineToday: async () => {
-        try {
-          const workout = await routines.startDay(routine.routine.id, routine.day.id);
-          goTo(workoutPath(workout.id));
-        } catch (err) {
-          ui.showError(err.message);
-        }
-      },
+    const firstTime = recent.length === 0 && (await routines.list()).length === 0;   // "¿Primera vez?"
+    ui.showHome({ recent, lastBySplit: workouts.lastTrainedBySplit(list), backup: backupInfo, greeting, week, weight, routine, firstTime }, {
+      onExample: safely(copyExample),
+      onRoutineToday: safely(() => startRoutineDay(routine, routine.day.id)),
+      onOtherDay: safely(pickOtherDay),
       onBackup: exportBackup,
       onWeek: (offset) => workouts.weekStats(offset),
-      onStartSplit: async (code) => {
-        try {
-          const workout = await workouts.startToday(code);
-          goTo(workoutPath(workout.id));
-        } catch (err) {
-          ui.showError(err.message);
-        }
-      },
+      onStartSplit: code => safely(() => startSplit(code))(),
       onCustom: () => goTo('/nuevo/personalizado')
     });
+  }
+
+  // Abre el entreno de hoy de esa división. Si ya hay uno con algo apuntado,
+  // pregunta si se sigue con él o se empieza otro.
+  async function startSplit(code) {
+    const started = await workouts.startedToday(code);
+    if (started) {
+      const choice = await ui.ask({
+        title: 'Hoy ya has empezado ' + workouts.workoutTitle(started),
+        buttons: [
+          { label: 'Seguir con el de hoy', value: 'continue', kind: 'primary', focus: true },
+          { label: 'Empezar otro', value: 'new' },
+          { label: 'Cancelar', value: null }
+        ]
+      });
+      if (!choice) return;
+      if (choice === 'continue') { goTo(workoutPath(started.id)); return; }
+    }
+    goTo(workoutPath((await workouts.startToday(code)).id));
   }
 
   async function showList() {
@@ -417,20 +534,22 @@
       onBack: () => goBackOr('/'),
       onOpen: id => goTo(routinePath(id)),
       onNew: async () => goTo(routinePath(await routines.create())),
-      // La rutina de ejemplo: primero lo que es (y el aviso de salud); al
-      // aceptar, se copia en "Mis rutinas" y se abre para cambiarla.
-      onExample: async () => {
-        const yes = await ui.ask({
-          title: 'Rutina de ejemplo',
-          message: routines.EXAMPLE_TEXT + '\n\n' + routines.EXAMPLE_NOTE + '\n\nAviso de salud: ' + HEALTH_NOTICE,
-          buttons: [{ label: 'Copiar y usarla', value: true, kind: 'primary', focus: true }, { label: 'Cancelar', value: false }]
-        });
-        if (!yes) return;
-        const id = await routines.copyExample();
-        goTo(routinePath(id));
-        ui.showToast('Rutina de ejemplo copiada: cámbiala a tu gusto');
-      }
+      onExample: copyExample
     });
+  }
+
+  // La rutina de ejemplo: primero lo que es (y el aviso de salud); al
+  // aceptar, se copia en "Mis rutinas" y se abre para cambiarla.
+  async function copyExample() {
+    const yes = await ui.ask({
+      title: 'Rutina de ejemplo',
+      message: routines.EXAMPLE_TEXT + '\n\n' + routines.EXAMPLE_NOTE + '\n\nAviso de salud: ' + HEALTH_NOTICE,
+      buttons: [{ label: 'Copiar y usarla', value: true, kind: 'primary', focus: true }, { label: 'Cancelar', value: false }]
+    });
+    if (!yes) return;
+    const id = await routines.copyExample();
+    goTo(routinePath(id));
+    ui.showToast('Rutina de ejemplo copiada: cámbiala a tu gusto');
   }
 
   async function showRoutine(id) {
@@ -688,6 +807,10 @@
     // (Los de esta pantalla salen después de dibujarla.)
     ui.hideToast();
     const match = path.match(/^\/entreno\/([^/]+)(\/editar|\/ejercicio\/(.+))?$/);
+    updateNavBar(match || path.startsWith('/nuevo') ? false
+      : path === '/' ? 'home'
+      : path.startsWith('/rutina') ? 'routines'
+      : path.startsWith('/progreso') || path === '/peso' ? 'progress' : null);
     try {
       // Antes de dibujar, para que la lista ya no lo muestre.
       await leaveEmptyWorkout(match ? decodeURIComponent(match[1]) : null);
@@ -699,6 +822,10 @@
         await showList();
       } else if (path === '/ajustes') {
         await showSettings();
+      } else if (path === '/progreso') {
+        await showProgress();
+      } else if (path.startsWith('/progreso/')) {
+        await showProgressExercise(decodeURIComponent(path.slice('/progreso/'.length)));
       } else if (path === '/peso') {
         await showWeight();
       } else if (path === '/rutinas') {
@@ -825,6 +952,7 @@
   // ---------- Barra de descanso ----------
   // Va fuera de la pantalla que se redibuja: sigue contando al cambiar de
   // pantalla. timer.js avisa de cada cambio y la barra se actualiza.
+  const updateNavBar = ui.navBar({ onTrain: safely(trainMenu) });
   const updateRestBar = ui.restBar({
     onMinus: () => timer.add(-timer.STEP),
     onPlus: () => timer.add(timer.STEP),
@@ -833,7 +961,30 @@
   });
   timer.ready.then(() => timer.onChange(updateRestBar));
 
-  window.addEventListener('hashchange', () => {
+  // Al bloquear el móvil, cambiar de app o recargar, se guarda el número que
+  // se estaba escribiendo (al salir de la casilla).
+  const saveTyping = () => {
+    const box = document.activeElement;
+    if (box && box.classList.contains('num-input')) box.blur();
+  };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveTyping(); });
+  window.addEventListener('pagehide', saveTyping);
+
+  // "Atrás" del móvil con una ventana abierta: solo se cierra la ventana. El
+  // navegador ya ha retrocedido, así que se vuelve adelante sin redibujar.
+  let returnTo = null;
+  window.addEventListener('hashchange', event => {
+    if (returnTo) {
+      const back = event.newURL === returnTo;
+      returnTo = null;
+      if (back) return;
+    } else if (ui.closeDialog()) {
+      returnTo = event.oldURL;
+      history.forward();
+      // Si no se pudiera volver adelante, se dibuja la pantalla en la que estamos.
+      setTimeout(() => { if (returnTo) { returnTo = null; navigations++; render(); } }, 800);
+      return;
+    }
     navigations++;
     render();
   });
